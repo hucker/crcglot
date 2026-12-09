@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.33.2 — 2026-12-09
+
+A packaging fix: crcglot now installs on a machine that has no matching wheel and no C compiler.  Before, the install failed there.
+
+### Fixed: installing without a C compiler
+
+crcglot has always been able to run without its C accelerator: it switches to pure Python when `crcglot._c` will not import.  Installing it was another matter.  The sdist declared the extension required, so where no wheel matched and no C compiler was present, `pip install crcglot` stopped at the compile, and so did the install of any package that depends on crcglot.  That covers Intel Macs without the Xcode Command Line Tools (there is no macOS x86_64 wheel), 32-bit x86 Python on Linux or Windows (no `i686` or `win32` wheels), and any platform outside the wheel matrix.  Free-threaded 3.13 was the one exception; its sdist build was already optional.
+
+The extension is now optional everywhere.  When the sdist cannot compile it, setuptools prints a warning and the install finishes with the pure-Python engine, which `crcglot.backend()` reports as `"python"`.  On Linux, building the sdist with the compiler disabled now installs and computes the CRC-16/XMODEM check value; before this fix the same build failed.  Platforms with a matching wheel see no change.  A published wheel still cannot ship without the accelerator, because each one must report `backend() == "c"` in its CI test before it is uploaded.
+
+pip and uv cache the wheel they build, so a machine that gets a compiler later keeps the pure-Python engine until crcglot is reinstalled with the cache bypassed:
+
+```bash
+pip install --no-cache-dir --force-reinstall crcglot
+```
+
 ## v0.33.1 — 2026-10-20
 
 The first build of the 0.33 line to reach PyPI.  v0.33.0 was tagged earlier today; its Windows and macOS wheels built and passed their in-wheel tests, but both Linux wheel jobs failed in cibuildwheel's post-repair `abi3audit --strict` on the new `cp315-abi3.abi3t` wheel, so the publish job never ran and nothing was uploaded.  Everything in the v0.33.0 entry ships here, plus the one fix below.
