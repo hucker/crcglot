@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.33.3 — 2026-12-09
+
+This release puts v0.33.2's fix on PyPI.  v0.33.2 was tagged earlier today, but its macOS wheel job never started: GitHub has retired the `macos-14` runner it was pinned to, and the publish job waits for every wheel, so nothing was uploaded.  Everything in the v0.33.2 entry ships here, and nothing else changes for users.
+
+### Fixed: the macOS wheel builds again
+
+The wheel and test workflows now run their macOS jobs on `macos-15`.  The macOS wheels carry the same `macosx_11_0_arm64` tag as v0.33.1, so they still install on Apple Silicon Macs running macOS 11 or later.  A dispatched wheel build of this change was green on every platform before the tag was cut.
+
 ## v0.33.2 — 2026-12-09
 
 A packaging fix: crcglot now installs on a machine that has no matching wheel and no C compiler.  Before, the install failed there.
