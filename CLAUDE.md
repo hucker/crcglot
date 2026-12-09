@@ -34,6 +34,8 @@ the form `<kind>/<dashed-slug>`:
 Slugs use dashes, not underscores.  Examples:
 `feat/python-self-test`, `bug/vhdl-refout`, `doc/readme-cli-section`.
 
+Merge work branches into `main` with `git merge --ff-only`, and only once Chuck approves.  Rebase onto `main` first if it has moved.  `rel/` branches are the exception: they keep the merge commit that `scripts/release_publish.py` makes.  Merged branches are kept, never pruned: with fast-forwards, the branch name is the only record of which commits went together.
+
 ## Tooling: uv-first
 
 Favor `uv` over `pip` / `pipx` in infrastructure tooling (CI workflows, build / release scripts, dev commands) wherever uv can do the job: `uv build --sdist` over `pipx run build`; `uvx <tool>` (e.g. `uvx ruff`, `uvx cibuildwheel`) over `pipx run <tool>`; `uv run --with <pkg> ...` over a `pip install` for a one-off check.
