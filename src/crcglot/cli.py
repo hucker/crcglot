@@ -248,14 +248,14 @@ def _read_text_packets(arg: str) -> list[str]:
 def _format_trailer_lines(hint: object) -> list[str]:
     """Render a ``TrailerResult``'s candidates as ``key=value`` lines."""
     lines = []
-    for m in hint.candidates:  # type: ignore[attr-defined]  # ty: ignore[unresolved-attribute]
+    for m in hint.candidates:  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
         trunc = (
             f"  truncated_to={m.truncated_to}B" if m.truncated_to else ""
         )
         lines.append(
             f"{m.name}  kind={m.info.kind}  width={m.info.width}"
             f"  endianness={m.endianness}{trunc}"
-            f"  frames_agreed={hint.frames_agreed}"  # type: ignore[attr-defined]  # ty: ignore[unresolved-attribute]
+            f"  frames_agreed={hint.frames_agreed}"  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
             f"  ({m.info.label})"
         )
     return lines

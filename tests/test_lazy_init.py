@@ -185,7 +185,7 @@ class TestSurfaceIntrospection:
         # Assert -- the old public module paths were renamed (collision fix);
         # importing them must fail loudly, not silently half-work.
         with pytest.raises(ModuleNotFoundError):
-            import crcglot.detect  # type: ignore[import-not-found]  # noqa: F401  # ty: ignore[unresolved-import]
+            import crcglot.detect  # type: ignore[import-not-found]  # noqa: F401  # ty: ignore[import-not-found]
 
 
 class TestRegistriesLoadNoGenerators:

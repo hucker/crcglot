@@ -117,7 +117,7 @@ def synthesize_tool(verb: str) -> Callable[..., dict[str, Any]]:
     tool_fn.__name__ = spec.mcp_tool
     tool_fn.__qualname__ = spec.mcp_tool
     tool_fn.__doc__ = spec.summary
-    tool_fn.__signature__ = inspect.Signature(  # type: ignore[attr-defined]  # ty: ignore[unresolved-attribute]
+    tool_fn.__signature__ = inspect.Signature(  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
         params, return_annotation=dict[str, Any]
     )
     annotations["return"] = dict[str, Any]
