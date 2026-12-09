@@ -541,7 +541,7 @@ class TestCExtensionConcurrency:
                         )
                         if v != a.check:
                             errors.append((name, hex(v), hex(a.check)))
-            except Exception as exc:  # noqa: BLE001 - report, don't hang
+            except Exception as exc:  # report, don't hang
                 errors.append(exc)
 
         # Act
@@ -616,7 +616,7 @@ class TestFreeThreadedBuild:
                         if s.digest() != a.check:
                             errors.append((name, hex(s.digest()), hex(a.check)))
                             break
-            except Exception as exc:  # noqa: BLE001 - report, don't hang
+            except Exception as exc:  # report, don't hang
                 errors.append(exc)
 
         # Act

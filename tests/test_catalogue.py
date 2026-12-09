@@ -1171,7 +1171,7 @@ class TestCustomAlgorithm:
 
         src = LANGUAGES["python"].generator_from_entry("vendor_crc", algo)
         ns: dict = {}
-        exec(src, ns)  # noqa: S102
+        exec(src, ns)
         # Assert -- the generated one-shot reproduces the computed check.
         actual = ns["vendor_crc"](b"123456789")
         assert actual == algo.check, (
@@ -1383,7 +1383,7 @@ class TestBackend:
     def test_backend_matches_whether_the_extension_loaded(self):
         # Arrange
         try:
-            import crcglot._c  # noqa: F401
+            import crcglot._c
 
             expected = "c"
         except ImportError:

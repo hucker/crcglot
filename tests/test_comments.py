@@ -288,7 +288,7 @@ def test_google_python_is_valid_and_executes() -> None:
     # Act -- parse + run the embedded self-test.
     ast.parse(src)
     ns: dict = {}
-    exec(src, ns)  # noqa: S102 - generated code under test
+    exec(src, ns)  # generated code under test
     self_test = ns["crc32_self_test"]
 
     # Assert
@@ -462,7 +462,7 @@ def test_docfx_escapes_xml_metacharacters() -> None:
     weak link if one ever does -- a bare '<' would break the XML doc parse.
     """
     # Arrange -- exercise the escaper directly on adversarial text.
-    from crcglot.comments.docfx import _xml_escape  # noqa: PLC0415 - local to test
+    from crcglot.comments.docfx import _xml_escape  # local to test
 
     # Act
     actual = _xml_escape("a < b && c")

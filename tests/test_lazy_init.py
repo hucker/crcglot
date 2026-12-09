@@ -146,7 +146,7 @@ class TestSurfaceIntrospection:
     def test_unknown_attribute_raises_attribute_error(self):
         # Assert -- the lazy fallback must not swallow genuine misses.
         with pytest.raises(AttributeError, match="no_such_thing"):
-            crcglot.no_such_thing  # noqa: B018  # the access IS the assertion
+            crcglot.no_such_thing  # the access IS the assertion
 
     def test_dir_advertises_lazy_names_in_process(self):
         # Assert -- __dir__ merges loaded and unloaded names.

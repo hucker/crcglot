@@ -213,7 +213,7 @@ def _message_and_chunking(draw) -> tuple[bytes, list[bytes]]:
     )
     bounds = [0, *cuts, len(message)]
     # Pairwise over bounds: N bounds yield N-1 chunks, so no strict= here.
-    chunks = [message[a:b] for a, b in zip(bounds, bounds[1:])]  # noqa: B905
+    chunks = [message[a:b] for a, b in zip(bounds, bounds[1:])]
     return message, chunks
 
 
