@@ -71,7 +71,7 @@ jobs:
           - ubuntu-24.04-arm   # manylinux + musllinux aarch64 (Raspberry Pi 64-bit, Graviton)
           - windows-latest     # win_amd64 (Intel / AMD)
           - windows-11-arm     # win_arm64 (Surface Pro X, Snapdragon X laptops)
-          - macos-14           # macOS arm64 (Apple Silicon)
+          - macos-15           # macOS arm64 (Apple Silicon); GitHub retired macos-14 by 2026-12
           # macos-13 (Intel Mac) intentionally omitted: GitHub is
           # retiring the Intel-macOS runners and the job sat starved in
           # the queue.  Apple Silicon covers the modern Mac; the rare
