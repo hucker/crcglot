@@ -75,9 +75,11 @@ jobs:
           # macos-13 (Intel Mac) intentionally omitted: GitHub is
           # retiring the Intel-macOS runners and the job sat starved in
           # the queue.  Apple Silicon covers the modern Mac; the rare
-          # Intel-Mac user builds from the always-published sdist (clang
-          # is present).  Re-add `macos-13` here if Intel demand returns
-          # and runners are available again.
+          # Intel-Mac user installs from the always-published sdist, which
+          # compiles the accelerator when clang (the Xcode Command Line
+          # Tools) is present and installs pure Python when not.  Re-add
+          # `macos-13` here if Intel demand returns and runners are
+          # available again.
     steps:
       - uses: actions/checkout@v7
 
