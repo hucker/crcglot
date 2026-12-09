@@ -13,11 +13,16 @@ static TOML table cannot vary by interpreter:
   - Free-threaded 3.13 and 3.14: no Stable ABI exists there (CPython issue
     111506), so the extension is built against the full C API and the wheel
     is version-specific (``cp314-cp314t``).  3.13t gets no wheel, since
-    cibuildwheel 4 has no identifier for it; its sdist build is marked
-    optional so a machine without a compiler still gets the pure-Python
-    engine instead of a failed install.
+    cibuildwheel 4 has no identifier for it.
 
-DECISIONS.md ("Free-threaded CPython") records the spike that settled this.
+The extension is optional in every mode: where no wheel matches and the
+sdist cannot compile it (no C compiler, or a compile error), the install
+goes on with the pure-Python engine instead of failing.  A published wheel
+cannot lose the accelerator this way, because cibuildwheel's test command
+fails any wheel whose ``crcglot.backend()`` is not ``"c"`` (pyproject.toml).
+
+DECISIONS.md ("Free-threaded CPython", "The extension is optional
+everywhere") records why.
 """
 
 from __future__ import annotations
@@ -33,24 +38,21 @@ if not FREE_THREADED:
     define_macros = [("Py_LIMITED_API", "0x030B0000")]
     py_limited_api = True
     wheel_abi_tag: str | None = "cp311"
-    optional = False
 elif sys.version_info >= (3, 15):
     define_macros = [("Py_LIMITED_API", "0x030F0000")]
     py_limited_api = True
     wheel_abi_tag = "cp315"
-    optional = False
 else:
     define_macros = []
     py_limited_api = False
     wheel_abi_tag = None
-    optional = sys.version_info < (3, 14)
 
 extension = Extension(
     "crcglot._c",
     sources=["src/crcglot/_c.c"],
     define_macros=define_macros,
     py_limited_api=py_limited_api,
-    optional=optional,
+    optional=True,
 )
 
 # ``py_limited_api`` on the Extension compiles against the Stable ABI; this
