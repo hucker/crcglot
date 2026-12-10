@@ -10,7 +10,7 @@ by :func:`_render`, so styles share wording and diverge only on syntax.
 from __future__ import annotations
 
 import textwrap
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 
 from crcglot._helpers import _hex
@@ -74,12 +74,20 @@ _PLAIN_SYNTAX: dict[str, _Syntax] = {
 _BLOCKDOC_SYNTAX = _Syntax("block", open="/**")
 
 
+def _line_sep(line: str) -> str:
+    """The space after a line comment's marker; none before a tab-led line,
+    which is how gofmt writes a code block in a Go doc comment (``//\tx``)."""
+    return "" if line.startswith("\t") else " "
+
+
 def _render(syntax: _Syntax, body: list[str], indent: int) -> list[str]:
     """Render comment ``body`` lines into ``syntax`` at ``indent`` spaces."""
     pad = " " * indent
     if syntax.kind == "line":
         return [
-            f"{pad}{syntax.prefix} {ln}".rstrip() if ln else f"{pad}{syntax.prefix}"
+            f"{pad}{syntax.prefix}{_line_sep(ln)}{ln}".rstrip()
+            if ln
+            else f"{pad}{syntax.prefix}"
             for ln in body
         ]
     if syntax.kind == "docstring":
@@ -270,6 +278,84 @@ def _section_syntax(language: str) -> _Syntax:
     return syntax
 
 
+def _streaming_lead(usage: UsageExample) -> tuple[str, str]:
+    """The two lines that introduce the header's streaming example."""
+    if usage.per_byte:
+        return (
+            "Streaming (init -> update -> finalize); update takes one",
+            "message byte per call, in message order:",
+        )
+    return (
+        "Streaming (init -> update -> finalize); update may be called any",
+        "number of times over successive chunks of the message:",
+    )
+
+
+#: Renders a header code block: ``(code lines, kind)`` to body lines, where
+#: ``kind`` is ``"example"`` (the streaming loop) or ``"command"``.
+CodeBlock = Callable[[Sequence[str], str], list[str]]
+
+
+def _block_header_body(
+    meta: AlgoMeta, usage: UsageExample, *, summary: str, code: CodeBlock
+) -> list[str]:
+    """The file overview as paragraphs and code blocks (pre-render).
+
+    For doc tools that read the header as markup (godoc, rustdoc): every
+    paragraph is separated by a blank line and every code block is marked
+    the tool's way by ``code``, where the plain overview indents code and
+    continuation lines straight after a paragraph.  ``summary`` is the
+    first line.
+    """
+    body = [
+        summary,
+        "",
+        f"Parameters: {_param_summary(meta)}.",
+        "",
+        f'check: {usage.oneshot} over "123456789" == {_hex(meta.check, meta.width)}',
+        "",
+        *_streaming_lead(usage),
+        "",
+        *code(usage.streaming, "example"),
+        "",
+        f"One-shot: {usage.oneshot}",
+        "",
+        *_verify_lines(usage, "Verify: "),
+    ]
+    for caveat in usage.caveats:
+        body += ["", caveat]
+    body += ["", _generated_by_line(meta)]
+    if meta.provenance is not None:
+        body += [
+            "",
+            f"Reproduce with crcglot {meta.provenance.version}:",
+            "",
+            *code([meta.provenance.command], "command"),
+        ]
+    return body
+
+
+def _block_bundle_body(
+    summary: str,
+    members: Sequence[tuple[str, str]],
+    prov: ProvInfo,
+    *,
+    code: CodeBlock,
+) -> list[str]:
+    """A bundle's header as paragraphs, a list and a code block (pre-render)."""
+    return [
+        summary,
+        "",
+        *(f"  - {name} -- {desc}" for name, desc in members),
+        "",
+        *_BUNDLE_POINTER,
+        "",
+        f"Reproduce with crcglot {prov.version}:",
+        "",
+        *code([prov.command], "command"),
+    ]
+
+
 def _header_body(meta: AlgoMeta, usage: UsageExample) -> list[str]:
     """Assemble the file-header text (pre-render) -- the standard structure
     shared by every language and style."""
@@ -279,17 +365,7 @@ def _header_body(meta: AlgoMeta, usage: UsageExample) -> list[str]:
         f"Parameters: {params}.",
         f'check: {usage.oneshot} over "123456789" == {_hex(meta.check, meta.width)}',
         "",
-        *(
-            (
-                "Streaming (init -> update -> finalize); update takes one",
-                "message byte per call, in message order:",
-            )
-            if usage.per_byte
-            else (
-                "Streaming (init -> update -> finalize); update may be called any",
-                "number of times over successive chunks of the message:",
-            )
-        ),
+        *_streaming_lead(usage),
         "",
     ]
     body += ["    " + ln for ln in usage.streaming]

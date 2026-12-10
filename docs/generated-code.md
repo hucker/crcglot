@@ -12,7 +12,7 @@ Every file gets a header (algorithm parameters, a copy-paste streaming example, 
 | C# #️⃣               | `plain`, `doxygen`, `docfx` (XML `/// <summary>`)     |
 | Java ☕             | `plain`, `doxygen`, `javadoc`                         |
 | Python 🐍           | `plain`, `google`, `numpy`, `rest` (Sphinx `:param:`) |
-| Rust 🦀             | `plain`, `rustdoc` (`///` + `# Arguments`)            |
+| Rust 🦀             | `plain`, `rustdoc` (`//!` + `///`, `# Arguments`)     |
 | Go 🚦               | `plain`, `godoc`                                      |
 | TypeScript 🔷       | `plain`, `jsdoc` (TSDoc)                              |
 | Zig ⚡              | `plain` (`///` doc comments)                          |
@@ -22,8 +22,10 @@ Every file gets a header (algorithm parameters, a copy-paste streaming example, 
 ```bash
 crcglot c crc32 --comment=doxygen        # /** @brief @param @return */
 crcglot python crc32 --comment=numpy     # numpydoc underlined Parameters / Returns
-crcglot rust crc32 --comment=rustdoc     # /// with # Arguments markdown
+crcglot rust crc32 --comment=rustdoc     # //! module doc, /// items with # Arguments
 ```
+
+In the `godoc` and `rustdoc` styles the file header is the package or module documentation (`// Package crc implements ...` above `package crc`, or `//!` lines), so `go doc` and `cargo doc` show it.  A `rustdoc` file therefore has to be a module's own source file (`mod crc32;`): Rust rejects `//!` lines in a file brought in with `include!` or pasted below other items.  The `plain` style works either way.
 
 crcglot offers each language only the styles its doc-tool actually understands: `crcglot rust --comment=doxygen` is rejected, because Doxygen doesn't read Rust.  The matrix is derived from the styles themselves; nothing hardcodes it.
 

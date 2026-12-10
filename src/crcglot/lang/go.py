@@ -319,6 +319,16 @@ def _self_test_go(names, check, width, gtype, style, docs, goldens) -> list[str]
     ]
 
 
+def _is_package_doc(header: str) -> bool:
+    """True for a header written as the package's doc comment.
+
+    Go's convention: a package doc opens "Package <name>".  Such a header
+    (the godoc style's) sits directly on the package clause; any other is
+    set apart by a blank line, so it stays an ordinary comment.
+    """
+    return header.startswith("// Package ")
+
+
 def combine_go(
     outputs: list[str], stem: str | None = None, header: str | None = None
 ) -> str:
@@ -358,7 +368,8 @@ def combine_go(
         banner, _sep, body = o.partition("package crc\n")
         parts = [banner.strip("\n"), body.strip("\n")]
         members.append("\n\n".join(p for p in parts if p))
-    return f"{header}\n\npackage crc\n\n" + "\n\n".join(members) + "\n"
+    sep = "\n" if _is_package_doc(header) else "\n\n"
+    return f"{header}{sep}package crc\n\n" + "\n\n".join(members) + "\n"
 
 
 def generate_go(
@@ -507,8 +518,10 @@ def generate_go_from_entry(
     )
 
     lines: list[str] = []
-    lines += style.file_header(meta, usage)
-    lines.append(f"")
+    header = style.file_header(meta, usage)
+    lines += header
+    if not _is_package_doc("\n".join(header)):
+        lines.append("")
     lines.append(f"package crc")
     lines.append(f"")
 

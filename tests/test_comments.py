@@ -778,11 +778,13 @@ def _code_indent(line: str) -> int:
     """How far a comment line's code is indented, after its comment marker.
 
     Python docstring lines carry no marker, so their raw indentation counts.
+    A tab counts as four spaces: gofmt indents a Go doc comment's code block
+    with one (``//\tcode``).
     """
     body = line.lstrip()
-    for marker in ("///", "//", "--", "*"):
+    for marker in ("///", "//!", "//", "--", "*"):
         if body.startswith(marker):
-            rest = body[len(marker) :]
+            rest = body[len(marker) :].expandtabs(4)
             return len(rest) - len(rest.lstrip(" "))
     return len(line) - len(body)
 
@@ -949,10 +951,11 @@ def test_file_overview_opens_the_file(lang: str, style: str) -> None:
     files = generate_files(lang, "crc32", comment_style=style)
 
     # Assert -- the header's first line, "crc32 -- <desc>", opens each file
-    # (doxygen puts ``@file`` on the line before it).
+    # (doxygen puts ``@file`` on the line before it; a Go package doc opens
+    # "Package crc implements crc32 (<desc>).").
     for f in files:
         actual = f.content.splitlines()[:2]
-        assert any("crc32 -- " in ln for ln in actual), (
+        assert any("crc32 -- " in ln or "implements crc32 (" in ln for ln in actual), (
             f"{lang}/{style}/{f.filename}: file opens with {actual}, not the overview"
         )
 
@@ -1338,7 +1341,9 @@ class TestStreamingExampleExecutes:
     @pytest.mark.parametrize("style", styles_for_language("rust"))
     def test_rustdoc_test_ignores_the_rust_example(self, style, tmp_path):
         """``cargo test`` runs ``rustdoc --test`` over a library's docs, which
-        would compile an unfenced example and fail on the caller's ``chunks``."""
+        would compile an unfenced example and fail on the caller's ``chunks``.
+        The rustdoc style also shows the example in the module's ``//!``
+        header, so it has two ignored doctests (the command is ``text``)."""
         # Arrange
         src = generate_files("rust", "crc32", comment_style=style)[0].content
         (tmp_path / "lib.rs").write_text(src, encoding="utf-8")
@@ -1359,9 +1364,10 @@ class TestStreamingExampleExecutes:
 
         # Assert
         output = (proc.stdout + proc.stderr).strip()
+        expected_ignored = 2 if style == "rustdoc" else 1
         assert proc.returncode == 0, f"rust/{style}: rustdoc --test failed\n{output}"
-        assert "1 ignored" in output, (
-            f"rust/{style}: the example was not reported ignored\n{output}"
+        assert f"0 passed; 0 failed; {expected_ignored} ignored" in output, (
+            f"rust/{style}: expected {expected_ignored} ignored doctest(s)\n{output}"
         )
 
 
@@ -2310,7 +2316,7 @@ class TestDocToolsBuildCleanly:
 
 def _prose(text: str) -> str:
     """``text`` with comment markers and line breaks removed, lowercased."""
-    marker = re.compile(r"^\s*(///?|//!|--|#|\*|/\*\*?|/\*!|\"\"\"|<p>)?\s*")
+    marker = re.compile(r"^\s*(//!|///?|--|#|\*|/\*\*?|/\*!|\"\"\"|<p>)?\s*")
     lines = (marker.sub("", ln) for ln in text.splitlines())
     return " ".join(" ".join(lines).split()).lower()
 
@@ -2409,3 +2415,149 @@ class TestCustomHeaderStatesParametersOnce:
         # Assert -- one Parameters line per file (C's .h and .c each have one).
         assert len(actual) == len(files), f"{lang}/{style}: {actual}"
         assert all("Parameters:" in ln for ln in actual), f"{lang}/{style}: {actual}"
+
+
+# ── godoc / rustdoc headers are the package / module docs ────────────────
+
+
+def _only_file(lang: str, style: str, request_id: str) -> str:
+    (f,) = _doc_tool_files(lang, style, request_id)
+    return f.content
+
+
+def _doc_comment_lines(text: str, marker: str) -> list[str]:
+    """The run of ``marker`` lines that opens ``text``, markers stripped."""
+    run = []
+    for line in text.splitlines():
+        if not line.startswith(marker):
+            break
+        run.append(line[len(marker) :])
+    return run
+
+
+class TestPackageAndModuleDocs:
+    """The godoc header is the package doc and the rustdoc header is the
+    module doc, so ``go doc`` and ``cargo doc`` show them.
+
+    Regression for Fable 2026-12-10, generated Finding 11: both headers were
+    ordinary ``//`` comments that neither tool attaches to anything, and
+    godoc ran each function's parameters together into one paragraph.
+    """
+
+    @pytest.mark.parametrize("request_id", list(_DOC_TOOL_REQUESTS))
+    def test_godoc_header_sits_on_the_package_clause(self, request_id):
+        # Arrange
+        text = _only_file("go", "godoc", request_id)
+        lines = text.splitlines()
+
+        # Act
+        header = _doc_comment_lines(text, "//")
+        after = lines[len(header)]
+
+        # Assert -- no blank line between the comment and ``package crc``.
+        assert header[0].startswith(" Package crc implements "), (
+            f"go/{request_id}: header opens {header[0]!r}"
+        )
+        assert after == "package crc", (
+            f"go/{request_id}: line after the header is {after!r}"
+        )
+
+    @pytest.mark.parametrize("request_id", list(_DOC_TOOL_REQUESTS))
+    def test_godoc_header_code_is_tab_indented(self, request_id):
+        # Arrange
+        header = _doc_comment_lines(_only_file("go", "godoc", request_id), "//")
+
+        # Act
+        actual = [ln for ln in header if ln.startswith("\t")]
+
+        # Assert -- the command always; the streaming loop in a single file.
+        expected_command = [ln for ln in actual if ln.startswith("\tcrcglot go ")]
+        assert len(expected_command) == 1, f"go/{request_id}: code lines {actual}"
+        if request_id == "single":
+            assert any("Update(" in ln for ln in actual), (
+                f"go/{request_id}: the streaming loop is not a code block: {actual}"
+            )
+
+    def test_godoc_parameters_are_a_list(self):
+        # Arrange
+        text = _only_file("go", "godoc", "single")
+        update = _names("go", "crc16-xmodem")["update"]
+
+        # Act
+        start = text.index(f"// {update} folds")
+        doc = text[start : text.index(f"func {update}(")]
+
+        # Assert -- go doc renders ``//   - name:`` lines as a list.
+        assert "//   - state: " in doc, f"go: update's state param:\n{doc}"
+        assert "//   - data: " in doc, f"go: update's data param:\n{doc}"
+
+    @pytest.mark.parametrize("request_id", list(_DOC_TOOL_REQUESTS))
+    def test_rustdoc_header_is_the_module_doc(self, request_id):
+        # Arrange
+        text = _only_file("rust", "rustdoc", request_id)
+
+        # Act
+        header = _doc_comment_lines(text, "//!")
+        later = [ln for ln in text.splitlines()[len(header) :] if "//!" in ln]
+
+        # Assert -- one ``//!`` run at the top (rustc rejects one below items).
+        assert header, f"rust/{request_id}: the file does not open with //!"
+        assert later == [], f"rust/{request_id}: //! below the header: {later}"
+        assert " ```text" in header, f"rust/{request_id}: command not in a text fence"
+        if request_id == "single":
+            assert " ```ignore" in header, (
+                f"rust/{request_id}: example not in an ignore fence"
+            )
+
+
+@pytest.mark.slow
+class TestPackageAndModuleDocsRender:
+    """``go doc`` and ``rustdoc`` show the header on the package or module.
+
+    The rendered side of TestPackageAndModuleDocs, for a single CRC and a
+    bundle.
+    """
+
+    @pytest.mark.skipif(_tool("go") is None, reason="go not on PATH")
+    @pytest.mark.parametrize("request_id", list(_DOC_TOOL_REQUESTS))
+    def test_go_doc_shows_the_package_doc(self, request_id, tmp_path):
+        # Arrange
+        for f in _doc_tool_files("go", "godoc", request_id):
+            (tmp_path / f.filename).write_text(f.content, encoding="utf-8")
+        (tmp_path / "go.mod").write_text("module example.com/crc\n\ngo 1.21\n")
+
+        # Act
+        run = _run_tool(["go", "doc", "-all", "."], tmp_path)
+        package_doc = run.stdout.split("\nFUNCTIONS\n")[0]
+
+        # Assert
+        assert run.returncode == 0, f"go/{request_id}: go doc failed\n{run.stderr}"
+        assert "Package crc implements" in package_doc, (
+            f"go/{request_id}: no package doc\n{run.stdout}"
+        )
+        assert "\n    crcglot go " in package_doc, (
+            f"go/{request_id}: the reproduce command is not code\n{package_doc}"
+        )
+
+    @pytest.mark.skipif(_tool("rustdoc") is None, reason="rustdoc not on PATH")
+    @pytest.mark.parametrize("request_id", list(_DOC_TOOL_REQUESTS))
+    def test_rustdoc_shows_the_module_doc(self, request_id, tmp_path):
+        # Arrange
+        (f,) = _doc_tool_files("rust", "rustdoc", request_id)
+        (tmp_path / f.filename).write_text(f.content, encoding="utf-8")
+        crate = Path(f.filename).stem
+
+        # Act
+        run = _run_tool(
+            ["rustdoc", "--edition", "2021", "--crate-type", "lib", f.filename],
+            tmp_path,
+        )
+        index = tmp_path / "doc" / crate / "index.html"
+        page = index.read_text(encoding="utf-8") if index.exists() else ""
+
+        # Assert
+        assert run.returncode == 0, f"rust/{request_id}: rustdoc failed\n{run.stderr}"
+        assert run.stderr.strip() == "", f"rust/{request_id}: {run.stderr}"
+        assert "Reproduce with crcglot" in page, (
+            f"rust/{request_id}: the module page has no header text"
+        )

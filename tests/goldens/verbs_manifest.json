@@ -649,7 +649,7 @@
             "name": "rest"
           },
           {
-            "description": "rustdoc /// docs with Markdown (# Arguments / # Returns)",
+            "description": "rustdoc //! module and /// item docs with Markdown (# Arguments)",
             "name": "rustdoc"
           },
           {
