@@ -595,7 +595,7 @@ def reverse(
                     a.refout,
                     a.xorout,
                     a.desc,
-                    "reveng",
+                    a.source,
                 )
                 for n in names
                 for a in (ALGORITHMS[n],)

@@ -2,7 +2,8 @@
 
 ``src/crcglot/_vectors.py`` carries the CRC of four inputs for every catalogue
 algorithm, computed by two independent engines (anycrc + crccheck) that had to
-agree, anchored to reveng's published check (see ``scripts/gen_vectors.py``).
+agree, at the check input equal to the catalogue's check value (reveng's
+published value for the entries reveng lists; see ``scripts/gen_vectors.py``).
 These tests assert crcglot reproduces every value -- one-shot and, for the large
 inputs, streamed in chunks.  Pure-stdlib; no oracle needed to run.  A new
 catalogue entry without a golden fails ``TestFixtureIntegrity`` -- regenerate

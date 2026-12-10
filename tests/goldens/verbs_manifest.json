@@ -1056,7 +1056,7 @@
   },
   "vectors": {
     "cli_command": "vectors",
-    "description": "Get the canonical self-test vectors for one catalogue algorithm: the CRC this algorithm must produce for four fixed inputs (empty message, the check string '123456789', all 256 byte values, and a 1 KiB pattern).  Use these to verify a CRC implementation (hand-written or from elsewhere) against a known-good answer instead of trusting it.  The values are independently generated (two engines, anycrc + crccheck, that had to agree; the check input anchored to reveng).  Each vector carries the input bytes (hex) and the expected CRC (decimal + hex), so the check is runnable.",
+    "description": "Get the canonical self-test vectors for one catalogue algorithm: the CRC this algorithm must produce for four fixed inputs (empty message, the check string '123456789', all 256 byte values, and a 1 KiB pattern).  Use these to verify a CRC implementation (hand-written or from elsewhere) against a known-good answer instead of trusting it.  The values are independently generated (two engines, anycrc + crccheck, that had to agree; for an entry reveng lists, the check input is anchored to reveng's published value, and 'provenance' names the source of any other).  Each vector carries the input bytes (hex) and the expected CRC (decimal + hex), so the check is runnable.",
     "mcp_tool": "crc_self_test_vectors",
     "mutually_exclusive": [],
     "name": "vectors",

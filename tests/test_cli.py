@@ -331,6 +331,33 @@ class TestVectorsCommand:
             "check input_hex should be the runnable input bytes"
         )
 
+    @pytest.mark.parametrize(
+        ("name", "expected"),
+        [
+            ("crc32", "check anchored to reveng"),
+            (
+                "crc8-bacnet",
+                "parameters from ietf:draft-lynn-6lo-rfc8163-bis-01, "
+                "not a reveng catalogue entry",
+            ),
+        ],
+        ids=["reveng-entry", "non-reveng-entry"],
+    )
+    def test_provenance_names_the_entry_source(self, capsys, name, expected):
+        """Regression for Finding 1 of both 2026-12-10 Fable reviews: the line
+        said "check anchored to reveng" for crc8-bacnet too, which reveng does
+        not list."""
+        # Act
+        rc = main(["vectors", name, "--json"])
+        out, _err = capsys.readouterr()
+
+        # Assert
+        assert rc == 0, f"vectors {name} should exit 0, got {rc}"
+        actual = json.loads(out)["provenance"]
+        assert actual.endswith(expected), (
+            f"{name}: provenance should end {expected!r}; got {actual!r}"
+        )
+
     def test_unknown_algorithm_returns_2(self, capsys):
         # Act
         rc = main(["vectors", "totally-fake-crc"])

@@ -31,6 +31,7 @@ from crcglot import (
     LanguageInfo,
     self_test_vectors,
 )
+from crcglot.verification import _vectors_provenance
 
 
 _HEX_CLEAN = re.compile(r"0[xX]|[\s,:]+")
@@ -168,10 +169,7 @@ def vectors_to_dict(name: str, algo: AlgorithmInfo) -> dict[str, Any]:
     return {
         "algorithm": name,
         "width": algo.width,
-        "provenance": (
-            "two independent engines (anycrc + crccheck) agreed; "
-            "check anchored to reveng"
-        ),
+        "provenance": _vectors_provenance(algo),
         "vectors": [
             {
                 "input": inp,

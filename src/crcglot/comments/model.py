@@ -118,10 +118,13 @@ class AlgoMeta:
     #: existing output is byte-unchanged.
     provenance: ProvInfo | None = None
     #: True for a custom (non-catalogue) polynomial.  Drives the header's
-    #: origin line: a catalogue algorithm is "from reveng/<name> -- a verified
-    #: reference implementation", which would be false on both counts for a
-    #: custom, so customs get a scoped line instead.
+    #: origin line: a custom's parameters come from the caller, so it gets a
+    #: scoped line instead of a catalogue source.
     custom: bool = False
+    #: Where a catalogue entry's parameters come from (``AlgorithmInfo.source``).
+    #: The origin line names it, so an entry reveng does not list is never
+    #: credited to reveng.
+    source: str = "reveng"
 
 
 @dataclass(frozen=True)

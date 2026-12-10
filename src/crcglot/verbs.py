@@ -316,7 +316,9 @@ _register(
             "implementation (hand-written or from elsewhere) against a "
             "known-good answer instead of trusting it.  The values are "
             "independently generated (two engines, anycrc + crccheck, that "
-            "had to agree; the check input anchored to reveng).  Each vector "
+            "had to agree; for an entry reveng lists, the check input is "
+            "anchored to reveng's published value, and 'provenance' names the "
+            "source of any other).  Each vector "
             "carries the input bytes (hex) and the expected CRC (decimal + "
             "hex), so the check is runnable."
         ),

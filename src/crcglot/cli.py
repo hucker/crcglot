@@ -39,6 +39,7 @@ from crcglot import (
     self_test_vectors,
 )
 from crcglot.catalogue import unknown_algorithm_error
+from crcglot.verification import _vectors_provenance
 from crcglot.comments import styles_for_language
 
 
@@ -173,11 +174,6 @@ def _cmd_info(args: argparse.Namespace) -> int:
     return 0
 
 
-_VECTORS_PROVENANCE = (
-    "two independent engines (anycrc + crccheck) agreed; check anchored to reveng"
-)
-
-
 def _cmd_vectors(args: argparse.Namespace) -> int:
     """Print the four self-test vectors (independent goldens) for one algorithm."""
     algo = ALGORITHMS.get(args.name)
@@ -194,7 +190,7 @@ def _cmd_vectors(args: argparse.Namespace) -> int:
         payload = {
             "algorithm": args.name,
             "width": algo.width,
-            "provenance": _VECTORS_PROVENANCE,
+            "provenance": _vectors_provenance(algo),
             "vectors": [
                 {
                     "input": name,
@@ -208,7 +204,7 @@ def _cmd_vectors(args: argparse.Namespace) -> int:
         }
         print(json.dumps(payload, indent=2))
         return 0
-    print(f"{args.name} self-test vectors ({_VECTORS_PROVENANCE})")
+    print(f"{args.name} self-test vectors ({_vectors_provenance(algo)})")
     for name, data in SELF_TEST_INPUTS.items():
         expected = getattr(vectors, name)
         print(f"  {name:<11} ({len(data):>4} bytes)   0x{expected:0{hex_w}X}")

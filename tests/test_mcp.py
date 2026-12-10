@@ -252,6 +252,21 @@ class TestCrcSelfTestVectors:
             "each vector carries its runnable input bytes"
         )
 
+    def test_provenance_names_a_non_reveng_source(self):
+        """Regression for Finding 1 of both 2026-12-10 Fable reviews: every
+        entry, crc8-bacnet included, was said to be anchored to reveng."""
+        # Act
+        out = _call("crc_self_test_vectors", {"algorithm": "crc8-bacnet"})
+
+        # Assert
+        actual = out["provenance"]
+        assert (
+            "reveng catalogue entry" in actual and "anchored to reveng" not in actual
+        ), f"crc8-bacnet provenance should disclaim reveng; got {actual!r}"
+        assert ALGORITHMS["crc8-bacnet"].source in actual, (
+            f"crc8-bacnet provenance should name its source; got {actual!r}"
+        )
+
     def test_unknown_algorithm_raises(self):
         # Assert
         with pytest.raises(Exception, match="unknown algorithm"):

@@ -113,7 +113,7 @@ def _self_test_vhdl(names, check: int, width: int, goldens) -> str:
         return "\n".join(lines)
     g = goldens
     lines = [
-        f"    -- Check the empty input and the reveng check string; true on success.",
+        f'    -- Check the empty input and "123456789"; true on success.',
         f"    function {n['self_test']} return boolean is",
         *check_const,
         f"    begin",
@@ -228,6 +228,7 @@ def generate_vhdl_from_entry(
         variant=variant,
         provenance=provenance,
         custom=algo.source == "custom",
+        source=algo.source,
     )
     goldens = goldens_for(algo)
     usage = UsageExample(

@@ -3,9 +3,10 @@
 The embedded ``self_test`` in generated code drives four fixed inputs and checks
 the CRC of each against an expected value.  Those expected values are computed
 offline by two independent engines (anycrc + crccheck) that had to agree, with
-the ``check`` input anchored to reveng, and stored in the generated
-:mod:`crcglot._vectors`.  Only ``check`` was reachable from the public surface
-(on :class:`~crcglot.AlgorithmInfo`); the other three were not.
+the ``check`` input anchored to reveng's published value for the entries reveng
+lists (:func:`_vectors_provenance` names the source of the rest), and stored in
+the generated :mod:`crcglot._vectors`.  Only ``check`` was reachable from the
+public surface (on :class:`~crcglot.AlgorithmInfo`); the other three were not.
 
 This module exposes all four as first-class data: :data:`SELF_TEST_INPUTS` (the
 inputs) and :func:`self_test_vectors` (the expected CRC of each, as a typed
@@ -100,3 +101,29 @@ def self_test_vectors(algorithm: str | AlgorithmInfo) -> SelfTestVectors | None:
         all_bytes=goldens["all_bytes"],
         binary_1k=goldens["binary_1k"],
     )
+
+
+def _vectors_provenance(algo: AlgorithmInfo) -> str:
+    """One line saying where an algorithm's self-test vectors come from.
+
+    The two engines agreeing is true of every entry, but it only checks the
+    arithmetic on the parameters crcglot holds.  What ties those parameters
+    to the outside world is the source: reveng's published check value for
+    the entries reveng lists, the entry's own spec for the rest.  The CLI's
+    ``vectors`` and the MCP ``crc_self_test_vectors`` both print this line.
+
+    Args:
+        algo: A catalogue algorithm.
+
+    Returns:
+        The provenance sentence, naming the entry's source.
+
+    Examples:
+        >>> from crcglot import ALGORITHMS
+        >>> _vectors_provenance(ALGORITHMS["crc32"])
+        'two independent engines (anycrc + crccheck) agreed; check anchored to reveng'
+    """
+    engines = "two independent engines (anycrc + crccheck) agreed"
+    if algo.source == "reveng":
+        return f"{engines}; check anchored to reveng"
+    return f"{engines}; parameters from {algo.source}, not a reveng catalogue entry"

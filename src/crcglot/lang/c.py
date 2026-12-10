@@ -691,6 +691,7 @@ def generate_c_from_entry(
         variant=variant,
         provenance=provenance,
         custom=algo.source == "custom",
+        source=algo.source,
     )
     goldens = goldens_for(algo)
     usage = UsageExample(

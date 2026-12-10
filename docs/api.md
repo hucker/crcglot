@@ -128,7 +128,7 @@ An unknown verb raises `UnknownVerbError` with a did-you-mean (and passing the `
 
 ## `self_test_vectors`: the four self-test goldens
 
-`check` is one of four fixed vectors the generated `self_test` drives; the other three (`empty`, `all_bytes`, `binary_1k`) were computed the same way (two independent engines agreeing, `check` anchored to reveng) but only lived inside the generated code. `self_test_vectors(name)` exposes all four as a typed record, and `SELF_TEST_INPUTS` gives the inputs, so you can validate any implementation:
+`check` is one of four fixed vectors the generated `self_test` drives; the other three (`empty`, `all_bytes`, `binary_1k`) were computed the same way (two independent engines agreeing, `check` anchored to reveng's published value for the entries reveng lists) but only lived inside the generated code. `self_test_vectors(name)` exposes all four as a typed record, and `SELF_TEST_INPUTS` gives the inputs, so you can validate any implementation:
 
 ```python
 from crcglot import self_test_vectors, SELF_TEST_INPUTS

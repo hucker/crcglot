@@ -350,6 +350,32 @@ def _text_packets(width, poly, init, refin, refout, xorout, *, nibbles=4, sep=" 
     return out
 
 
+class TestCatalogueMatchSource:
+    """A catalogue hit reports the entry's own source, not a blanket "reveng".
+
+    Regression for Finding 1 of the 2026-12-10 Fable review of crcglot's own
+    text (docs/verification/2026-12-10-fable-text.md): ``reverse`` labelled
+    every catalogue match ``source="reveng"``, including the BACnet entries
+    reveng does not list.
+    """
+
+    def test_bacnet_header_match_names_its_spec(self):
+        # Arrange -- two published MS/TP headers plus one arbitrary message.
+        messages = [b"\x00\x10\x05\x00\x00", b"\x22\x01\x02\x02\x19", b"hello"]
+        frames = [(m, generic_crc(m, ALGORITHMS["crc8-bacnet"])) for m in messages]
+
+        # Act
+        result = reverse(frames)
+
+        # Assert
+        assert result.catalogue_name == "crc8-bacnet", (
+            f"expected a crc8-bacnet catalogue hit, got {result.catalogue_name!r}"
+        )
+        actual = [c.source for c in result.candidates]
+        expected = [ALGORITHMS["crc8-bacnet"].source]
+        assert actual == expected, f"candidate source {actual} != {expected}"
+
+
 class TestReversePackets:
     """`reverse_packets` splits the CRC off the tail (binary) or the trailing
     hex field (text), then recovers -- the detect-shaped entry to `reverse`."""

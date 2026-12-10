@@ -358,6 +358,7 @@ def generate_lua_from_entry(
         variant=variant,
         provenance=provenance,
         custom=algo.source == "custom",
+        source=algo.source,
     )
     goldens = goldens_for(algo)
     # Lua 5.3+ integers are signed 64-bit, so only a width-64 CRC can set the

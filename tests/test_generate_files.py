@@ -159,13 +159,13 @@ class TestNameKeepsAlgorithmLabel:
         # Act
         content = generate_files(language, "crc16-xmodem", name=stem)[0].content
 
-        # Assert -- the reproduce-with block + reveng line keep the algorithm,
+        # Assert -- the reproduce-with block + header title keep the algorithm,
         # and the stem does not masquerade as the algorithm.
         assert "algorithm: crc16-xmodem" in content, (
             f"{language}: provenance must label the catalogue algorithm"
         )
-        assert "reveng/crc16-xmodem" in content, (
-            f"{language}: reveng path must cite the catalogue algorithm"
+        assert "crc16-xmodem -- XMODEM" in content, (
+            f"{language}: header title must cite the catalogue algorithm"
         )
         assert f"algorithm: {stem}" not in content, (
             f"{language}: the file stem must not leak into the algorithm label"
