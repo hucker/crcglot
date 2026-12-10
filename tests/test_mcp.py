@@ -20,7 +20,9 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import os
 import sys
+from pathlib import Path
 
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
@@ -36,6 +38,50 @@ def _run(coro):
     each test its own loop -- the server's tool dispatch is fully async.
     """
     return asyncio.new_event_loop().run_until_complete(coro)
+
+
+_GOLDENS = Path(__file__).parent / "goldens"
+
+
+def _capture_wire() -> dict:
+    """Everything a client sees from the server, in the goldens' JSON shape."""
+    mcp = build_server()
+    tools = {
+        t.name: {
+            "annotations": t.annotations.model_dump(mode="json", by_alias=True),
+            "description": t.description,
+            "inputSchema": t.input_schema,
+            "outputSchema": t.output_schema,
+        }
+        for t in _run(mcp.list_tools())
+    }
+    prompts = {
+        p.name: {
+            "arguments": [a.model_dump(mode="json") for a in (p.arguments or [])],
+            "description": p.description,
+        }
+        for p in _run(mcp.list_prompts())
+    }
+    resources = {
+        str(r.uri): {
+            "description": r.description,
+            "mimeType": r.mime_type,
+            "name": r.name,
+        }
+        for r in _run(mcp.list_resources())
+    }
+    return {
+        "instructions": mcp.instructions,
+        "prompts": prompts,
+        "resources": resources,
+        "tools": tools,
+    }
+
+
+def _json_types(schema: dict) -> list[str]:
+    """The JSON type(s) a parameter schema admits, ``anyOf`` flattened."""
+    branches = schema.get("anyOf", [schema])
+    return sorted(str(b.get("type", "any")) for b in branches)
 
 
 def _call(tool: str, args: dict) -> dict:
@@ -1755,130 +1801,78 @@ class TestVerbManifestDrift:
                 f"Parameters block"
             )
 
-    def test_wire_surface_matches_the_1x_golden(self):
-        """The 2.0 port must not move the wire: every tool schema,
-                description, and annotation byte-matches the snapshot captured
-                from the last mcp 1.x build (tests/goldens/mcp_wire.json).
+    def test_wire_keeps_the_1x_compatibility_floor(self):
+        """Nothing a client built against the last mcp 1.x build relied on is gone.
 
-        Deliberate deltas are asserted explicitly instead of loosely, so the
-                snapshot keeps recording what 1.x actually shipped rather than being
-                regenerated whenever the wire moves on purpose:
-
-                - the instructions gained Zig and Lua (a v0.29 sweep miss);
-                - mcp 2.0's PromptArgument model added an optional ``title`` field
-                  (additive; compared on the golden's own keys);
-                - ``crc_detect`` gained ``packets`` / ``packet_format``, checked as a
-                  strict superset below: every 1.x property byte-identical, the
-                  required set untouched, and exactly those two names added.
-
-                Before adding a fourth entry to that list, read the "Frames off a live
-                link" section of ``DECISIONS.md``.  It records what asserting a delta
-                buys over recapturing the snapshot, what it costs (the added
-                parameters have no independent pin, only manifest-to-schema
-                agreement), and the intended exit: a second golden captured at the
-                current version, with this one frozen as a compatibility floor.
+        ``tests/goldens/mcp_wire.json`` is that build's wire, frozen.  It is a
+        floor, not a snapshot: every 1.x tool, parameter (with its JSON type),
+        prompt and resource must still exist, and every tool must require
+        exactly what 1.x required.  Descriptions, defaults and additions may
+        move on purpose; ``test_wire_matches_the_current_golden`` pins those
+        byte for byte (DECISIONS.md, "MCP wire goldens").
         """
         # Arrange
-        import json as _json
-        from pathlib import Path as _Path
+        golden = json.loads((_GOLDENS / "mcp_wire.json").read_text(encoding="utf-8"))
+        live = _capture_wire()
 
-        golden = _json.loads(
-            (_Path(__file__).parent / "goldens" / "mcp_wire.json").read_text(
-                encoding="utf-8"
-            )
-        )
-        mcp = build_server()
-        tools = {t.name: t for t in _run(mcp.list_tools())}
-        prompts = {p.name: p for p in _run(mcp.list_prompts())}
-        resources = {str(r.uri): r for r in _run(mcp.list_resources())}
-
-        # Assert -- tools: exact match, field for field.
-        assert set(tools) == set(golden["tools"]), (
-            f"tool set changed: {sorted(set(tools) ^ set(golden['tools']))}"
-        )
-        # crc_detect grew a plural packet form after the golden was captured.
-        # A single frame often fits several catalogue algorithms by chance, so
-        # the singular-only surface could answer arbitrarily; the additions are
-        # checked as a strict superset rather than folded into the snapshot.
-        _ADDED = {"crc_detect": {"packets", "packet_format"}}
-
+        # Assert -- tools, their parameters and parameter types
+        missing_tools = sorted(set(golden["tools"]) - set(live["tools"]))
+        assert missing_tools == [], f"1.x tools no longer served: {missing_tools}"
         for name, g in golden["tools"].items():
-            t = tools[name]
-            added = _ADDED.get(name, set())
-            if added:
-                actual_props = t.input_schema.get("properties", {})
-                golden_props = g["inputSchema"].get("properties", {})
-                assert set(actual_props) == set(golden_props) | added, (
-                    f"{name}: expected exactly {sorted(added)} added, got "
-                    f"{sorted(set(actual_props) ^ set(golden_props))}"
+            live_schema = live["tools"][name]["inputSchema"]
+            live_props = live_schema.get("properties", {})
+            for key, spec in g["inputSchema"].get("properties", {}).items():
+                assert key in live_props, f"{name}: 1.x parameter {key!r} is gone"
+                actual_type = _json_types(live_props[key])
+                expected_type = _json_types(spec)
+                assert actual_type == expected_type, (
+                    f"{name}.{key}: JSON type {actual_type} != 1.x {expected_type}"
                 )
-                for key, spec in golden_props.items():
-                    assert actual_props[key] == spec, (
-                        f"{name}: existing parameter {key!r} drifted from the "
-                        "1.x golden; the addition must be purely additive"
-                    )
-                assert t.input_schema.get("required", []) == g["inputSchema"].get(
-                    "required", []
-                ), f"{name}: required set must not change"
-                # The description is rendered FROM the manifest (it embeds a
-                # generated parameter list and constraints footer), so the two
-                # new names necessarily appear inside it and a byte comparison
-                # would only restate the schema assertions above.  What is
-                # worth pinning is that the substantive 1.x prose survived and
-                # the footer learned the new form.
-                assert "IMPORTANT:" in t.description, (
-                    f"{name}: the crc_byte_order warning must survive"
-                )
-                for line in g["description"].splitlines():
-                    if line.startswith("- ") and "supply exactly one of" not in line:
-                        assert line in t.description, (
-                            f"{name}: 1.x parameter line vanished: {line!r}"
-                        )
-                assert "packet_b64 / packets" in t.description, (
-                    f"{name}: the constraints footer must list the new form"
-                )
-            else:
-                assert t.input_schema == g["inputSchema"], (
-                    f"{name}: inputSchema drifted from the 1.x golden"
-                )
-                assert t.description == g["description"], (
-                    f"{name}: description drifted from the 1.x golden"
-                )
-            actual_ann = t.annotations.model_dump(mode="json", by_alias=True)
-            assert actual_ann == g["annotations"], (
-                f"{name}: annotations drifted from the 1.x golden"
+            actual_required = sorted(live_schema.get("required", []))
+            expected_required = sorted(g["inputSchema"].get("required", []))
+            assert actual_required == expected_required, (
+                f"{name}: requires {actual_required}; 1.x required {expected_required}"
             )
 
-        # Assert -- prompts: names, descriptions, and the golden's own
-        # argument keys (2.0 added an optional 'title' field; additive).
-        assert set(prompts) == set(golden["prompts"]), "prompt set changed"
-        for name, g in golden["prompts"].items():
-            p = prompts[name]
-            assert p.description == g["description"], f"{name}: description drifted"
-            actual_args = [a.model_dump(mode="json") for a in (p.arguments or [])]
-            for got, want in zip(actual_args, g["arguments"], strict=True):
-                for key, val in want.items():
-                    assert got.get(key) == val, (
-                        f"{name}: prompt argument field {key!r} drifted "
-                        f"({got.get(key)!r} != {val!r})"
-                    )
-
-        # Assert -- resources: URI set and metadata.
-        assert set(resources) == set(golden["resources"]), "resource set changed"
-        for uri, g in golden["resources"].items():
-            r = resources[uri]
-            assert r.name == g["name"], f"{uri}: name drifted"
-            assert r.mime_type == g["mimeType"], f"{uri}: mimeType drifted"
-            assert r.description == g["description"], f"{uri}: description drifted"
-
-        # Assert -- instructions: the one deliberate change is the language
-        # list gaining Lua and Zig; everything after that clause is intact.
-        assert mcp.instructions is not None, "server must ship instructions"
-        assert "Lua" in mcp.instructions and "Zig" in mcp.instructions, (
-            "instructions must list the v0.29 targets"
+        # Assert -- prompts and resources
+        missing_prompts = sorted(set(golden["prompts"]) - set(live["prompts"]))
+        assert missing_prompts == [], f"1.x prompts no longer served: {missing_prompts}"
+        missing_resources = sorted(set(golden["resources"]) - set(live["resources"]))
+        assert missing_resources == [], (
+            f"1.x resources no longer served: {missing_resources}"
         )
-        assert "CHOOSING vs MATCHING" in mcp.instructions, (
-            "the choose-vs-match steering must survive the port"
+
+    def test_wire_matches_the_current_golden(self):
+        """The whole MCP wire matches ``tests/goldens/mcp_wire_current.json``.
+
+        Every tool's description, input and output schema and annotations,
+        every prompt and resource, and the server instructions, byte for byte.
+        When the wire moves on purpose, recapture it and review the golden's
+        diff in the same commit; that diff is the record of what moved::
+
+            CRCGLOT_RECAPTURE_WIRE=1 uv run pytest tests/test_mcp.py -k current_golden
+        """
+        # Arrange
+        live = _capture_wire()
+        path = _GOLDENS / "mcp_wire_current.json"
+        if os.environ.get("CRCGLOT_RECAPTURE_WIRE") == "1":
+            text = json.dumps(live, indent=2, sort_keys=True, ensure_ascii=False)
+            path.write_text(text + "\n", encoding="utf-8", newline="\n")
+        golden = json.loads(path.read_text(encoding="utf-8"))
+        recapture = "if the move is deliberate, recapture (see this test's docstring)"
+
+        # Assert -- section by section, so a failure names what moved
+        for section in ("tools", "prompts", "resources"):
+            actual_names = sorted(live[section])
+            expected_names = sorted(golden[section])
+            assert actual_names == expected_names, (
+                f"{section} set changed: {actual_names} != {expected_names}; {recapture}"
+            )
+            for key, expected in golden[section].items():
+                actual = live[section][key]
+                assert actual == expected, f"{section}[{key!r}] moved; {recapture}"
+        assert live["instructions"] == golden["instructions"], (
+            f"server instructions moved; {recapture}"
         )
 
     def test_verbs_resource_serves_the_manifest(self):
