@@ -559,7 +559,7 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
         refout=True,
         xorout=0x0,
         check=0x7,
-        desc="ITU-T G.704 E1/T1 framing",
+        desc="ITU-T G.704 2048 kbit/s (E1) CRC-4 multiframe",
         source="reveng",
     ),
     "crc4-interlaken": AlgorithmInfo(
@@ -649,7 +649,7 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
         refout=True,
         xorout=0x00,
         check=0x06,
-        desc="ITU-T G.704 framing (6-bit)",
+        desc="ITU-T G.704 1544 kbit/s (T1) CRC-6",
         source="reveng",
     ),
     "crc6-gsm": AlgorithmInfo(
@@ -706,7 +706,7 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
         refout=False,
         xorout=0x00,
         check=0xF4,
-        desc="ITU-T I.432.1 (ATM HEC), ISDN",
+        desc="SMBus Packet Error Code (reveng CRC-8/SMBUS)",
         source="reveng",
     ),
     "crc8-autosar": AlgorithmInfo(
@@ -819,7 +819,7 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
         refout=False,
         xorout=0x55,
         check=0xA1,
-        desc="ITU-T I.432.1 ATM HEC (alt init)",
+        desc="ATM header error control (HEC), ITU-T I.432.1",
         source="reveng",
     ),
     "crc8-i-code": AlgorithmInfo(
@@ -975,7 +975,7 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
         refout=False,
         xorout=0x000,
         check=0x5A3,
-        desc="FlexRay automotive bus",
+        desc="FlexRay frame header CRC",
         source="reveng",
     ),
     "crc11-umts": AlgorithmInfo(
@@ -1123,7 +1123,7 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
         refout=False,
         xorout=0x0000,
         check=0xAEE7,
-        desc="CMS (RPM package format)",
+        desc="CERN CMS Online Software (XDAQ) event builder",
         source="reveng",
     ),
     "crc16-dds-110": AlgorithmInfo(
@@ -1134,7 +1134,7 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
         refout=False,
         xorout=0x0000,
         check=0x9ECF,
-        desc="ELV DDS-110 weather station",
+        desc="ELV DDS 110 function generator",
         source="reveng",
     ),
     "crc16-dect-r": AlgorithmInfo(
@@ -1255,7 +1255,7 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
         refout=False,
         xorout=0x0000,
         check=0xBDF4,
-        desc="LJ1200 telemetry",
+        desc="LoJack vehicle tracking system",
         source="reveng",
     ),
     "crc16-m17": AlgorithmInfo(
@@ -1420,7 +1420,7 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
         refout=True,
         xorout=0xFFFF,
         check=0xB4C8,
-        desc="USB token / data packet CRC",
+        desc="USB data packet CRC",
         source="reveng",
     ),
     "crc16-xmodem": AlgorithmInfo(
@@ -1478,7 +1478,7 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
         refout=False,
         xorout=0x000000,
         check=0x7979BD,
-        desc="FlexRay header CRC (preset A)",
+        desc="FlexRay frame CRC, channel A",
         source="reveng",
     ),
     "crc24-flexray-b": AlgorithmInfo(
@@ -1489,7 +1489,7 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
         refout=False,
         xorout=0x000000,
         check=0x1F23B8,
-        desc="FlexRay header CRC (preset B)",
+        desc="FlexRay frame CRC, channel B",
         source="reveng",
     ),
     "crc24-interlaken": AlgorithmInfo(
@@ -1746,7 +1746,7 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
         refout=True,
         xorout=0x0000000000000000,
         check=0x75D4B74F024ECEEA,
-        desc="Microsoft (jhash.c)",
+        desc="Microsoft File Classification Infrastructure ADS (MS-FCIADS)",
         source="reveng",
     ),
     "crc64-nvme": AlgorithmInfo(

@@ -814,6 +814,67 @@ class TestLanguageCountInProse:
         )
 
 
+class TestDescriptionsAgreeWithReveng:
+    """Catalogue descriptions say what reveng (or the cited spec) says.
+
+    Regression for Finding 8 of the 2026-12-10 Fable review of crcglot's own
+    text and Finding 4 of its review of generated comments
+    (docs/verification/2026-12-10-fable-*.md).  ``desc`` is line 1 of every
+    generated file and the label in ``crcglot list`` / ``crc_list``, so a
+    wrong one steers a user to the wrong CRC: ``crc8`` claimed the ATM HEC,
+    whose reveng entry (CRC-8/I-432-1) has xorout 0x55 that ``crc8`` lacks.
+    Phrases come from reveng's notes (all.htm, last updated 11 December
+    2024), except FlexRay (reveng cites the spec without naming header vs
+    frame; the 24-bit CRC is the frame CRC, the 11-bit the header CRC), USB
+    (CRC-5 protects tokens, CRC-16 data packets) and G.704 (reveng cites
+    section 2.3.3.5, in the 2048 kbit/s part).
+    """
+
+    @pytest.mark.parametrize(
+        ("name", "phrase"),
+        [
+            ("crc8", "SMBus"),
+            ("crc8-i-432-1", "ATM"),
+            ("crc16-dds-110", "function generator"),
+            ("crc16-cms", "XDAQ"),
+            ("crc16-lj1200", "LoJack"),
+            ("crc64-ms", "MS-FCIADS"),
+            ("crc24-flexray-a", "frame CRC"),
+            ("crc24-flexray-b", "frame CRC"),
+            ("crc11-flexray", "header CRC"),
+            ("crc16-usb", "data packet"),
+            ("crc4-g-704", "E1"),
+            ("crc6-g-704", "T1"),
+        ],
+    )
+    def test_description_names_the_cited_use(self, name, phrase):
+        # Act
+        actual = ALGORITHMS[name].desc
+
+        # Assert
+        assert phrase in actual, f"{name}: desc {actual!r} should mention {phrase!r}"
+
+    @pytest.mark.parametrize(
+        ("name", "wrong"),
+        [
+            ("crc8", "ATM"),
+            ("crc8", "HEC"),
+            ("crc8-i-432-1", "init"),
+            ("crc16-usb", "token"),
+            ("crc4-g-704", "T1"),
+        ],
+        ids=["crc8-atm", "crc8-hec", "i-432-1-init", "usb16-token", "g704-4-t1"],
+    )
+    def test_description_drops_the_wrong_use(self, name, wrong):
+        """crc8 lacks the HEC's xorout 0x55; crc8-i-432-1 differs from crc8
+        in xorout, not init; USB tokens carry CRC-5; T1 uses CRC-6."""
+        # Act
+        actual = ALGORITHMS[name].desc
+
+        # Assert
+        assert wrong not in actual, f"{name}: desc {actual!r} still says {wrong!r}"
+
+
 class TestZlibFastPaths:
     """``generic_crc`` delegates the zlib-computable algorithms (IEEE
     crc32 and crc32-jamcrc) to the hardware-accelerated stdlib

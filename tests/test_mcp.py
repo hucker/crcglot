@@ -1264,6 +1264,38 @@ class TestSteering:
         assert "crc_detect" in text and "crc_reverse" in text, "match path missing"
         assert "serial link" in text, "use_case not interpolated"
 
+    def test_protocol_width_examples_match_the_catalogue(self):
+        """Regression for Finding 8 of the 2026-12-10 Fable review of
+        crcglot's own text: the instructions and the prompt both said
+        "XMODEM, Modbus, and CAN are 16-bit", sent to every connected
+        assistant.  CAN's CRC is 15 bits (crc15-can)."""
+        # Arrange -- each protocol the guidance may cite, and its entry.
+        import re
+
+        entries = {
+            "XMODEM": "crc16-xmodem",
+            "Modbus": "crc16-modbus",
+            "CAN": "crc15-can",
+        }
+        got = _run(build_server().get_prompt("design-a-crc", {}))
+        prompt = getattr(got.messages[0].content, "text", str(got.messages[0].content))
+        text = (build_server().instructions or "") + "\n" + prompt
+
+        # Act -- every (protocol, stated width) pair in one clause.
+        actual = [
+            (proto, int(m.group(1)), ALGORITHMS[entry].width)
+            for clause in re.split(r"[.;\n]", text)
+            for m in [re.search(r"\b(\d+)-bit\b", clause)]
+            if m
+            for proto, entry in entries.items()
+            if re.search(rf"\b{proto}\b", clause)
+        ]
+        wrong = [a for a in actual if a[1] != a[2]]
+
+        # Assert
+        assert actual, "the guidance no longer cites a protocol width; drop this test"
+        assert wrong == [], f"(protocol, stated, catalogue) widths disagree: {wrong}"
+
     def test_design_a_crc_walks_implementation_choice(self):
         # Act -- render the prompt (use case is optional for this step).
         got = _run(build_server().get_prompt("design-a-crc", {}))
