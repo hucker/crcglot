@@ -40,7 +40,7 @@ uv tool install crcglot      # the CLI on PATH
 uv add crcglot               # as a library in your project
 ```
 
-Python 3.11+ (free-threaded 3.14 and 3.15 builds included, except the MCP extra on Windows; see [docs/MCP.md](docs/MCP.md)), zero runtime dependencies: `crcglot` imports nothing beyond the standard library.  (The prebuilt wheels bundle an optional C accelerator for runtime CRC computation, covered in [docs/api.md](docs/api.md), so the package is not "pure Python" in the packaging sense, but it runs fully, on any platform, without it.)  Per-target toolchains (`gcc`, `rustc`, `tsx`, `iverilog`, etc.) only matter if you want to *run* the generated code; the generator produces source either way.
+Python 3.11+ (free-threaded 3.14 and 3.15 builds included, except the MCP extra on Windows; see [docs/MCP.md](https://github.com/hucker/crcglot/blob/main/docs/MCP.md)), zero runtime dependencies: `crcglot` imports nothing beyond the standard library.  (The prebuilt wheels bundle an optional C accelerator for runtime CRC computation, covered in [docs/api.md](https://github.com/hucker/crcglot/blob/main/docs/api.md), so the package is not "pure Python" in the packaging sense, but it runs fully, on any platform, without it.)  Per-target toolchains (`gcc`, `rustc`, `tsx`, `iverilog`, etc.) only matter if you want to *run* the generated code; the generator produces source either way.
 
 ## What you get per language
 
@@ -48,21 +48,21 @@ Python 3.11+ (free-threaded 3.14 and 3.15 builds included, except the MCP extra 
 | ---------------------------------------- | ---------------------------------------------------------------- |
 | `<fname>_init` / `_update` / `_finalize` | Streaming triple; feed data chunk by chunk                       |
 | `<fname>`                                | One-shot wrapper that calls the streaming triple                 |
-| `<fname>_self_test`                      | Verify against embedded reference CRCs on your toolchain (what each target checks: [docs/generated-code.md](docs/generated-code.md#the-embedded-self-test)) |
+| `<fname>_self_test`                      | Verify against embedded reference CRCs on your toolchain (what each target checks: [docs/generated-code.md](https://github.com/hucker/crcglot/blob/main/docs/generated-code.md#the-embedded-self-test)) |
 
-Every target ships a runtime-callable `_self_test()`: C returns 0/1; Rust / Go / C# / Java / Lua / TypeScript / Zig / Python / Verilog / VHDL return `bool` / `boolean` / `bit`.  No `#[cfg(test)]` gating, so you can call it from your release build, a boot self-check, or a startup assertion.  Zig additionally emits a native `test` declaration, so `zig test <file>.zig` verifies the module with no harness.  The generated files are also documented (per-language doc-tool styles) and named in each target's idiomatic casing; see [docs/generated-code.md](docs/generated-code.md).
+Every target ships a runtime-callable `_self_test()`: C returns 0/1; Rust / Go / C# / Java / Lua / TypeScript / Zig / Python / Verilog / VHDL return `bool` / `boolean` / `bit`.  No `#[cfg(test)]` gating, so you can call it from your release build, a boot self-check, or a startup assertion.  Zig additionally emits a native `test` declaration, so `zig test <file>.zig` verifies the module with no harness.  The generated files are also documented (per-language doc-tool styles) and named in each target's idiomatic casing; see [docs/generated-code.md](https://github.com/hucker/crcglot/blob/main/docs/generated-code.md).
 
 The generated **Python is pure Python**: portable and dependency-free, but interpreted, so it is the slow path.  Generate the `.py` to port a CRC into a zero-dependency codebase; to *compute* fast in Python, call crcglot's own runtime instead ([below](#fast-runtime-crc-optional-c-extension)).
 
 ## How it's verified
 
-**The guarantee is behavioral, not structural.**  crcglot doesn't lint the generated code, it runs it: every one of the more than 100 algorithms, in every variant a target supports, in every one of the eleven languages, is generated, run through its real toolchain (`gcc`, `rustc`, `go`, `dotnet`, `javac`, `tsx`, `zig`, `lua`, `iverilog`, `ghdl`), and executed against reference vectors computed by two engines that are not ours.  Ten categories of evidence make up the verification matrix, from reference vectors through adversarial review, and all of it is yours to re-run.  [docs/verification/index.md](docs/verification/index.md) explains the review model and maps every category to the tests that carry it.
+**The guarantee is behavioral, not structural.**  crcglot doesn't lint the generated code, it runs it: every one of the more than 100 algorithms, in every variant a target supports, in every one of the eleven languages, is generated, run through its real toolchain (`gcc`, `rustc`, `go`, `dotnet`, `javac`, `tsx`, `zig`, `lua`, `iverilog`, `ghdl`), and executed against reference vectors computed by two engines that are not ours.  Ten categories of evidence make up the verification matrix, from reference vectors through adversarial review, and all of it is yours to re-run.  [docs/verification/index.md](https://github.com/hucker/crcglot/blob/main/docs/verification/index.md) explains the review model and maps every category to the tests that carry it.
 
-Every generated file also embeds a `_self_test()` over independent reference vectors.  **Call it once in your build environment** (a unit test, a startup assertion, a boot check): CI compiles and runs the generated code through every target toolchain on Linux for each change, releases are re-verified across the full toolchain set on a Windows reference box, and only running the self-test on yours confirms your compiler, flags, endianness, and integer widths agree.  What it checks, where its expected values come from, and what it buys you beyond correctness (a boot-time integrity check, auditability, a cleaner story for regulated builds) are in [docs/generated-code.md](docs/generated-code.md#the-embedded-self-test).
+Every generated file also embeds a `_self_test()` over independent reference vectors.  **Call it once in your build environment** (a unit test, a startup assertion, a boot check): CI compiles and runs the generated code through every target toolchain on Linux for each change, releases are re-verified across the full toolchain set on a Windows reference box, and only running the self-test on yours confirms your compiler, flags, endianness, and integer widths agree.  What it checks, where its expected values come from, and what it buys you beyond correctness (a boot-time integrity check, auditability, a cleaner story for regulated builds) are in [docs/generated-code.md](https://github.com/hucker/crcglot/blob/main/docs/generated-code.md#the-embedded-self-test).
 
 ## Use it with Claude (and any MCP client)
 
-`crcglot[mcp]` exposes the toolkit as a [Model Context Protocol](https://modelcontextprotocol.io) server, so an assistant (Claude Desktop, Claude Code, Cursor, mcp-cli, …) does the judgment (which tool, which parameters, what the result means) while crcglot does the arithmetic.  The hardest case, recovering an unknown custom CRC from captured frames, is worked end to end as a real chat session in [docs/MCP.md](docs/MCP.md#end-to-end-examples).
+`crcglot[mcp]` exposes the toolkit as a [Model Context Protocol](https://modelcontextprotocol.io) server, so an assistant (Claude Desktop, Claude Code, Cursor, mcp-cli, …) does the judgment (which tool, which parameters, what the result means) while crcglot does the arithmetic.  The hardest case, recovering an unknown custom CRC from captured frames, is worked end to end as a real chat session in [docs/MCP.md](https://github.com/hucker/crcglot/blob/main/docs/MCP.md#end-to-end-examples).
 
 ```bash
 uv tool install 'crcglot[mcp]'    # the extra ships the MCP SDK
@@ -87,7 +87,7 @@ Claude Desktop (and other clients), via `claude_desktop_config.json`:
 }
 ```
 
-Tools: `crc_list` · `crc_info` · `crc_self_test_vectors` · `crc_detect` · `crc_reverse` · `crc_identify_trailer` · `crc_verify` · `crc_encode` · `crc_compute` · `crc_compute_many` · `crc_generate` · `crc_credits`.  Resources: `crcglot://catalogue.json` · `crcglot://languages.json` · `crcglot://variants.json` · `crcglot://verbs.json`.  Full reference and setup walkthrough live in [docs/MCP.md](docs/MCP.md).
+Tools: `crc_list` · `crc_info` · `crc_self_test_vectors` · `crc_detect` · `crc_reverse` · `crc_identify_trailer` · `crc_verify` · `crc_encode` · `crc_compute` · `crc_compute_many` · `crc_generate` · `crc_credits`.  Resources: `crcglot://catalogue.json` · `crcglot://languages.json` · `crcglot://variants.json` · `crcglot://verbs.json`.  Full reference and setup walkthrough live in [docs/MCP.md](https://github.com/hucker/crcglot/blob/main/docs/MCP.md).
 
 ## CLI at a glance
 
@@ -105,7 +105,7 @@ Tools: `crc_list` · `crc_info` · `crc_self_test_vectors` · `crc_detect` · `c
 | `crcglot credits`              | Acknowledgments for the work crcglot builds on                                                                                                                    |
 | `crcglot version`              | Installed crcglot version (the same string stamped into generated code)                                                                                          |
 
-Every option, token, and example lives in [docs/cli.md](docs/cli.md).
+Every option, token, and example lives in [docs/cli.md](https://github.com/hucker/crcglot/blob/main/docs/cli.md).
 
 ## Catalogue
 
@@ -124,18 +124,18 @@ print(modbus.width, hex(modbus.check), modbus.desc)
 # → 16 0x4b37 Modbus RTU serial protocol
 ```
 
-`LanguageInfo` carries everything a UI or build script needs per target (extensions, variants, generators, naming/casing helpers); `AlgorithmInfo` is the full parameter set; `VERBS` is the verb manifest, every verb's parameters and choices as plain data for frontends that render typed tools, with `call_verb(name, **params)` as their uniform invoker.  Custom polynomials plug into the same generators via `generator_from_entry`.  The full API is in [docs/api.md](docs/api.md).
+`LanguageInfo` carries everything a UI or build script needs per target (extensions, variants, generators, naming/casing helpers); `AlgorithmInfo` is the full parameter set; `VERBS` is the verb manifest, every verb's parameters and choices as plain data for frontends that render typed tools, with `call_verb(name, **params)` as their uniform invoker.  Custom polynomials plug into the same generators via `generator_from_entry`.  The full API is in [docs/api.md](https://github.com/hucker/crcglot/blob/main/docs/api.md).
 
-Pointing an LLM or coding agent at crcglot?  Start with [llms.txt](llms.txt): a concise, linked map of what the package does and where to look, to load first instead of crawling the source.
+Pointing an LLM or coding agent at crcglot?  Start with [llms.txt](https://github.com/hucker/crcglot/blob/main/llms.txt): a concise, linked map of what the package does and where to look, to load first instead of crawling the source.
 
 ## Fast runtime CRC (optional C extension)
 
-Beyond *generating* code, crcglot *computes* CRCs at runtime.  With the bundled C extension, any of the more than 100 CRCs runs from Python as compiled C, and IEEE CRC-32 / JAMCRC ride the stdlib's hardware path, which is faster still; the pure-Python fallback always works, far more slowly.  `generic_crc(data, crc)` picks the fastest path available, with no variant knob.  Streaming (`crc_stream`) and batch (`generic_crc_many`) APIs, the hot-loop warning, and the dispatch details are in [docs/api.md](docs/api.md).  Speed depends on the processor, compiler, load and threading, so measure on your hardware if it matters; [BENCHMARKS.md](BENCHMARKS.md) records one run on one machine.
+Beyond *generating* code, crcglot *computes* CRCs at runtime.  With the bundled C extension, any of the more than 100 CRCs runs from Python as compiled C, and IEEE CRC-32 / JAMCRC ride the stdlib's hardware path, which is faster still; the pure-Python fallback always works, far more slowly.  `generic_crc(data, crc)` picks the fastest path available, with no variant knob.  Streaming (`crc_stream`) and batch (`generic_crc_many`) APIs, the hot-loop warning, and the dispatch details are in [docs/api.md](https://github.com/hucker/crcglot/blob/main/docs/api.md).  Speed depends on the processor, compiler, load and threading, so measure on your hardware if it matters; [BENCHMARKS.md](https://github.com/hucker/crcglot/blob/main/BENCHMARKS.md) records one run on one machine.
 
 ## Example output and benchmarks
 
-- **[EXAMPLES.md](EXAMPLES.md):** the actual generated source, in three tours: every language, every implementation variant, every documentation style.  Each block is reproducible with the one CLI command shown above it.
-- **[BENCHMARKS.md](BENCHMARKS.md):** one run on one machine for every (language × variant) cell and the runtime engine's paths, plus the script to measure your own.
+- **[EXAMPLES.md](https://github.com/hucker/crcglot/blob/main/EXAMPLES.md):** the actual generated source, in three tours: every language, every implementation variant, every documentation style.  Each block is reproducible with the one CLI command shown above it.
+- **[BENCHMARKS.md](https://github.com/hucker/crcglot/blob/main/BENCHMARKS.md):** one run on one machine for every (language × variant) cell and the runtime engine's paths, plus the script to measure your own.
 
 ## When to reach for something else
 

@@ -170,3 +170,37 @@ class TestDocstringCrossReferences:
         assert private == [], (
             "public docstrings sending callers to private names:\n" + "\n".join(private)
         )
+
+
+class TestImportSurfaceClaim:
+    """docs/api.md's account of the import surface names what the root lacks.
+
+    Regression for Finding 17 of the Fable 2026-12-10 text review: docs/api.md
+    said ``from crcglot import ...`` covers everything, while the docs used
+    ``COMMENT_STYLES``, ``ProvInfo``, ``build_prov`` and
+    ``comment_styles_for_language``, none of them importable from the root.
+    Every ``crcglot.comments`` name the docs use but the root lacks must be
+    listed in the paragraph that describes the root.
+    """
+
+    def test_names_outside_the_root_are_listed_with_the_claim(self):
+        # Arrange
+        import crcglot.comments
+
+        docs = "".join(p.read_text(encoding="utf-8") for p in _PAGES)
+        intro = (_ROOT / "docs" / "api.md").read_text(encoding="utf-8").split("\n\n")[1]
+        outside = [
+            name
+            for name in crcglot.comments.__all__
+            if name not in crcglot.__all__ and f"`{name}" in docs
+        ]
+
+        # Act
+        unlisted = [name for name in outside if f"`{name}`" not in intro]
+
+        # Assert
+        assert outside != [], "expected docs to use some crcglot.comments names"
+        assert unlisted == [], (
+            f"docs/api.md's import-surface paragraph omits {unlisted}, which "
+            f"the docs use and the root does not export"
+        )

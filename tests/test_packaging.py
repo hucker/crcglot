@@ -1,11 +1,14 @@
-"""The build declaration in ``setup.py``: what an install from the sdist may do.
+"""What the published package declares and carries.
 
-``setup.py`` is read as source (``ast``), never run, since running it builds.
+The build declaration in ``setup.py`` (what an install from the sdist may
+do) is read as source (``ast``), never run, since running it builds.  The
+README is checked as the PyPI project description it becomes.
 """
 
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 
 SETUP_PY = Path(__file__).resolve().parent.parent / "setup.py"
@@ -49,3 +52,26 @@ class TestExtensionIsOptional:
             f"setup.py's one Extension must say optional=True as a literal; "
             f"found {actual} across {len(calls)} Extension call(s)"
         )
+
+
+README = SETUP_PY.parent / "README.md"
+
+#: A Markdown link or image target that is neither absolute nor an in-page anchor.
+_RELATIVE_TARGET = re.compile(r"\]\((?!https?:|#|mailto:)([^)\s]+)\)")
+
+
+class TestReadmeAsPypiDescription:
+    """The README's links work on PyPI, which renders it but hosts no other file.
+
+    Regression for Finding 17 of the Fable 2026-12-10 text review
+    (docs/verification/2026-12-10-fable-text.md): the 0.33.4 description
+    carried relative targets (``docs/MCP.md``, ``EXAMPLES.md``, ``llms.txt``)
+    that resolve on GitHub and nowhere on PyPI.
+    """
+
+    def test_every_link_target_is_absolute(self):
+        # Act
+        relative = _RELATIVE_TARGET.findall(README.read_text(encoding="utf-8"))
+
+        # Assert
+        assert relative == [], f"README links PyPI cannot follow: {relative}"

@@ -14,7 +14,7 @@ crcglot is free software under the MIT License, which disclaims all warranties a
 
 **An acceptance test that runs on your target.**  The self-test compiles into your build and executes under your compiler, your optimization flags, your endianness, and your integer widths.  The two large inputs are regenerated in loops, so nothing bulky lands in flash.  This is a requirements-based test you can wire into a unit test, a startup assertion, or a boot check, and its expected values carry the provenance above.
 
-**Code shaped for review.**  The generated unit is small, static, and bounded: no allocation, no recursion, fixed-size tables, loops with constant bounds.  Documentation comments come in your doc tool's convention.  Output is deterministic: the same crcglot version and parameters produce the same bytes, so re-reviews after a regeneration are diff-sized, not file-sized.
+**Code shaped for review.**  The generated unit is small, static, and bounded: no allocation, no recursion, fixed-size tables, and loops bounded by the input length or by a constant.  Documentation comments come in your doc tool's convention.  Output is deterministic: the same crcglot version and parameters produce the same bytes, so re-reviews after a regeneration are diff-sized, not file-sized.
 
 **Configuration-management-friendly provenance.**  The generated file is plain source you vendor as a configuration item.  Recording the crcglot version and the generating command makes the artifact reproducible at any later date; regenerating and diffing is a one-command provenance check.
 
