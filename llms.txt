@@ -19,10 +19,10 @@ Three typed registries are the entry points for tooling: `ALGORITHMS` (`dict[str
 ## Docs
 
 - [Programmatic API](docs/api.md): the `LANGUAGES` / `ALGORITHMS` registries, `detect` / `reverse` / `compute` / `encode` / `verify` / `identify_trailer`, custom polynomials, the runtime engine, streaming (`CrcStream`), batch (`generic_crc_many`), and `DetectMatch.form`.
-- [CLI reference](docs/cli.md): every subcommand (`list`, `info`, `detect`, `identify`, `reverse`, `verify`, `encode`, `compute`, one generator per target language, `version`, `credits`) with options and examples.
-- [MCP server](docs/MCP.md): tools (`crc_list`, `crc_info`, `crc_self_test_vectors`, `crc_detect`, `crc_reverse`, `crc_identify_trailer`, `crc_verify`, `crc_encode`, `crc_compute`, `crc_compute_many`, `crc_generate`, `crc_credits`) and resources (`crcglot://catalogue.json`, `languages.json`, `variants.json`).
+- [CLI reference](docs/cli.md): every subcommand (`list`, `info`, `vectors`, `detect`, `identify`, `reverse`, `verify`, `encode`, `compute`, one generator per target language, `version`, `credits`) with options and examples.
+- [MCP server](docs/MCP.md): tools (`crc_list`, `crc_info`, `crc_self_test_vectors`, `crc_detect`, `crc_reverse`, `crc_identify_trailer`, `crc_verify`, `crc_encode`, `crc_compute`, `crc_compute_many`, `crc_generate`, `crc_credits`) and resources (`crcglot://catalogue.json`, `languages.json`, `variants.json`, `verbs.json`).
 - [Generated code style](docs/generated-code.md): per-language doc-comment styles, naming conventions, the embedded self-test.
-- [Examples gallery](EXAMPLES.md): the actual generated source for `crc32` across every language x variant.
+- [Examples gallery](EXAMPLES.md): real generated source in three tours (every target language, every implementation variant, every documentation style), each block under the command that reproduces it.
 
 ## Install
 

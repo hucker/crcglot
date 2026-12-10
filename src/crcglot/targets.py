@@ -890,7 +890,7 @@ class LanguageInfo:
             if names:
                 head = ", ".join(f"`'{n}'`" for n in names[:3])
                 tail = "" if len(names) <= 3 else f" (+{len(names) - 3} more)"
-                call = f"`crcglot.encode_int(data, name)` with name = {head}{tail}"
+                call = f"`crcglot.compute(data, name)` with name = {head}{tail}"
             else:
                 call = (
                     "`crcglot.generic_crc(data, crcglot.Crc(width=..., poly=..., "

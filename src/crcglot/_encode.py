@@ -80,7 +80,7 @@ def encode(
     The CRC occupies ``ceil(width / 8)`` bytes in the requested byte
     order -- a sub-byte / non-byte-aligned CRC (e.g. CRC-15 -> 2 bytes) is
     right-justified and zero-padded.  Pair with
-    :func:`crcglot.detect.detect` for round-trip identification.
+    :func:`crcglot.detect` for round-trip identification.
 
     Args:
         data: Payload to checksum.  ``bytes`` and ``bytearray`` are both
@@ -203,7 +203,7 @@ def encode_match(
     data: bytes | bytearray | str,
     match: DetectMatch,
 ) -> bytes | str:
-    """Round-trip pair to :func:`crcglot.detect.detect`: rebuild a
+    """Round-trip pair to :func:`crcglot.detect`: rebuild a
     packet using the shape it identified.
 
     ``match.padding`` selects the format:
@@ -215,7 +215,7 @@ def encode_match(
       bytes-like; CRC is appended to the bytes and then the whole
       thing is hex-formatted per the captured prefix / separator /
       case).
-    * :class:`~crcglot._formats.FormatMatch` -> identify-only;
+    * :class:`~crcglot.FormatMatch` -> identify-only;
       reconstructing a wrapped payload form (e.g. a crclink frame) is not
       yet supported and raises ``NotImplementedError``.
 

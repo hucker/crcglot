@@ -18,7 +18,10 @@ already execution-verified in test_{c,rust,vhdl,python}_gen.py.
 
 from __future__ import annotations
 
+import argparse
 import json
+import re
+from pathlib import Path
 
 import pytest
 
@@ -1583,3 +1586,46 @@ class TestGeneratorTokenErrors:
         assert rc == 2, "unknown algorithm exits 2"
         assert "crcglot list" in err, f"must point at the CLI: {err!r}"
         assert "crcglot.ALGORITHMS" not in err, f"Python hint leaked: {err!r}"
+
+
+_ROOT = Path(__file__).resolve().parents[1]
+_EVERY_SUBCOMMAND = re.compile(r"every subcommand \(([^)]*)\)")
+
+
+def _non_generator_subcommands() -> list[str]:
+    sub = next(
+        a for a in build_parser()._actions if isinstance(a, argparse._SubParsersAction)
+    )
+    return [name for name in sub.choices if name not in LANGUAGES]
+
+
+class TestDocsListEverySubcommand:
+    """The docs' "every subcommand (...)" lists name every subcommand there is.
+
+    Regression for Finding 16 of the Fable 2026-12-10 text review
+    (docs/verification/2026-12-10-fable-text.md): llms.txt left out
+    ``vectors``, and docs/index.md left out ``vectors``, ``reverse``,
+    ``verify``, ``version`` and ``credits``, while both said "every".  The
+    generators are covered once, as "one generator per target language", so
+    a new language needs no doc edit here.
+    """
+
+    @pytest.mark.parametrize("page", ["llms.txt", "docs/index.md"])
+    def test_every_subcommand_list_matches_the_parser(self, page):
+        # Arrange
+        text = (_ROOT / page).read_text(encoding="utf-8")
+        match = _EVERY_SUBCOMMAND.search(text)
+        assert match is not None, f"{page} has no 'every subcommand (...)' list"
+        listed = re.findall(r"`([a-z-]+)`", match.group(1))
+        expected = _non_generator_subcommands()
+
+        # Act
+        missing = [name for name in expected if name not in listed]
+        unknown = [name for name in listed if name not in expected]
+
+        # Assert
+        assert missing == [], f"{page} leaves out subcommands {missing}"
+        assert unknown == [], f"{page} lists {unknown}, which are not subcommands"
+        assert "one generator per target language" in match.group(1), (
+            f"{page} must cover the generators: {match.group(1)!r}"
+        )

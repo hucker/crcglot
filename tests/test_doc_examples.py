@@ -7,12 +7,19 @@ decimal, a table shown aligned that printed unaligned).  Nothing ran them.
 These tests do: every docstring example in the package through ``doctest``,
 and every ```` ```pycon ```` block in README.md and docs/.  An example meant
 to be checked goes in a ``pycon`` block; a ``python`` block is illustration.
+
+Finding 16 of the same review found docstring cross-references that led
+nowhere (``crcglot.detect.detect``) or to a private name
+(``crcglot._c.c_crc_many``, with public ``generic_crc_many`` beside it);
+those are checked here too.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import doctest
 import importlib
+import inspect
 import pkgutil
 import re
 from pathlib import Path
@@ -86,3 +93,80 @@ class TestPageExamples:
 
         # Assert
         assert failures == [], f"{page.name} examples failed:\n" + "\n".join(failures)
+
+
+#: A Sphinx role pointing into the package: :func:`crcglot.x`, :class:`~crcglot.y.Z`.
+_ROLE_REF = re.compile(
+    r":(?:func|class|meth|attr|data|mod|exc):`~?(crcglot(?:\.\w+)+)`"
+)
+
+#: A member of a private module (``crcglot._c.c_crc_many``) or a role naming a
+#: private module.  A bare module name (``crcglot._c`` in ``backend``) is fine.
+_PRIVATE_REF = re.compile(r"crcglot\._\w+\.\w+|:\w+:`~?crcglot\._\w+`")
+
+
+def _resolves(path: str) -> bool:
+    obj: object = crcglot
+    for part in path.split(".")[1:]:
+        if hasattr(obj, part):
+            obj = getattr(obj, part)
+        elif isinstance(obj, type) and dataclasses.is_dataclass(obj):
+            # A dataclass field with no default is not a class attribute.
+            return part in {f.name for f in dataclasses.fields(obj)}
+        elif inspect.ismodule(obj):
+            try:
+                obj = importlib.import_module(f"{obj.__name__}.{part}")
+            except ImportError:
+                return False
+        else:
+            return False
+    return True
+
+
+def _public_docstrings() -> list[tuple[str, str]]:
+    out = []
+    for name in crcglot.__all__:
+        obj = getattr(crcglot, name)
+        out.append((name, inspect.getdoc(obj) or ""))
+        if inspect.isclass(obj):
+            for member, value in vars(obj).items():
+                if not member.startswith("_"):
+                    out.append((f"{name}.{member}", inspect.getdoc(value) or ""))
+    return out
+
+
+class TestDocstringCrossReferences:
+    """Docstring cross-references lead somewhere a caller may go."""
+
+    def test_every_role_reference_resolves(self):
+        # Arrange
+        sources = sorted((_ROOT / "src" / "crcglot").rglob("*.py"))
+
+        # Act
+        dead = [
+            f"{path.relative_to(_ROOT)}:{line_no}: {match.group(1)}"
+            for path in sources
+            for line_no, line in enumerate(
+                path.read_text(encoding="utf-8").splitlines(), 1
+            )
+            for match in _ROLE_REF.finditer(line)
+            if not _resolves(match.group(1))
+        ]
+
+        # Assert
+        assert dead == [], "cross-references that resolve to nothing:\n" + "\n".join(
+            dead
+        )
+
+    def test_public_docstrings_point_at_public_names(self):
+        # Act
+        private = [
+            f"{name}: {match.group(0)}"
+            for name, doc in _public_docstrings()
+            for match in _PRIVATE_REF.finditer(doc)
+        ]
+
+        # Assert
+        assert private == [], (
+            "public docstrings sending callers to private names:\n" + "\n".join(private)
+        )

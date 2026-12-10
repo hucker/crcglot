@@ -324,7 +324,7 @@ def generic_crc(data: bytes | bytearray | memoryview, crc: Crc) -> int:
     For many CRCs of the same algorithm, build the table **once** and
     reuse it: use :func:`crcglot.crc_stream` / :class:`crcglot.CrcStream`
     (build once, ``update`` per message) or, for a fixed list of buffers,
-    ``crcglot._c.c_crc_many``.  Independent streams also run fully in
+    :func:`generic_crc_many`.  Independent streams also run fully in
     parallel across threads.  ``generic_crc`` is the right tool for a
     *single* CRC (or a check value); a hot loop of it is the one
     performance mistake to avoid.

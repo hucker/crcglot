@@ -531,6 +531,25 @@ class TestAdvisories:
         assert len(adv) == 1, adv
         assert adv[0].kind == "python-runtime" and adv[0].severity == "warning", adv[0]
 
+    def test_python_advisory_recommends_compute(self):
+        """Regression for Finding 16 of the Fable 2026-12-10 text review.
+
+        The advisory recommended ``crcglot.encode_int(data, name)``, which the
+        README and docs/api.md never present; the everyday form there is
+        ``compute(data, name)``.
+        """
+        # Arrange
+        adv = LANGUAGES["python"].advisories_for(["crc16-modbus"])
+
+        # Act
+        message = adv[0].message
+
+        # Assert
+        assert "`crcglot.compute(data, name)`" in message, (
+            f"advisory must recommend compute: {message!r}"
+        )
+        assert "encode_int" not in message, f"encode_int leaked: {message!r}"
+
     def test_non_crc32_compiled_target_is_silent(self):
         assert LANGUAGES["c"].advisories_for(["crc16-modbus"]) == (), "no fast path"
 

@@ -165,7 +165,7 @@ class TextFormat:
             see :attr:`mixed`.
         uppercase: ``True`` when the hex digits use upper-case A-F.
         trail: Delimiter bytes found *after* the CRC field and common to
-            every packet (see :mod:`crcglot._terminators`); ``b""`` when the
+            every packet (see :data:`~crcglot.TERMINATORS`); ``b""`` when the
             packets carry none.
         mixed: Names of the fields above whose value was **not** the same on
             every packet, empty when all packets agreed.  Those fields then
@@ -199,7 +199,7 @@ class HexFormat:
             once at the start of the whole string (``"0X1234"``).
         uppercase: ``True`` if hex digits use upper-case A-F.
         trail: Delimiter bytes found *after* the CRC field and common to
-            every packet (see :mod:`crcglot._terminators`); ``b""`` when the
+            every packet (see :data:`~crcglot.TERMINATORS`); ``b""`` when the
             packets carry none.
         mixed: Names of the fields above whose value was **not** the same on
             every packet, empty when all packets agreed.  Same contract as
@@ -293,7 +293,7 @@ class DetectMatch:
             :class:`TextFormat` for a ``"data <sep> hex"`` text packet,
             :class:`HexFormat` for a hex-encoded byte string
             (``"0x12 0x34"`` and friends), or
-            :class:`~crcglot._formats.FormatMatch` for a named payload form
+            :class:`~crcglot.FormatMatch` for a named payload form
             (a CRC wrapped in a text/JSON frame, e.g. a crclink frame).
             ``encode_match`` dispatches on this type to round-trip the
             exact same shape (form round-trip is not yet supported).
@@ -366,7 +366,7 @@ class DetectResult:
         candidates: All surviving :class:`DetectMatch` entries, in scan
             order (priority head first, then catalogue).
         trailer_hint: When no CRC matched, a
-            :class:`~crcglot._trailers.TrailerResult` if the trailing field
+            :class:`~crcglot.TrailerResult` if the trailing field
             looks like a non-CRC trailer (a checksum such as 8-bit sum / LRC /
             XOR, Adler-32, Fletcher, the Internet checksum -- or a
             cryptographic digest such as MD5 / SHA / BLAKE2, full or

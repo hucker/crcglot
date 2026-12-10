@@ -337,7 +337,7 @@ class ReverseResult:
         note: Human-readable summary and guidance.
         trailer_hint: When no CRC was found (status ``"none"`` /
             ``"underdetermined"``), a
-            :class:`~crcglot._trailers.TrailerResult` if the codewords look
+            :class:`~crcglot.TrailerResult` if the codewords look
             like a non-CRC checksum (8-bit sum / LRC / XOR, Adler-32, Fletcher,
             Internet checksum); ``None`` otherwise.  A heads-up only -- crcglot
             does not generate code for these.

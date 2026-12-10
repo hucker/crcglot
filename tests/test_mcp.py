@@ -2134,3 +2134,47 @@ class TestMcpDocsMatchTheServer:
             "else bit-by-bit",
         ):
             assert needle in bullet, f"default bullet must say {needle!r}: {bullet!r}"
+
+
+class TestLlmsTxtMatchesTheServer:
+    """llms.txt's MCP line names every tool and resource the server registers.
+
+    Regression for Finding 16 of the Fable 2026-12-10 text review
+    (docs/verification/2026-12-10-fable-text.md): the line listed three
+    resources while the server registers four (``crcglot://verbs.json`` was
+    missing).  Read from the live server, so a new tool or resource shows up
+    here until llms.txt names it.
+    """
+
+    _LINE = re.compile(r"^- \[MCP server\]\(docs/MCP\.md\):(.*)$", re.MULTILINE)
+
+    def _line(self) -> str:
+        text = (Path(__file__).resolve().parents[1] / "llms.txt").read_text(
+            encoding="utf-8"
+        )
+        match = self._LINE.search(text)
+        assert match is not None, "llms.txt has no '[MCP server](docs/MCP.md)' line"
+        return match.group(1)
+
+    def test_names_every_registered_tool(self):
+        # Arrange
+        expected = sorted(t.name for t in _run(build_server().list_tools()))
+
+        # Act
+        actual = sorted(set(re.findall(r"`(crc_\w+)`", self._line())))
+
+        # Assert
+        assert actual == expected, f"llms.txt tools {actual} != server's {expected}"
+
+    def test_names_every_registered_resource(self):
+        # Arrange
+        expected = sorted(
+            str(r.uri).removeprefix("crcglot://")
+            for r in _run(build_server().list_resources())
+        )
+
+        # Act
+        actual = sorted(re.findall(r"`(?:crcglot://)?(\w+\.json)`", self._line()))
+
+        # Assert
+        assert actual == expected, f"llms.txt resources {actual} != server's {expected}"
