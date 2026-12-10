@@ -35,7 +35,6 @@ from typing import Literal
 
 from crcglot._helpers import (
     _func_name,
-    _variant_to_flags,
     combine_concat,
     resolve_variant,
     crc_function_names,
@@ -155,7 +154,6 @@ def generate_verilog_from_entry(
         SystemVerilog source string.
     """
     resolved = resolve_variant("verilog", algo.width, variant)
-    _variant_to_flags(resolved, allow_table=False, allow_slice8=False)
     w = algo.width
     poly = algo.poly
     init = algo.init

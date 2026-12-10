@@ -119,18 +119,15 @@ class TestGenerateLua:
 
     def test_slice8_not_offered(self):
         # Act + Assert -- same interpreter-overhead rationale as Python.
-        with pytest.raises(ValueError, match="not supported by this generator"):
+        with pytest.raises(ValueError, match="Lua has no slice-by-8 variant"):
             generate_lua("crc32", variant="slice8")  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
-    def test_sub_byte_table_request_degrades_to_bitwise(self):
-        # Act
-        code = generate_lua("crc5-usb", variant="table")
-
-        # Assert
-        assert code is not None, "generator returned code"
-        assert "crcglot_table_" not in code, (
-            "sub-byte table request must degrade to bitwise (no table local)"
-        )
+    def test_sub_byte_table_request_is_refused(self):
+        """A 5-bit table request used to emit bit-by-bit code stamped
+        ``variant: table`` (Fable 2026-12-10, text Finding 10)."""
+        # Act + Assert
+        with pytest.raises(ValueError, match="a lookup table needs width 8 or more"):
+            generate_lua("crc5-usb", variant="table")
 
     @pytest.mark.parametrize("name", sorted(ALGORITHMS.keys()))
     def test_all_catalogue_entries_compile_shape(self, name):

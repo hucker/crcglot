@@ -177,19 +177,15 @@ class TestGenerateZig:
     @pytest.mark.parametrize("algo", ["crc8", "crc16-modbus"])
     def test_slice8_rejects_narrow_widths(self, algo):
         # Act + Assert
-        with pytest.raises(ValueError, match="variant=.slice8. requires width"):
+        with pytest.raises(ValueError, match="slice-by-8 needs width 32 or 64"):
             generate_zig(algo, variant="slice8")
 
-    def test_sub_byte_table_request_degrades_to_bitwise(self):
-        # Act -- table below width 8 would emit a negative shift; the
-        # generator degrades to bitwise instead (see variants_for_width).
-        code = generate_zig("crc5-usb", variant="table")
-
-        # Assert
-        assert code is not None, "generator returned code"
-        assert "crcglot_table_" not in code, (
-            "sub-byte table request must degrade to bitwise (no table const)"
-        )
+    def test_sub_byte_table_request_is_refused(self):
+        """A 5-bit table request used to emit bit-by-bit code stamped
+        ``variant: table`` (Fable 2026-12-10, text Finding 10)."""
+        # Act + Assert
+        with pytest.raises(ValueError, match="a lookup table needs width 8 or more"):
+            generate_zig("crc5-usb", variant="table")
 
     def test_emits_zig_native_test_declaration(self):
         # Act

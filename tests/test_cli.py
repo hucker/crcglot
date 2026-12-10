@@ -805,7 +805,7 @@ class TestCodegenOptions:
         rc = main(["c", "crc8", "--slice8"])
         _out, err = capsys.readouterr()
         assert rc == 2
-        assert "variant='slice8' requires width" in err
+        assert "slice-by-8 needs width 32 or 64" in err
 
 
 class TestGenerationAdvisories:
@@ -1222,7 +1222,7 @@ class TestCodegenCustom:
         )
         _out, err = capsys.readouterr()
         assert rc == 2
-        assert "variant='slice8' requires width" in err
+        assert "slice-by-8 needs width 32 or 64" in err
 
     def test_custom_symbol_overrides_file_derived_name(self, tmp_path, monkeypatch):
         """symbol= wins for the function while file= sets the filename -- the

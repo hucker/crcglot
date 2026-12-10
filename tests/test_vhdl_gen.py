@@ -103,7 +103,7 @@ class TestGenerateVhdl:
         # Act / Assert -- VHDL ships bitwise only; variant='table' raises
         # ValueError so callers can't silently get bit-by-bit when they
         # asked for a table-driven implementation.
-        with pytest.raises(ValueError, match="variant='table' is not supported"):
+        with pytest.raises(ValueError, match="VHDL has no table-driven variant"):
             generate_vhdl("crc16-modbus", variant="table")  # type: ignore[call-arg]  # ty: ignore[invalid-argument-type]
 
 

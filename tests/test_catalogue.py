@@ -673,7 +673,9 @@ class TestVariantKwargValidation:
         # Act / Assert -- typo / never-shipped variant name.  Routed
         # through the registry's ``Callable`` (no Literal narrowing) so
         # the runtime check fires.
-        with pytest.raises(ValueError, match="must be 'bitwise', 'table', or 'slice8'"):
+        with pytest.raises(
+            ValueError, match="must be one of 'auto', 'bitwise', 'table', 'slice8'"
+        ):
             LANGUAGES["c"].generator("crc32", variant="quadword")
 
     def test_consumer_integration_one_liner(self):
@@ -1291,13 +1293,13 @@ class TestSliceBy8GeneratorAPI:
     @pytest.mark.parametrize("algo", ["crc8", "crc16-modbus"])
     def test_c_slice8_rejects_narrow_widths(self, algo):
         # Act + Assert
-        with pytest.raises(ValueError, match="variant=.slice8. requires width"):
+        with pytest.raises(ValueError, match="slice-by-8 needs width 32 or 64"):
             generate_c(algo, variant="slice8")
 
     @pytest.mark.parametrize("algo", ["crc8", "crc16-modbus"])
     def test_rust_slice8_rejects_narrow_widths(self, algo):
         # Act + Assert
-        with pytest.raises(ValueError, match="variant=.slice8. requires width"):
+        with pytest.raises(ValueError, match="slice-by-8 needs width 32 or 64"):
             generate_rust(algo, variant="slice8")
 
     def test_python_rejects_slice8_variant(self):
@@ -1306,7 +1308,7 @@ class TestSliceBy8GeneratorAPI:
         Python would add code without any throughput benefit.  Asking
         for variant='slice8' raises ValueError."""
         # Act + Assert
-        with pytest.raises(ValueError, match="variant='slice8' is not supported"):
+        with pytest.raises(ValueError, match="Python has no slice-by-8 variant"):
             generate_python("crc32", variant="slice8")  # type: ignore[call-arg]  # ty: ignore[invalid-argument-type]
 
     def test_vhdl_rejects_slice8_variant(self):
@@ -1315,7 +1317,7 @@ class TestSliceBy8GeneratorAPI:
         throughput optimization would matter.  variant='slice8'
         raises ValueError."""
         # Act + Assert
-        with pytest.raises(ValueError, match="variant='slice8' is not supported"):
+        with pytest.raises(ValueError, match="VHDL has no slice-by-8 variant"):
             generate_vhdl("crc32", variant="slice8")  # type: ignore[call-arg]  # ty: ignore[invalid-argument-type]
 
 

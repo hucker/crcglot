@@ -409,3 +409,40 @@ class TestErrors:
         Finding 6); the boundary now echoes the offending type."""
         with pytest.raises(TypeError, match="got dict"):
             generate_files("rust", None, custom={"width": 8, "poly": 7})  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+
+
+_VARIANT_PROBES = ("crc5-usb", "crc16-xmodem", "crc32")
+
+
+class TestExplicitVariantIsHonouredOrRefused:
+    """An explicit variant comes out as asked or raises; it never degrades.
+
+    A 5-bit ``variant="table"`` request used to emit bit-by-bit code whose
+    provenance block still said ``variant: table`` (Fable 2026-12-10, text
+    Finding 10).  Every (language, variant) is tried at a sub-byte, a 16-bit
+    and a 32-bit width, against the rule :meth:`LanguageInfo.variants_for_width`
+    publishes.
+    """
+
+    @pytest.mark.parametrize("name", _VARIANT_PROBES)
+    @pytest.mark.parametrize("variant", ["bitwise", "table", "slice8"])
+    @pytest.mark.parametrize("language", sorted(LANGUAGES))
+    def test_variant_is_stamped_as_asked_or_refused(self, language, variant, name):
+        # Arrange
+        info = LANGUAGES[language]
+        offered = variant in info.variants_for_width(ALGORITHMS[name].width)
+
+        # Act + Assert
+        if offered:
+            text = "".join(
+                f.content for f in info.generate_files(name, variant=variant)
+            )
+            assert f"variant:   {variant}" in text, (
+                f"{language} {name} variant={variant!r} must stamp itself"
+            )
+        else:
+            with pytest.raises(ValueError, match="is not available for") as exc:
+                info.generate_files(name, variant=variant)
+            assert "valid here: 'bitwise'" in str(exc.value), (
+                f"refusal must list the valid variants; got {exc.value}"
+            )

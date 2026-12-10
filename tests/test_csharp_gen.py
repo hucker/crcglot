@@ -240,7 +240,7 @@ class TestGenerateCSharp:
     @pytest.mark.parametrize("algo", ["crc8", "crc16-modbus"])
     def test_slice8_rejects_narrow_widths(self, algo):
         # Act + Assert
-        with pytest.raises(ValueError, match="variant=.slice8. requires width"):
+        with pytest.raises(ValueError, match="slice-by-8 needs width 32 or 64"):
             generate_csharp(algo, variant="slice8")
 
     @pytest.mark.parametrize("name", sorted(ALGORITHMS.keys()))

@@ -453,11 +453,6 @@ def generate_zig_from_entry(
     resolved = resolve_variant("zig", algo.width, variant)
     table, slice8 = _variant_to_flags(resolved)
     w = algo.width
-    if w < 8 and table:
-        # Sub-byte CRCs are bit-by-bit only (see variants_for_width); a stray
-        # table request degrades to bitwise rather than emitting a negative
-        # shift Zig rejects at compile time.
-        table = False
     poly = algo.poly
     init = algo.init
     refin = algo.refin
@@ -472,14 +467,6 @@ def generate_zig_from_entry(
     names = crc_function_names(base, naming, is_override=symbol is not None)
     mask = _mask(w)
     ztype = _zig_type(w)
-
-    if slice8 and w not in (32, 64):
-        raise ValueError(
-            f"variant='slice8' requires width=32 or width=64 (got width={w}). "
-            "Slice-by-8 is a high-throughput optimization that only "
-            "makes sense at those widths; smaller CRCs would need a "
-            "different chunking scheme."
-        )
 
     # Pre-loaded init state for streaming entry.
     init_state = _reflect(init, w) if refin else init

@@ -10,8 +10,21 @@ from __future__ import annotations
 
 import pytest
 
-from crcglot import ALGORITHMS, generate_python
+from crcglot import ALGORITHMS, LANGUAGES, generate_python
 from crcglot.lang.python import generate_python_from_entry
+
+# Every (algorithm, variant) cell Python offers: table-driven needs width >= 8,
+# and a request outside that set is refused rather than degraded.
+_CELLS = [
+    pytest.param(n, v, id=f"{n}-{v}")
+    for n in sorted(ALGORITHMS)
+    for v in LANGUAGES["python"].variants_for_width(ALGORITHMS[n].width)
+]
+_TABLE_NAMES = [
+    n
+    for n in sorted(ALGORITHMS)
+    if "table" in LANGUAGES["python"].variants_for_width(ALGORITHMS[n].width)
+]
 
 
 # Standard check string used by the reveng catalogue
@@ -53,7 +66,7 @@ class TestGeneratePython:
         assert '"""' in code, "has docstring"
         assert "crc16-modbus" in code, "names the algorithm"
 
-    @pytest.mark.parametrize("name", sorted(ALGORITHMS.keys()))
+    @pytest.mark.parametrize("name", _TABLE_NAMES)
     def test_table_driven_matches_check(self, name):
         # Arrange
         algo = ALGORITHMS[name]
@@ -79,8 +92,7 @@ class TestGeneratedPythonSelfTest:
     algorithm reproduces the reveng catalogue's canonical check value.
     """
 
-    @pytest.mark.parametrize("variant", ["bitwise", "table"])
-    @pytest.mark.parametrize("name", sorted(ALGORITHMS.keys()))
+    @pytest.mark.parametrize(("name", "variant"), _CELLS)
     def test_self_test_returns_true(self, name, variant):
         # Arrange
         code = generate_python(name, variant=variant)
@@ -138,8 +150,7 @@ class TestGeneratedPythonStreaming:
     one-shot wrapper's result.
     """
 
-    @pytest.mark.parametrize("variant", ["bitwise", "table"])
-    @pytest.mark.parametrize("name", sorted(ALGORITHMS.keys()))
+    @pytest.mark.parametrize(("name", "variant"), _CELLS)
     def test_streaming_matches_oneshot(self, name, variant):
         # Arrange
         algo = ALGORITHMS[name]
@@ -186,8 +197,7 @@ class TestGeneratedPythonStreaming:
             f"{empty_last_result:#x} != check {expected:#x}"
         )
 
-    @pytest.mark.parametrize("variant", ["bitwise", "table"])
-    @pytest.mark.parametrize("name", sorted(ALGORITHMS.keys()))
+    @pytest.mark.parametrize(("name", "variant"), _CELLS)
     def test_byte_at_a_time_matches_check(self, name, variant):
         """The batch drivers assert this for the compiled targets; this is the
         generated-Python cell of the byte-at-a-time matrix row."""

@@ -627,11 +627,6 @@ def generate_c_from_entry(
     resolved = resolve_variant("c", algo.width, variant)
     table, slice8 = _variant_to_flags(resolved)
     w = algo.width
-    if w < 8 and table:
-        # Sub-byte CRCs are bit-by-bit only (see variants_for_width); a
-        # stray table request degrades to bitwise rather than emitting a
-        # byte-wise table update for a register narrower than a byte.
-        table = False
     poly = algo.poly
     init = algo.init
     refin = algo.refin
@@ -654,14 +649,6 @@ def generate_c_from_entry(
         ctype = "uint32_t"
     else:
         ctype = "uint64_t"
-
-    if slice8 and w not in (32, 64):
-        raise ValueError(
-            f"variant='slice8' requires width=32 or width=64 (got width={w}). "
-            "Slice-by-8 is a high-throughput optimization that only "
-            "makes sense at those widths; smaller CRCs would need a "
-            "different chunking scheme."
-        )
 
     # Pre-loaded init state: matches the value the main loop expects
     # on entry.  Reflected algorithms enter the loop with the reflection

@@ -148,7 +148,7 @@ class TestGenerateJava:
     def test_slice8_rejected_for_narrow_widths(self):
         # Assert
         for name in ("crc8", "crc16-modbus"):
-            with pytest.raises(ValueError, match="variant=.slice8. requires width"):
+            with pytest.raises(ValueError, match="slice-by-8 needs width 32 or 64"):
                 generate_java(name, variant="slice8")
 
     def test_unknown_algorithm(self):

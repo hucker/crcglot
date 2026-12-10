@@ -164,7 +164,7 @@ class TestGenerateTypeScriptSlice8Variant:
     @pytest.mark.parametrize("name", ["crc8", "crc16-modbus"])
     def test_slice8_rejects_narrow_widths(self, name):
         # Assert -- slice8 only makes sense at 32 / 64
-        with pytest.raises(ValueError, match="variant=.slice8. requires width"):
+        with pytest.raises(ValueError, match="slice-by-8 needs width 32 or 64"):
             generate_typescript(name, variant="slice8")
 
 

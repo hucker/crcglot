@@ -217,85 +217,92 @@ def _build_slice8_tables(
 
 
 def resolve_variant(language: str, width: int, variant: str) -> str:
-    """Resolve the ``"auto"`` variant sentinel to a concrete implementation.
+    """Resolve ``"auto"`` to a concrete variant, and check an explicit one.
 
     ``"auto"`` -- the shared default of the CLI, the MCP ``crc_generate`` tool,
     and every library generator -- means "the fastest variant valid for this
     (language, width)", so a caller who doesn't choose gets fast code rather than
     the smallest.  An explicit ``"bitwise"`` / ``"table"`` / ``"slice8"`` is
-    returned unchanged.
+    returned unchanged when the language offers it at this width
+    (:meth:`~crcglot.LanguageInfo.variants_for_width`) and refused otherwise.
+    Every generator calls this first, so none of them can emit a variant other
+    than the one its provenance block records: a sub-byte ``"table"`` request
+    used to come out bit-by-bit while the header still said ``table`` (Fable
+    2026-12-10, text Finding 10).
 
     Args:
         language: Target language code (e.g. ``"rust"``).
-        width: CRC width in bits, used to pick the fastest valid variant.
+        width: CRC width in bits, used to pick or check the variant.
         variant: ``"auto"`` or an explicit variant name.
 
     Returns:
         A concrete variant name.
+
+    Raises:
+        ValueError: ``variant`` is not a known name, or the language does not
+            offer it at this width.  The message gives the reason and lists the
+            variants that are valid here.
 
     Examples:
         >>> resolve_variant("rust", 32, "table")
         'table'
         >>> resolve_variant("rust", 32, "auto")
         'slice8'
+        >>> resolve_variant("rust", 5, "table")
+        Traceback (most recent call last):
+            ...
+        ValueError: variant='table' is not available for Rust at width 5 (a lookup table needs width 8 or more); valid here: 'bitwise', or 'auto' for the fastest of them
     """
-    if variant != "auto":
-        return variant
     # Lazy import: ``targets`` imports the generators that import this module, so
     # resolving at call time (after both are loaded) sidesteps the cycle.
-    from crcglot.targets import LANGUAGES
+    from crcglot.targets import LANGUAGES, VARIANT_ORDER, variant_info
 
-    return LANGUAGES[language].fastest_variant_for_width(width)
+    info = LANGUAGES[language]
+    if variant == "auto":
+        return info.fastest_variant_for_width(width)
+    if variant not in VARIANT_ORDER:
+        # The CLI's intent flags are the likeliest wrong guess at a name.
+        hint = {"fast": "auto", "small": "bitwise"}.get(variant)
+        raise ValueError(
+            "variant must be one of 'auto', "
+            + ", ".join(repr(v) for v in VARIANT_ORDER)
+            + f"; got {variant!r}"
+            + (f" (did you mean {hint!r}?)" if hint else "")
+        )
+    valid = info.variants_for_width(width)
+    if variant in valid:
+        return variant
+    if variant not in info.variants:
+        why = (
+            f"{info.display_name} has no {variant_info(variant).label.lower()} variant"
+        )
+    elif variant == "slice8":
+        why = "slice-by-8 needs width 32 or 64"
+    else:
+        why = "a lookup table needs width 8 or more"
+    raise ValueError(
+        f"variant={variant!r} is not available for {info.display_name} at "
+        f"width {width} ({why}); valid here: "
+        + ", ".join(repr(v) for v in valid)
+        + ", or 'auto' for the fastest of them"
+    )
 
 
-def _variant_to_flags(
-    variant: str,
-    *,
-    allow_table: bool = True,
-    allow_slice8: bool = True,
-) -> tuple[bool, bool]:
-    """Map the public ``variant`` string to the internal ``(table, slice8)`` flags.
+def _variant_to_flags(variant: str) -> tuple[bool, bool]:
+    """Map a concrete ``variant`` (already checked by :func:`resolve_variant`) to flags.
 
     Each generator's body still keys off the two booleans because the
     different implementation paths live behind ``if table:`` / ``if
-    slice8:`` branches in helper calls.  Translation happens once at the
-    top of the public entry point so the deeper code stays unchanged.
+    slice8:`` branches in helper calls.
 
     Args:
         variant: One of ``"bitwise"``, ``"table"``, ``"slice8"``.
-        allow_table: ``False`` for generators with no table-driven
-            variant (none today; reserved).
-        allow_slice8: ``False`` for generators that don't ship a
-            slice-by-8 variant (Python: per-int overhead eats the win;
-            Verilog / VHDL: synth-time generated, not runtime).
 
     Returns:
         ``(table, slice8)`` -- exactly one ``True`` for non-bitwise, or
         both ``False`` for bitwise.
-
-    Raises:
-        ValueError: ``variant`` isn't one of the three known names, or
-            the caller asked for a variant this generator doesn't ship.
     """
-    if variant == "bitwise":
-        return False, False
-    if variant == "table":
-        if not allow_table:
-            raise ValueError(
-                "variant='table' is not supported by this generator; it offers "
-                + ", ".join(["bitwise"] + (["slice8"] if allow_slice8 else []))
-            )
-        return True, False
-    if variant == "slice8":
-        if not allow_slice8:
-            raise ValueError(
-                "variant='slice8' is not supported by this generator; it offers "
-                + ", ".join(["bitwise"] + (["table"] if allow_table else []))
-            )
-        return False, True
-    raise ValueError(
-        f"variant must be 'bitwise', 'table', or 'slice8'; got {variant!r}"
-    )
+    return variant == "table", variant == "slice8"
 
 
 # Note: a Python reference for slice-by-8 was considered but dropped.

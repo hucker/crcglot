@@ -232,15 +232,8 @@ def generate_python_from_entry(
         Python source code string.
     """
     resolved = resolve_variant("python", algo.width, variant)
-    table, _slice8 = _variant_to_flags(resolved, allow_slice8=False)
+    table, _slice8 = _variant_to_flags(resolved)
     w = algo.width
-    if w < 8:
-        # Sub-byte CRCs are bit-by-bit only: a 256-entry table to checksum
-        # the tiny payloads these run on is pure overhead, and the byte-wise
-        # table update has no form for a register narrower than a byte.  The
-        # variant matrix advertises bitwise-only for width < 8; a stray
-        # table request degrades to bitwise rather than emitting broken code.
-        table = False
     poly = algo.poly
     init = algo.init
     refin = algo.refin

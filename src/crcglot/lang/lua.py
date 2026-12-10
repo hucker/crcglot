@@ -310,14 +310,9 @@ def generate_lua_from_entry(
         True
     """
     resolved = resolve_variant("lua", algo.width, variant)
-    table, slice8 = _variant_to_flags(resolved, allow_slice8=False)
+    table, slice8 = _variant_to_flags(resolved)
     del slice8  # never offered for Lua
     w = algo.width
-    if w < 8 and table:
-        # Sub-byte CRCs are bit-by-bit only (see variants_for_width); a stray
-        # table request degrades to bitwise rather than emitting a negative
-        # shift in the table fold.
-        table = False
     poly = algo.poly
     init = algo.init
     refin = algo.refin

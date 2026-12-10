@@ -118,7 +118,7 @@ class TestGenerateVerilog:
         # Act / Assert -- Verilog ships bitwise only; variant='table'
         # raises ValueError so callers can't silently get bit-by-bit
         # when they asked for a table-driven implementation.
-        with pytest.raises(ValueError, match="variant='table' is not supported"):
+        with pytest.raises(ValueError, match="Verilog has no table-driven variant"):
             generate_verilog("crc16-modbus", variant="table")  # type: ignore[call-arg]  # ty: ignore[invalid-argument-type]
 
     def test_symbol_override(self):

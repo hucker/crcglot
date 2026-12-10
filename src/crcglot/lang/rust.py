@@ -434,11 +434,6 @@ def generate_rust_from_entry(
     resolved = resolve_variant("rust", algo.width, variant)
     table, slice8 = _variant_to_flags(resolved)
     w = algo.width
-    if w < 8 and table:
-        # Sub-byte CRCs are bit-by-bit only (see variants_for_width); a stray
-        # table request degrades to bitwise rather than emitting code Rust
-        # rejects (``u8 >> 8`` is a compile-time overflow).
-        table = False
     poly = algo.poly
     init = algo.init
     refin = algo.refin
@@ -461,14 +456,6 @@ def generate_rust_from_entry(
         rtype = "u32"
     else:
         rtype = "u64"
-
-    if slice8 and w not in (32, 64):
-        raise ValueError(
-            f"variant='slice8' requires width=32 or width=64 (got width={w}). "
-            "Slice-by-8 is a high-throughput optimization that only "
-            "makes sense at those widths; smaller CRCs would need a "
-            "different chunking scheme."
-        )
 
     # Pre-loaded init state for streaming entry.
     init_state = _reflect(init, w) if refin else init

@@ -555,11 +555,6 @@ def generate_csharp_from_entry(
     resolved = resolve_variant("csharp", algo.width, variant)
     table, slice8 = _variant_to_flags(resolved)
     w = algo.width
-    if w < 8 and table:
-        # Sub-byte CRCs are bit-by-bit only (see variants_for_width); a stray
-        # table request degrades to bitwise rather than emitting a byte-wise
-        # table update for a register narrower than a byte.
-        table = False
     poly = algo.poly
     init = algo.init
     refin = algo.refin
@@ -575,14 +570,6 @@ def generate_csharp_from_entry(
     cstype = _cs_type(w)
     cls = _cs_pascal_class(base)
     mask = _cs_hex((1 << w) - 1, w)
-
-    if slice8 and w not in (32, 64):
-        raise ValueError(
-            f"variant='slice8' requires width=32 or width=64 (got width={w}). "
-            "Slice-by-8 is a high-throughput optimization that only "
-            "makes sense at those widths; smaller CRCs would need a "
-            "different chunking scheme."
-        )
 
     init_state = _reflect(init, w) if refin else init
 
