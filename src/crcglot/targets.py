@@ -623,9 +623,10 @@ class LanguageInfo:
           ``crc_bundle`` -> ``crcBundle`` in TypeScript, ``CrcBundle`` in Go.
 
         Pure and total: whitespace-only / empty input returns unchanged (the
-        caller guards empty before generating).  The casing is not a round-trip
-        (``my_crcs`` and ``MyCrcs`` both yield ``Mycrcs``), so pass the raw stem,
-        not a previously-formatted one.
+        caller guards empty before generating).  The casing is not a round-trip:
+        for C# / Java, ``my_crcs`` gives ``MyCrcs`` but the already-cased
+        ``MyCrcs`` gives ``Mycrcs``, so pass the raw stem, not a
+        previously-formatted one.
 
         Args:
             stem: Desired stem, without extension.

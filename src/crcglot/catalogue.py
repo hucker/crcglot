@@ -1930,7 +1930,8 @@ def suggest_algorithms(name: str, *, limit: int = 6) -> list[str]:
     Three tiers, first hit wins: an exact prefix match (``"crc16-mod"`` ->
     ``crc16-modbus``); the variant family of a bare ``crc<width>`` (``"crc-16"``
     -> every width-16 entry, since CRC-16 names a family with no default); then a
-    fuzzy match for typos (``"crc16-modbsu"`` -> ``crc16-modbus``).
+    fuzzy match for typos, up to three close names, closest first
+    (``"crc16-modbsu"`` -> ``crc16-modbus`` first).
 
     Args:
         name: The unrecognized name the caller tried to resolve.
@@ -1944,7 +1945,7 @@ def suggest_algorithms(name: str, *, limit: int = 6) -> list[str]:
         >>> "crc16-modbus" in suggest_algorithms("crc16")
         True
         >>> suggest_algorithms("crc16-modbsu")
-        ['crc16-modbus']
+        ['crc16-modbus', 'crc16-cms', 'crc16-xmodem']
     """
     key = str(name).strip().lower()
     if not key:

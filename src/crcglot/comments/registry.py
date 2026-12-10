@@ -106,7 +106,7 @@ def styles_for_language(language: str) -> tuple[str, ...]:
         >>> "doxygen" in styles_for_language("go")
         False
         >>> styles_for_language("python")
-        ('plain', 'google')
+        ('plain', 'google', 'numpy', 'rest')
     """
     return tuple(name for name, cls in _BY_NAME.items() if language in cls.languages)
 

@@ -41,25 +41,24 @@ Three registries: languages and algorithms keyed by short code, verbs by verb na
 
 ## `LANGUAGES`: supported target languages
 
-```python
-from crcglot import LANGUAGES
-
-for code, info in LANGUAGES.items():
-    print(
-        f"{info.emoji} {info.display_name:<10}  {info.extensions}  "
-        f"{sorted(info.variants)}"
-    )
-    # → ⚙️ C / C++       ('.h', '.c')  ['bitwise', 'slice8', 'table']
-    # → #️⃣ C#            ('.cs',)      ['bitwise', 'slice8', 'table']
-    # → 🚦 Go            ('.go',)      ['bitwise', 'slice8', 'table']
-    # → ☕ Java          ('.java',)    ['bitwise', 'slice8', 'table']
-    # → 🐍 Python        ('.py',)      ['bitwise', 'table']
-    # → 🦀 Rust          ('.rs',)      ['bitwise', 'slice8', 'table']
-    # → 🔷 TypeScript    ('.ts',)      ['bitwise', 'slice8', 'table']
-    # → 🔧 Verilog       ('.sv',)      ['bitwise']
-    # → 🔌 VHDL          ('.vhd',)     ['bitwise']
-    # → ⚡ Zig           ('.zig',)     ['bitwise', 'slice8', 'table']
-    # → 🌙 Lua           ('.lua',)     ['bitwise', 'table']
+```pycon
+>>> from crcglot import LANGUAGES
+>>> for code, info in LANGUAGES.items():
+...     print(
+...         f"{info.emoji} {info.display_name:<10}  "
+...         f"{str(info.extensions):<13} {sorted(info.variants)}"
+...     )
+⚙️ C / C++     ('.h', '.c')  ['bitwise', 'slice8', 'table']
+#️⃣ C#          ('.cs',)      ['bitwise', 'slice8', 'table']
+🚦 Go          ('.go',)      ['bitwise', 'slice8', 'table']
+☕ Java        ('.java',)    ['bitwise', 'slice8', 'table']
+🌙 Lua         ('.lua',)     ['bitwise', 'table']
+🐍 Python      ('.py',)      ['bitwise', 'table']
+🦀 Rust        ('.rs',)      ['bitwise', 'slice8', 'table']
+🔷 TypeScript  ('.ts',)      ['bitwise', 'slice8', 'table']
+🔧 Verilog     ('.sv',)      ['bitwise']
+🔌 VHDL        ('.vhd',)     ['bitwise']
+⚡ Zig         ('.zig',)     ['bitwise', 'slice8', 'table']
 ```
 
 Each entry is a frozen `LanguageInfo` dataclass with:
@@ -130,12 +129,18 @@ An unknown verb raises `UnknownVerbError` with a did-you-mean (and passing the `
 
 `check` is one of four fixed vectors the generated `self_test` drives; the other three (`empty`, `all_bytes`, `binary_1k`) were computed the same way (two independent engines agreeing, `check` anchored to reveng's published value for the entries reveng lists) but only lived inside the generated code. `self_test_vectors(name)` exposes all four as a typed record, and `SELF_TEST_INPUTS` gives the inputs, so you can validate any implementation:
 
+```pycon
+>>> from crcglot import self_test_vectors, SELF_TEST_INPUTS
+>>> v = self_test_vectors("crc32")
+>>> v
+SelfTestVectors(empty=0, check=3421780262, all_bytes=688229491, binary_1k=1833259739)
+>>> hex(v.check), hex(v.all_bytes)
+('0xcbf43926', '0x29058c73')
+```
+
+Then check your own implementation against each one:
+
 ```python
-from crcglot import self_test_vectors, SELF_TEST_INPUTS
-
-v = self_test_vectors("crc32")
-# → SelfTestVectors(empty=0x0, check=0xCBF43926, all_bytes=0x29058C73, binary_1k=0x6D4552DB)
-
 for name, data in SELF_TEST_INPUTS.items():
     # each field is the CRC of that input
     assert my_crc32(data) == getattr(v, name), name

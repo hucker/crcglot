@@ -29,15 +29,14 @@ crcglot offers each language only the styles its doc-tool actually understands: 
 
 **Building a UI?**  The matrix is queryable, so a front end can populate a language → style dropdown with no hardcoding.  Each record carries a machine `name` (the dropdown value, handed back to the generator), a human `label`, and a `description`:
 
-```python
-from crcglot.comments import comment_styles_for_language
-
-for s in comment_styles_for_language("python"):
-    print(s.name, "|", s.label, "|", s.description)
-# plain  | Plain            | Human-readable comments in the language's native syntax
-# google | Google           | Google-style docstrings (Args / Returns / Note)
-# numpy  | NumPy            | NumPy (numpydoc) docstrings, underlined Parameters / Returns
-# rest   | reStructuredText | Sphinx field-list docstrings (:param: / :returns:)
+```pycon
+>>> from crcglot.comments import comment_styles_for_language
+>>> for s in comment_styles_for_language("python"):
+...     print(f"{s.name:<6} | {s.label:<16} | {s.description}")
+plain  | Plain            | Human-readable comments in the language's native syntax
+google | Google           | Google-style docstrings (Args / Returns / Note)
+numpy  | NumPy            | NumPy (numpydoc) docstrings, underlined Parameters / Returns
+rest   | reStructuredText | Sphinx field-list docstrings (:param: / :returns:)
 ```
 
 The generators take the chosen name directly (`LANGUAGES["python"].generator("crc32", comment_style="numpy")`), and the same `{name, label, description}` records are served over MCP in the `crcglot://languages.json` resource (each language's `comment_styles`).
