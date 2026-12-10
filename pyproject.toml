@@ -43,8 +43,10 @@ dependencies = [] # pure stdlib
 # >=2: the server is written against mcp 2.0's MCPServer API (2.0
 # removed the 1.x FastMCP class).  crcglot 0.29.x is the last line that
 # supports mcp 1.x.  <3 caps the next major before it can break a fresh
-# install the way 2.0 did.
-mcp = ["mcp>=2,<3"]
+# install the way 2.0 did.  pydantic is imported directly by the tool
+# synthesizer (mcp/_synth.py), so it is declared rather than left to arrive
+# through mcp; the floor matches what mcp 2.x itself requires.
+mcp = ["mcp>=2,<3", "pydantic>=2.12"]
 
 [project.scripts]
 crcglot = "crcglot.cli:main"

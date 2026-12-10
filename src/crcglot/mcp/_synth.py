@@ -20,9 +20,10 @@ the port provably did not move the wire.
 from __future__ import annotations
 
 import inspect
-from typing import Any, Callable, Literal
+from typing import Annotated, Any, Callable, Literal
 
 from mcp.server.mcpserver.exceptions import ToolError
+from pydantic import ValidatorFunctionWrapHandler, WithJsonSchema, WrapValidator
 
 from crcglot import _invoke
 from crcglot.exceptions import CrcglotError
@@ -46,6 +47,28 @@ _TYPE_MAP: dict[str, Any] = {
 }
 
 
+def _str_or_none(value: Any, handler: ValidatorFunctionWrapHandler) -> Any:
+    """Let ``None`` through; validate anything else as a ``str``."""
+    return None if value is None else handler(value)
+
+
+#: An optional text parameter, annotated as exactly ``str``.  The SDK
+#: JSON-parses any string argument whose annotation is not exactly ``str``
+#: (meant for list / object parameters a client sends as JSON text), so as
+#: ``str | None`` a ``packet_text`` of ``{"crc":"1352"}`` arrived as a dict
+#: and failed validation, and a ``data_text`` of ``[1,2,3]``, ``true`` or
+#: ``null`` was turned into a list, a bool or None before crcglot saw it.
+#: Re-serializing a parsed value cannot recover the text, since its exact
+#: bytes are what the CRC covers (Fable 2026-12-10, text review Finding 3).
+#: The validator keeps ``null`` legal and the schema override keeps the wire
+#: shape ``anyOf: [string, null]``.
+_OPTIONAL_TEXT: Any = Annotated[
+    str,
+    WrapValidator(_str_or_none),
+    WithJsonSchema({"anyOf": [{"type": "string"}, {"type": "null"}]}),
+]
+
+
 def _annotation(p: ParamSpec) -> Any:
     """Map one ParamSpec to the annotation the schema builder should see.
 
@@ -62,7 +85,7 @@ def _annotation(p: ParamSpec) -> Any:
     else:
         base = _TYPE_MAP[p.type]
     if not p.required and p.default is None:
-        return base | None
+        return _OPTIONAL_TEXT if base is str else base | None
     return base
 
 

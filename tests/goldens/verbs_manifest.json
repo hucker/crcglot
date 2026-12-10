@@ -1141,7 +1141,7 @@
       {
         "choices": [],
         "default": null,
-        "help": "the whole frame as a 'data <sep> hexcrc' text line (or a JSON payload form)",
+        "help": "the whole frame as a 'data <sep> hexcrc' text line",
         "name": "packet_text",
         "required": false,
         "type": "string"

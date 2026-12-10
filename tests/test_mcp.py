@@ -274,6 +274,64 @@ class TestCrcSelfTestVectors:
 
 
 # ---------------------------------------------------------------------------
+# raw text arguments reach crcglot as sent
+# ---------------------------------------------------------------------------
+
+
+class TestRawTextArgumentsAreNotJsonParsed:
+    """A text argument arrives as the exact string the client sent.
+
+    Regression for Finding 3 of the 2026-12-10 Fable review of crcglot's own
+    text (docs/verification/2026-12-10-fable-text.md).  The SDK JSON-parses any
+    string argument not annotated as exactly ``str``, so with ``str | None``
+    the documented ``crc_detect`` JSON-form example arrived as a dict and
+    failed pydantic validation, and ``crc_compute`` could not checksum a
+    ``data_text`` that happened to be a JSON array.  These calls go through
+    ``MCPServer.call_tool``, the path that runs the SDK's pre-parse.
+    """
+
+    def test_documented_json_form_example_detects(self):
+        # Act -- the example docs/MCP.md gives for the json form.
+        out = _call("crc_detect", {"packet_text": '{"t":1234,"v":42,"crc":"1352"}'})
+
+        # Assert
+        actual = [(c["algorithm"], c["form"]) for c in out["candidates"]]
+        assert ("crc16-xmodem", "json") in actual, (
+            f"json-form frame should detect crc16-xmodem; got {actual}"
+        )
+
+    @pytest.mark.parametrize(
+        "text",
+        ["[1,2,3]", "{}", "true", "null", ' {"a": 1} '],
+        ids=["array", "object", "true", "null", "spaced-object"],
+    )
+    def test_json_looking_data_text_is_checksummed_as_sent(self, text):
+        # Arrange
+        expected = generic_crc(text.encode("utf-8"), ALGORITHMS["crc32"])
+
+        # Act
+        out = _call("crc_compute", {"algorithm": "crc32", "data_text": text})
+
+        # Assert -- the CRC of the exact bytes, whitespace included.
+        actual = out["crc"]
+        assert actual == expected, (
+            f"data_text {text!r}: crc {actual:#x} != crc of the text {expected:#x}"
+        )
+
+    def test_explicit_null_is_still_accepted(self):
+        # Act -- an unused optional text param sent as null, as clients do.
+        out = _call(
+            "crc_compute",
+            {"algorithm": "crc32", "data_text": None, "data_b64": "MTIzNDU2Nzg5"},
+        )
+
+        # Assert
+        assert out["crc_hex"] == "0xCBF43926", (
+            f"null data_text should be ignored; got {out['crc_hex']}"
+        )
+
+
+# ---------------------------------------------------------------------------
 # crc_detect
 # ---------------------------------------------------------------------------
 

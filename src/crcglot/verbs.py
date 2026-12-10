@@ -193,6 +193,14 @@ _P_PACKET_TEXT = ParamSpec(
     False,
     "the whole frame as a 'data <sep> hexcrc' text line (or a JSON payload form)",
 )
+#: verify reads only the 'data <sep> hexcrc' shape; the JSON payload form is a
+#: detect capability, so verify's copy must not promise it.
+_P_PACKET_TEXT_LINE = ParamSpec(
+    "packet_text",
+    "string",
+    False,
+    "the whole frame as a 'data <sep> hexcrc' text line",
+)
 _P_PACKET_B64 = ParamSpec(
     "packet_b64",
     "string",
@@ -737,7 +745,7 @@ _register(
             _P_ALGORITHM,
             _P_CUSTOM_PARAMS,
             _P_PACKET_HEX,
-            _P_PACKET_TEXT,
+            _P_PACKET_TEXT_LINE,
             _P_PACKET_B64,
             ParamSpec(
                 "crc_byte_order",
