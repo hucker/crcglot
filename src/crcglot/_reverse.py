@@ -803,6 +803,7 @@ def _reverse_binary_frames(
     """
     sizes = (crc_bytes,) if crc_bytes is not None else _CRC_FIELD_SIZES
     byte_fallback: ReverseResult | None = None
+    too_wide: tuple[int, ReverseResult] | None = None
     # Largest field first: CRC register feedback can make a *smaller* cut look
     # consistent too (a 16-bit reflected CRC's low byte algebraically predicts
     # its high byte), so the true field is the largest cut that still fits.
@@ -820,7 +821,18 @@ def _reverse_binary_frames(
             byte_frames = [(p[:-n], int.from_bytes(p[-n:], order)) for p in pkts]
             res = solve(byte_frames)
             if res.status in _CONFIDENT_RANK:
-                hits.append((order, res))
+                # A model wider than the cut cannot be what the frame carries,
+                # however well it fits: a reflected CRC run over the message
+                # plus its own low byte leaves the high byte in the register,
+                # so a one-byte cut of a little-endian CRC-16 frame satisfies
+                # crc16-modbus exactly.  Reporting that as "1 byte(s)" sends
+                # the caller off to build the wrong frame (Fable 2026-12-10,
+                # text review Finding 5).  It is not a fallback either, being
+                # confident; the search just moves on.
+                if all(c.width <= 8 * n for c in res.candidates):
+                    hits.append((order, res))
+                else:
+                    too_wide = too_wide or (n, res)
             else:
                 byte_fallback = byte_fallback or res
         if hits:
@@ -832,11 +844,27 @@ def _reverse_binary_frames(
             return res
     if byte_fallback is not None:
         return byte_fallback
-    return ReverseResult(
-        status="none",
-        note="no CRC field size in 1..8 bytes yielded a consistent model; "
-        "specify crc_bytes / crc_byte_order, or supply more varied frames.",
-    )
+    if crc_bytes is not None:
+        note = (
+            f"no consistent model with a {crc_bytes}-byte CRC field; try another "
+            "crc_bytes (None searches 1..8) or crc_byte_order, or supply more "
+            "varied frames."
+        )
+    else:
+        note = (
+            "no CRC field size in 1..8 bytes yielded a consistent model; "
+            "specify crc_bytes / crc_byte_order, or supply more varied frames."
+        )
+    if too_wide is not None:
+        n, res = too_wide
+        width = max(c.width for c in res.candidates)
+        name = f" ({res.catalogue_name})" if res.catalogue_name else ""
+        note += (
+            f"  A {width}-bit model{name} fit a {n}-byte cut, which cannot hold "
+            f"it, so it was set aside; the CRC field is probably "
+            f"{(width + 7) // 8} bytes."
+        )
+    return ReverseResult(status="none", note=note)
 
 
 def _reverse_with_trail(
@@ -893,6 +921,36 @@ def _reverse_with_trail(
         if res.status in _CONFIDENT_RANK:
             return replace(res, note=f"{res.note}{_trail_note(term)}")
     return as_given
+
+
+def _with_order_hint(
+    result: ReverseResult,
+    pkts: Sequence[bytes],
+    *,
+    crc_bytes: int | None,
+    pinned: Literal["big", "little", "both"],
+    solve: "Callable[[Sequence[Codeword]], ReverseResult]",
+) -> ReverseResult:
+    """Say so when a pinned byte order found nothing but the other one fits.
+
+    Only runs on the failure path of a caller who pinned ``"big"`` or
+    ``"little"``, so the default search pays nothing for it.  The result keeps
+    its status: the caller asked for one order, and the hint is advice, not a
+    substitute answer.
+    """
+    if pinned == "both" or result.status in _CONFIDENT_RANK:
+        return result
+    other: Literal["big", "little"] = "little" if pinned == "big" else "big"
+    alt = _reverse_with_trail(
+        pkts, crc_bytes=crc_bytes, orders=(other,), searching=True, solve=solve
+    )
+    if alt.status not in _CONFIDENT_RANK:
+        return result
+    return replace(
+        result,
+        note=f"{result.note}  The frames do fit a {other}-endian CRC field "
+        f"({alt.note.strip()}); pass crc_byte_order={other!r} or 'both' to use it.",
+    )
 
 
 def _reverse_text_frames(
@@ -1026,7 +1084,10 @@ def reverse_packets(
     For binary frames, when ``crc_bytes`` is ``None`` the field size is unknown,
     so each plausible size (1-8 bytes) is tried -- largest first, since CRC
     register feedback can make a smaller cut look consistent too -- and the
-    first that yields a confident recovery wins.  The default
+    first that yields a confident recovery wins.  A model wider than the cut
+    it fit is set aside, since that field could not hold it.  When a pinned
+    ``crc_byte_order`` finds nothing and the other order fits, the note says
+    so.  The default
     ``crc_byte_order="both"`` also tries each byte order at each size,
     big-endian first; pass ``"big"`` or ``"little"`` when you know it.
     Supplying ``crc_bytes`` (you usually know "it's the last two bytes") is
@@ -1150,11 +1211,18 @@ def reverse_packets(
 
         decoded = [_looks_like_hex(s) for s in strs]
         if all(d is not None for d in decoded):
-            hex_result = _reverse_with_trail(
-                [d[0] for d in decoded if d is not None],
+            hex_frames = [d[0] for d in decoded if d is not None]
+            hex_result = _with_order_hint(
+                _reverse_with_trail(
+                    hex_frames,
+                    crc_bytes=crc_bytes,
+                    orders=orders,
+                    searching=(crc_bytes is None or searching_order),
+                    solve=solve,
+                ),
+                hex_frames,
                 crc_bytes=crc_bytes,
-                orders=orders,
-                searching=(crc_bytes is None or searching_order),
+                pinned=crc_byte_order,
                 solve=solve,
             )
             if hex_result.status in _CONFIDENT_RANK or text_result is None:
@@ -1173,10 +1241,17 @@ def reverse_packets(
         )
 
     # ----- binary frames: split the trailing CRC field off (size search) -----
-    return _reverse_with_trail(
-        [bytes(p) for p in cast("list[bytes]", items)],
+    frames = [bytes(p) for p in cast("list[bytes]", items)]
+    return _with_order_hint(
+        _reverse_with_trail(
+            frames,
+            crc_bytes=crc_bytes,
+            orders=orders,
+            searching=(crc_bytes is None or searching_order),
+            solve=solve,
+        ),
+        frames,
         crc_bytes=crc_bytes,
-        orders=orders,
-        searching=(crc_bytes is None or searching_order),
+        pinned=crc_byte_order,
         solve=solve,
     )

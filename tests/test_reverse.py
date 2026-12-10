@@ -681,6 +681,80 @@ def _modbus_frames(order="little", trail=b"", payloads=None):
     ]
 
 
+class TestFieldMustHoldTheModel:
+    """A recovered model must fit in the CRC field it was cut from.
+
+    Regression for Finding 5 of the 2026-12-10 Fable review of crcglot's own
+    text (docs/verification/2026-12-10-fable-text.md).  A reflected CRC run
+    over the message plus its own low byte leaves the high byte in the
+    register, so a one-byte cut of a little-endian CRC-16 frame satisfies
+    crc16-modbus exactly.  With the byte order pinned to "big" (or the field
+    pinned to one byte), reverse reported "CRC field: 1 byte(s), big-endian",
+    a layout no 16-bit CRC can have, and a caller building the other end from
+    that note builds the wrong frame.
+    """
+
+    _MESSAGES = [b"PWR:12.40V", b"TMP:48.1C", b"RPM:001450", b"STA:OK", b"PWR:12.38V"]
+
+    def _frames(self) -> list[bytes]:
+        """crc16-modbus frames with the CRC little-endian, as Modbus RTU sends it."""
+        algo = ALGORITHMS["crc16-modbus"]
+        return [m + generic_crc(m, algo).to_bytes(2, "little") for m in self._MESSAGES]
+
+    @pytest.mark.parametrize(
+        "std_algo_only", [True, False], ids=["catalogue", "algebraic"]
+    )
+    def test_pinned_big_does_not_report_a_one_byte_field(self, std_algo_only):
+        # Act
+        result = reverse_packets(
+            self._frames(), crc_byte_order="big", std_algo_only=std_algo_only
+        )
+
+        # Assert -- no confident answer from a big-endian reading, and no
+        # one-byte layout in the note.
+        assert result.status not in ("catalogue", "unique", "equivalent"), (
+            f"big-endian reading should not be confident; got {result.status}: "
+            f"{result.note!r}"
+        )
+        assert "1 byte(s)" not in result.note, (
+            f"note reports an impossible 1-byte field: {result.note!r}"
+        )
+
+    def test_pinned_order_miss_names_the_order_that_fits(self):
+        # Act
+        result = reverse_packets(self._frames(), crc_byte_order="big")
+
+        # Assert
+        expected = "pass crc_byte_order='little' or 'both'"
+        assert expected in result.note, (
+            f"note should point at the little-endian reading; got {result.note!r}"
+        )
+        assert "2 byte(s), little-endian" in result.note, (
+            f"note should name the layout that fits; got {result.note!r}"
+        )
+
+    @pytest.mark.parametrize(
+        "std_algo_only", [True, False], ids=["catalogue", "algebraic"]
+    )
+    def test_pinned_one_byte_field_sets_the_wide_model_aside(self, std_algo_only):
+        # Act
+        result = reverse_packets(
+            self._frames(), crc_bytes=1, std_algo_only=std_algo_only
+        )
+
+        # Assert
+        assert result.status == "none", (
+            f"a 1-byte field cannot hold crc16-modbus; got {result.status}"
+        )
+        expected = "A 16-bit model (crc16-modbus) fit a 1-byte cut"
+        assert expected in result.note, (
+            f"note should say what was set aside and why; got {result.note!r}"
+        )
+        assert "probably 2 bytes" in result.note, (
+            f"note should name the likely field size; got {result.note!r}"
+        )
+
+
 class TestReversePacketsAcceptsWhatDetectAccepts:
     """A caller reaches ``reverse_packets`` when ``detect`` found nothing, so
     an input shape ``detect`` takes has to be one ``reverse_packets`` takes.
