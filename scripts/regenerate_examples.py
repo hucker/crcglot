@@ -50,7 +50,7 @@ from crcglot.comments import (  # noqa: E402  (sys.path adjusted above)
 # case crcglot exists for: the polynomial is fixed by someone else's wire
 # format and has to be matched exactly.  Deliberately not crc32, which is
 # the one algorithm crcglot itself advises against generating (every
-# target's standard library already has it, running ~30x faster on CPU CRC
+# target's standard library already has it, running much faster on CPU CRC
 # instructions).  init and xorout are both 0xFFFF, so the emitted
 # ``finalize`` shows real work rather than ``return state``.
 _ALGORITHM = "crc16-ibm-sdlc"

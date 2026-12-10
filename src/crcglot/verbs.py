@@ -959,7 +959,7 @@ _register(
             "which crcglot routes through the same zlib path -- prefer "
             "the target language's stdlib (Python: zlib.crc32; C: zlib "
             "or hardware-CRC intrinsic; Rust: crc32fast crate) over "
-            "generated code.  The stdlib path is ~30x faster than even "
+            "generated code.  The stdlib path is much faster than even "
             "slice-by-8 because it uses CPU CRC instructions (PCLMULQDQ "
             "on x86 since Westmere/2010; PMULL or crc32 instructions "
             "on ARMv8).  Generated code is the right answer for the "

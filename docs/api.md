@@ -170,8 +170,8 @@ compute(b"123456789", "crc16-modbus")  # 0x4B37; any catalogue name or Crc/Algor
 
 There is no variant knob: `compute` (and `generic_crc`, its typed twin taking a `Crc` or `AlgorithmInfo`) picks the fastest path available on your machine, and the speed you get depends only on whether the C extension is installed.  Under the hood it dispatches three ways, and you never select among them:
 
-1. **IEEE CRC-32 / JAMCRC → stdlib `zlib.crc32`** (hardware CRC folding: PCLMULQDQ on x86, PMULL / `crc32` instructions on ARM): tens of GB/s.  No software CRC out-runs silicon, so crcglot borrows the stdlib's path for the algorithms it covers.
-2. **Everything else → the optional C extension** (`crcglot._c`, slice-by-8 / table-driven): ~1-2 GB/s on bulk data, compiled-C-class.  The gain over pure Python ranges from a few hundred times to a few thousand, widening with the width (a 64-bit CRC's pure-Python loop is far slower than a 16-bit one), so it is not a single headline number.
+1. **IEEE CRC-32 / JAMCRC → stdlib `zlib.crc32`** (hardware CRC folding: PCLMULQDQ on x86, PMULL / `crc32` instructions on ARM), the fastest path by far.  No software CRC out-runs silicon, so crcglot borrows the stdlib's path for the algorithms it covers.
+2. **Everything else → the optional C extension** (`crcglot._c`): compiled slice-by-8 for 32- and 64-bit CRCs, one table for other byte-aligned widths, bit-by-bit for the rest.  It is far faster than pure Python, and the gap widens with the width (a 64-bit CRC's pure-Python loop is far slower than a 16-bit one).
 3. **No extension built → pure Python**: always works, just slow.
 
 The extension ships in the prebuilt wheels; `uv add crcglot` gets it on common platforms, with no extra to enable.  To force a build from source instead of using a prebuilt wheel:
@@ -207,7 +207,7 @@ crc = generic_crc(b"123456789", ieee)
 
 ## Streaming and batch
 
-> **Don't call `generic_crc` in a hot loop.**  It is a one-shot: for any table/slice-by-8 algorithm (everything byte-aligned except IEEE crc32 / jamcrc, which ride zlib) it rebuilds the lookup table on every call, so looping it over many messages of one algorithm is 4-11× slower than necessary on small buffers.  For repetition, build the table once: a `CrcStream` with one `update` per message (independent streams run in parallel across threads), or `generic_crc_many` for a batch.
+> **Don't call `generic_crc` in a hot loop.**  It is a one-shot: for any table/slice-by-8 algorithm (everything byte-aligned except IEEE crc32 / jamcrc, which ride zlib) it rebuilds the lookup table on every call, so looping it over many messages of one algorithm is much slower than necessary on small buffers, where the table build dominates.  For repetition, build the table once: a `CrcStream` with one `update` per message (independent streams run in parallel across threads), or `generic_crc_many` for a batch.
 
 Two reasons to use the **streaming** API instead of `generic_crc`: **chunked data** (a message arriving in pieces, such as large files, sockets, or sensor logs) and **repetition** (many messages of the same algorithm, so you build the table once, not per call).  It's the runtime counterpart to the generated `init → update* → finalize` triple.  Bind the algorithm once by catalogue name, feed chunks, and read the finalized value on demand (hashlib idiom: `update` / `digest` / `reset` / `copy`):
 
@@ -246,4 +246,4 @@ results = generic_crc_many(list_of_packets, a)  # one CRC per packet, in order
 
 It uses the same dispatch as `generic_crc` (zlib for crc32 / jamcrc, the C extension's `c_crc_many` otherwise, pure-Python fallback), and is exposed over MCP as the `crc_compute_many` tool, so an agent can CRC a whole batch of captured frames in a single tool call.
 
-See [BENCHMARKS.md](../BENCHMARKS.md) for measured throughput of each runtime path against the generated-code gallery.  Across the generated languages the per-variant trend is monotonic (`bit-by-bit < table < slice-by-8`) but the step size depends heavily on how well each compiler optimizes the baseline: Rust's LLVM-vectorized bit-by-bit nearly ties its table-driven, while C# / Python see a 10×+ jump just from table-driven because their bitwise loops aren't vectorized.  VHDL and Verilog are excluded: they're simulator references for hardware datapaths, not software runtime.
+For generated code the choice is speed against memory: slice-by-8 is generally the fastest and uses the most memory (eight tables), bit-by-bit is the smallest and generally the slowest, and table-driven sits between.  That ordering is general, not guaranteed: an optimizing compiler can make bit-by-bit competitive with the table (Rust at `-O3` is one case).  Speed depends on the processor, compiler, load and threading, so measure on your hardware if it matters.  [BENCHMARKS.md](../BENCHMARKS.md) records one run on one machine, with the script to run your own.

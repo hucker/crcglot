@@ -510,14 +510,6 @@ def generate_rust_from_entry(
         oneshot=f"{names['oneshot']}(data)",
         selftest=f"{names['self_test']}()",
         selftest_returns="returns true on success",
-        caveats=(
-            (
-                "Variant: slice-by-8 (8 tables, ~10x throughput vs a plain "
-                "table for large buffers).",
-            )
-            if slice8
-            else ()
-        ),
     )
     docs = standard_doc_blocks(
         names,

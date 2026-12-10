@@ -185,7 +185,7 @@ def generate_python(
         symbol: Optional override for the generated function name
             (default: a sanitized form of ``name``).
         variant: ``"auto"`` (default -- fastest valid) or ``"bitwise"`` or ``"table"`` (256-entry
-            lookup, ~10x faster).  No ``"slice8"`` -- Python's per-int
+            lookup, generally faster).  No ``"slice8"`` -- Python's per-int
             overhead eats the win.
         comment_style: Documentation style for the generated comments
             (default ``"plain"``); see :func:`crcglot.comments.comment_style_for`.
@@ -226,7 +226,7 @@ def generate_python_from_entry(
         stem: Optional identifier-base override (cased per ``naming``,
             unlike the verbatim ``symbol``); ``name`` still labels the code.
         variant: ``"auto"`` (default -- fastest valid) or ``"bitwise"`` or ``"table"`` (256-entry
-            lookup, ~10x faster).  No ``"slice8"``.
+            lookup, generally faster).  No ``"slice8"``.
 
     Returns:
         Python source code string.

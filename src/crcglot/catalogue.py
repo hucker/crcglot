@@ -26,8 +26,8 @@ from crcglot.exceptions import UnknownAlgorithmError
 
 # Optional C accelerator.  Installed by the wheel; absent when crcglot
 # is built from sdist on a platform without a C compiler.  ``generic_crc``
-# transparently dispatches to it when present -- same result, slice-by-8
-# / table-driven speed (~1-2 GB/s).  When absent, the pure-Python loop
+# transparently dispatches to it when present -- same result, compiled
+# slice-by-8 / table / bit-by-bit by width.  When absent, the pure-Python loop
 # below runs unchanged.
 try:
     from crcglot._c import c_crc_many as _c_crc_many
@@ -59,9 +59,8 @@ def backend() -> str:
 
 # zlib hardware fast-paths.  CPython's ``zlib.crc32`` is hardware-
 # accelerated on modern CPUs (PCLMULQDQ / VPCLMULQDQ on x86, PMULL /
-# crc32 instructions on ARM), reaching tens of GB/s -- ~30x faster
-# than our portable software slice-by-8, and on every platform zlib
-# supports.  No software CRC engine should try to out-run silicon, so
+# crc32 instructions on ARM), much faster than our portable software
+# slice-by-8, on every platform zlib supports.  No software CRC engine should try to out-run silicon, so
 # ``generic_crc`` delegates to zlib for the algorithms it can compute,
 # regardless of whether our own C extension is built.
 #
@@ -246,11 +245,12 @@ def generic_crc(data: bytes | bytearray | memoryview, crc: Crc) -> int:
     Dispatch order (fastest applicable path wins):
 
     1. A zlib hardware fast-path (IEEE crc32, crc32-jamcrc) ->
-       :func:`zlib.crc32` (stdlib, hardware-accelerated, tens of GB/s).
-       Applies even when our C extension is built -- silicon CRC
-       folding beats portable software slice-by-8 ~30x.
+       :func:`zlib.crc32` (stdlib, hardware-accelerated).  Applies even
+       when our C extension is built: CPU CRC instructions are much
+       faster than portable software slice-by-8.
     2. Any other algorithm, C extension built -> ``c_generic_crc``
-       (slice-by-8 / table-driven, ~1-2 GB/s).
+       (compiled slice-by-8 for width 32 / 64, one table for other
+       byte-aligned widths, bit-by-bit for the rest).
     3. Otherwise -> :func:`_generic_crc_python` (the reference loop).
 
     All paths produce identical output.  The pure-Python and C engines
@@ -262,9 +262,9 @@ def generic_crc(data: bytes | bytearray | memoryview, crc: Crc) -> int:
     (every byte-aligned width except IEEE crc32 / jamcrc, which ride
     zlib), each call **rebuilds the lookup table from scratch**; there is
     no cache.  Calling this in a loop over many messages of the same
-    algorithm therefore rebuilds the table every iteration -- on small
-    buffers that is **4-11x slower** than it needs to be (the build, not
-    the CRC, dominates), and the cost only grows the more you loop.
+    algorithm therefore rebuilds the table every iteration; on small
+    buffers the build, not the CRC, dominates, so the loop is **much
+    slower** than it needs to be, and the cost grows the more you loop.
 
     For many CRCs of the same algorithm, build the table **once** and
     reuse it: use :func:`crcglot.crc_stream` / :class:`crcglot.CrcStream`

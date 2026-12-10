@@ -80,19 +80,21 @@ _VARIANT_INFO: dict[str, VariantInfo] = {
     "bitwise": VariantInfo(
         "bitwise",
         "Bit-by-bit",
-        "Smallest code, no lookup table.  Works for any width.",
+        "Smallest footprint, no lookup table; generally the slowest.  Works "
+        "for any width.",
         None,
     ),
     "table": VariantInfo(
         "table",
         "Table-driven",
-        "One 256-entry lookup table; ~10x faster than bit-by-bit.",
+        "One 256-entry lookup table; the middle choice for speed and memory.",
         None,
     ),
     "slice8": VariantInfo(
         "slice8",
         "Slice-by-8",
-        "Eight tables; fastest, for width 32 / 64 on compiled targets.",
+        "Eight lookup tables; generally the fastest and the largest.  Width "
+        "32 / 64 only.",
         frozenset({32, 64}),
     ),
 }

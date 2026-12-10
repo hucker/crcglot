@@ -616,10 +616,10 @@ def generate_c_from_entry(
         stem: Optional identifier-base override (cased per ``naming``,
             unlike the verbatim ``symbol``); ``name`` still labels the code.
         variant: Implementation shape -- ``"auto"`` (default -- fastest valid), ``"bitwise"``
-            (smallest code), ``"table"`` (one 256-entry table, ~10x
-            faster than bitwise), or ``"slice8"`` (8 tables, ~10x
-            faster than ``"table"`` for large buffers; requires
-            ``algo.width`` to be 32 or 64).
+            (smallest code, generally slowest), ``"table"`` (one 256-entry
+            table, in between), or ``"slice8"`` (8 tables, generally
+            fastest on large buffers; requires ``algo.width`` to be 32 or
+            64).  Speed varies with compiler and processor.
 
     Returns:
         ``(header_source, impl_source)`` tuple of strings.

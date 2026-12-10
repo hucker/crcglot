@@ -526,14 +526,6 @@ def generate_zig_from_entry(
                 "Import-free and pure: also runs at comptime (raise "
                 "@setEvalBranchQuota for long inputs).",
             )
-            + (
-                (
-                    "Variant: slice-by-8 (8 tables, ~10x throughput vs a "
-                    "plain table for large buffers).",
-                )
-                if slice8
-                else ()
-            )
         ),
     )
     docs = standard_doc_blocks(

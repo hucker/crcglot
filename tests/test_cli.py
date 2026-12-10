@@ -744,12 +744,12 @@ class TestCodegenOptions:
         assert "mutually exclusive" in err
 
     def test_slice8_python_falls_back_to_table(self, capsys):
-        """Python's slice8 is slower in CPython, so the CLI silently
-        downgrades it to --table and warns on stderr."""
+        """Python has no slice8 (CPython's per-integer overhead cancels its
+        gain), so the CLI downgrades it to --table and says why on stderr."""
         rc = main(["python", "crc32", "--slice8"])
         out, err = capsys.readouterr()
-        assert rc == 0
-        assert "slower than --table" in err
+        assert rc == 0, f"python --slice8 should fall back and exit 0, got {rc}"
+        assert "Python has no --slice8" in err, f"fallback note missing: {err!r}"
         # Table-driven output emitted (per-symbol module-level table).
         assert "_crcglot_table_crc32 = (" in out
 

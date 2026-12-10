@@ -130,18 +130,18 @@ Pointing an LLM or coding agent at crcglot?  Start with [llms.txt](llms.txt): a 
 
 ## Fast runtime CRC (optional C extension)
 
-Beyond *generating* code, crcglot *computes* CRCs at runtime.  With the bundled C extension, any of the more than 100 CRCs runs from Python at compiled-C-class throughput on bulk data (~1.7 GB/s on a 1 MiB buffer), and IEEE CRC-32 / JAMCRC ride the stdlib's hardware path (tens of GB/s); the pure-Python fallback always works, far more slowly.  `generic_crc(data, crc)` picks the fastest path available, with no variant knob.  Streaming (`crc_stream`) and batch (`generic_crc_many`) APIs, the hot-loop warning, and the dispatch details are in [docs/api.md](docs/api.md); measured figures are in [BENCHMARKS.md](BENCHMARKS.md).
+Beyond *generating* code, crcglot *computes* CRCs at runtime.  With the bundled C extension, any of the more than 100 CRCs runs from Python as compiled C, and IEEE CRC-32 / JAMCRC ride the stdlib's hardware path, which is faster still; the pure-Python fallback always works, far more slowly.  `generic_crc(data, crc)` picks the fastest path available, with no variant knob.  Streaming (`crc_stream`) and batch (`generic_crc_many`) APIs, the hot-loop warning, and the dispatch details are in [docs/api.md](docs/api.md).  Speed depends on the processor, compiler, load and threading, so measure on your hardware if it matters; [BENCHMARKS.md](BENCHMARKS.md) records one run on one machine.
 
 ## Example output and benchmarks
 
 - **[EXAMPLES.md](EXAMPLES.md):** the actual generated source, in three tours: every language, every implementation variant, every documentation style.  Each block is reproducible with the one CLI command shown above it.
-- **[BENCHMARKS.md](BENCHMARKS.md):** measured throughput for every (language × variant) cell, plus the runtime engine's paths.
+- **[BENCHMARKS.md](BENCHMARKS.md):** one run on one machine for every (language × variant) cell and the runtime engine's paths, plus the script to measure your own.
 
 ## When to reach for something else
 
 crcglot tries to be the whole toolbox for CRC *problems*, not the best tool for every CRC-adjacent job.  Two pointers:
 
-- **Bulk runtime hashing of non-CRC-32 algorithms:** [anycrc](https://pypi.org/project/anycrc/) computes any ≤64-bit CRC via hardware carry-less multiplication at ~10× crcglot's C-extension throughput on large in-memory buffers.  If your workload is "checksum gigabytes that are already in RAM with crc16," use it.  (For IEEE CRC-32 crcglot already rides the stdlib's hardware path, and for small framed messages its batch API is the faster of the two.  Behind real file I/O the difference mostly disappears; see [BENCHMARKS.md](BENCHMARKS.md).)  crcglot uses anycrc itself, as one of the two independent engines that generate its reference vectors.
+- **Bulk runtime hashing of non-CRC-32 algorithms:** [anycrc](https://pypi.org/project/anycrc/) computes any ≤64-bit CRC via hardware carry-less multiplication, faster than crcglot's C extension on large in-memory buffers.  If your workload is "checksum gigabytes that are already in RAM with crc16," use it.  (For IEEE CRC-32 crcglot already rides the stdlib's hardware path, and for small framed messages its batch API is the faster of the two.  Behind real file I/O the disk is often the bottleneck and the difference shrinks.)  crcglot uses anycrc itself, as one of the two independent engines that generate its reference vectors.
 - **Deep reverse-engineering of pathological captures:** [reveng](https://reveng.sourceforge.io/) (the C tool) has decades of accumulated handling for obscure reversal cases.  crcglot's `reverse()` / `crc_reverse` covers the common paths (catalogue identification plus algebraic recovery of custom parameters), but if it comes up empty on a gnarly capture, reveng is the reference instrument, and its catalogue is the source crcglot's own algorithm data derives from.
 
 ## Acknowledgments

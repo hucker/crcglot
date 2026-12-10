@@ -262,8 +262,8 @@ class TestLanguageMetadata:
             )
 
     def test_python_excludes_slice8(self):
-        # Assert -- Python's per-int overhead eats the slice8 speedup
-        # (measured ~0.79x); the variant is intentionally absent.
+        # Assert -- CPython's per-int overhead eats the slice8 speedup, so the
+        # variant is intentionally absent.
         assert "slice8" not in LANGUAGES["python"].variants
 
     def test_every_entry_has_emoji_and_display_name(self):

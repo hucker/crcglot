@@ -736,8 +736,8 @@ def _cmd_codegen(args: argparse.Namespace, lang: str) -> int:
     elif args.slice8 and "slice8" not in LANGUAGES[lang].variants:
         variant_arg = "table"
         note = (
-            "Note: --slice8 is slower than --table in CPython (measured 0.79x); "
-            "using --table instead."
+            "Note: Python has no --slice8 (CPython's per-integer overhead "
+            "cancels its gain); using --table instead."
             if lang == "python"
             else f"Note: --slice8 is not implemented for {lang}; using --table instead."
         )

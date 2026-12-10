@@ -6,7 +6,7 @@
 
 crcglot does five things with CRCs, all callable from Python, the `crcglot` CLI, or the `crcglot-mcp` MCP server:
 
-- **Compute** a CRC value at runtime (`crcglot.compute` / `generic_crc`). Dispatches to stdlib `zlib.crc32` for IEEE crc32/jamcrc (hardware, tens of GB/s), the bundled C extension otherwise (~1-2 GB/s), pure Python as the universal fallback.
+- **Compute** a CRC value at runtime (`crcglot.compute` / `generic_crc`). Dispatches to stdlib `zlib.crc32` for IEEE crc32/jamcrc (CPU CRC instructions, the fastest path), the bundled C extension otherwise, pure Python as the universal fallback.
 - **Detect / reverse**: name the catalogue CRC ending a packet (`detect`), or recover the Rocksoft/Williams parameters of an *unknown/custom* CRC algebraically over GF(2) (`reverse`). `detect` also recognises a CRC wrapped in a payload form (e.g. a JSON frame) and reports the input `form` (binary/hex/text/json). `identify_trailer` spots non-CRC trailers (checksums, digests).
 - **Generate** verified source for one (language, algorithm, variant) cell (`generate_files` / `generate_<lang>`). Every generated file embeds a `_self_test()` and is execution-verified against the reveng catalogue.
 - **Encode / verify** a packet's trailing CRC (`encode` / `verify`).
@@ -33,6 +33,6 @@ Three typed registries are the entry points for tooling: `ALGORITHMS` (`dict[str
 
 - [Architecture](docs/ARCHITECTURE.md): how the package is put together.
 - [Certification story](docs/certification.md): using the output in safety-certified software. crcglot is not certified code and not a drop-in certified component; it verified itself with some of the same methods used on certified software and hands you that evidence.
-- [Benchmarks](BENCHMARKS.md): measured throughput per language x variant and per runtime path.
+- [Benchmarks](BENCHMARKS.md): one run on one machine per language x variant and per runtime path; speed varies by processor, compiler, load and threading, so measure on your hardware.
 - [Changelog](CHANGELOG.md): release history.
-- When to reach elsewhere: [anycrc](https://pypi.org/project/anycrc/) for bulk runtime hashing of non-crc32 algorithms (~10x faster on large in-memory buffers); [reveng](https://reveng.sourceforge.io/) for deep reverse-engineering of pathological captures.
+- When to reach elsewhere: [anycrc](https://pypi.org/project/anycrc/) for bulk runtime hashing of non-crc32 algorithms (hardware carry-less multiply, faster on large in-memory buffers); [reveng](https://reveng.sourceforge.io/) for deep reverse-engineering of pathological captures.

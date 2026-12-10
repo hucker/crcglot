@@ -115,8 +115,8 @@ def build_server() -> MCPServer:
             "error-detection strength.  (The design-a-crc prompt walks this.)\n"
             "\n"
             "For IEEE crc32 and crc32-jamcrc specifically, prefer the target "
-            "language's stdlib (e.g. Python's zlib.crc32) -- those algorithms "
-            "run ~30x faster via CPU CRC instructions than any generated code."
+            "language's stdlib (e.g. Python's zlib.crc32) -- it uses CPU CRC "
+            "instructions and is much faster than any generated code."
         ),
     )
 
@@ -192,7 +192,7 @@ def build_server() -> MCPServer:
             "compiled target. This is the right call once throughput matters.\n"
             "   - external (very large data AND both ends are mine): prefer "
             "crc32 and the target language's stdlib / hardware-CRC path "
-            "(zlib.crc32, a CPU CRC intrinsic, the crc32fast crate) -- ~30x "
+            "(zlib.crc32, a CPU CRC intrinsic, the crc32fast crate), much "
             "faster than any generated code. crc_generate emits an advisory "
             "pointing to it when the algorithm qualifies.\n"
             "4. Then act: crc_generate to emit verified code in my target "

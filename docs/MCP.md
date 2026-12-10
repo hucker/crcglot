@@ -138,7 +138,7 @@ Compute the raw CRC integer of data without packet framing.  Returns `{crc, crc_
 
 **Custom / recovered CRCs**: `crc_compute`, `crc_compute_many`, `crc_encode`, and `crc_verify` each take **either** `algorithm` (a catalogue name) **or** `custom_params`, a Rocksoft tuple `{width, poly, init, refin, refout, xorout}` (`width` + `poly` required), the same shape `crc_generate` accepts and the shape `crc_reverse` returns.  This closes the loop: recover a vendor's custom CRC with `crc_reverse`, then compute / verify / build packets with it directly, without ever adding it to the catalogue.
 
-> **Perf note for `crc32` / `crc32-jamcrc`:** these two algorithms run ~30× faster via your target language's stdlib (Python: `zlib.crc32`; C: zlib + PCLMULQDQ; Rust: `crc32fast`) because they use CPU CRC instructions.  crcglot internally delegates them to zlib already; the MCP round-trip is wasteful for hot paths.
+> **Perf note for `crc32` / `crc32-jamcrc`:** these two algorithms run much faster via your target language's stdlib (Python: `zlib.crc32`; C: zlib + PCLMULQDQ; Rust: `crc32fast`) because they use CPU CRC instructions.  crcglot internally delegates them to zlib already; the MCP round-trip is wasteful for hot paths.
 
 ### `crc_compute_many(algorithm | custom_params, data_texts | data_b64s, ...)`
 

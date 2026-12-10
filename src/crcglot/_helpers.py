@@ -192,8 +192,8 @@ def _build_slice8_tables(
 
     The recurrence: ``T(k+1)[i] = T0[low_byte(Tk[i])] ^ shifted_rest(Tk[i])``
     where the shift direction matches the polynomial direction.  This
-    is what powers Intel's slice-by-8 (5-10x throughput over standard
-    table-driven for CRC-32 / CRC-64 on big buffers).
+    is what powers Intel's slice-by-8 (faster than a single table for
+    CRC-32 / CRC-64 on big buffers, at eight times the table memory).
     """
     mask = (1 << width) - 1
     t0 = _build_table(width, poly, refin)

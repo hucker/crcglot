@@ -37,7 +37,7 @@ The same algorithm (`crc16-ibm-sdlc`), generated with no flags, for every target
 
 </summary>
 
-_Table-driven: One 256-entry lookup table; ~10x faster than bit-by-bit._
+_Table-driven: One 256-entry lookup table; the middle choice for speed and memory._
 
 ```bash
 crcglot c crc16-ibm-sdlc
@@ -310,7 +310,7 @@ const crcglot_provenance_t crc16_ibm_sdlc_provenance = {
 
 </summary>
 
-_Table-driven: One 256-entry lookup table; ~10x faster than bit-by-bit._
+_Table-driven: One 256-entry lookup table; the middle choice for speed and memory._
 
 ```bash
 crcglot csharp crc16-ibm-sdlc
@@ -474,7 +474,7 @@ public static class Crc16IbmSdlc
 
 </summary>
 
-_Table-driven: One 256-entry lookup table; ~10x faster than bit-by-bit._
+_Table-driven: One 256-entry lookup table; the middle choice for speed and memory._
 
 ```bash
 crcglot go crc16-ibm-sdlc
@@ -639,7 +639,7 @@ func Crc16IbmSdlcSelfTest() bool {
 
 </summary>
 
-_Table-driven: One 256-entry lookup table; ~10x faster than bit-by-bit._
+_Table-driven: One 256-entry lookup table; the middle choice for speed and memory._
 
 ```bash
 crcglot java crc16-ibm-sdlc
@@ -801,7 +801,7 @@ public final class Crc16IbmSdlc {
 
 </summary>
 
-_Table-driven: One 256-entry lookup table; ~10x faster than bit-by-bit._
+_Table-driven: One 256-entry lookup table; the middle choice for speed and memory._
 
 ```bash
 crcglot lua crc16-ibm-sdlc
@@ -964,7 +964,7 @@ return M
 
 </summary>
 
-_Table-driven: One 256-entry lookup table; ~10x faster than bit-by-bit._
+_Table-driven: One 256-entry lookup table; the middle choice for speed and memory._
 
 ```bash
 crcglot python crc16-ibm-sdlc
@@ -1128,7 +1128,7 @@ def crc16_ibm_sdlc_self_test() -> bool:
 
 </summary>
 
-_Table-driven: One 256-entry lookup table; ~10x faster than bit-by-bit._
+_Table-driven: One 256-entry lookup table; the middle choice for speed and memory._
 
 ```bash
 crcglot rust crc16-ibm-sdlc
@@ -1293,7 +1293,7 @@ pub fn crc16_ibm_sdlc_self_test() -> bool {
 
 </summary>
 
-_Table-driven: One 256-entry lookup table; ~10x faster than bit-by-bit._
+_Table-driven: One 256-entry lookup table; the middle choice for speed and memory._
 
 ```bash
 crcglot typescript crc16-ibm-sdlc
@@ -1452,7 +1452,7 @@ export function crc16IbmSdlcSelfTest(): boolean {
 
 </summary>
 
-_Bit-by-bit: Smallest code, no lookup table.  Works for any width._
+_Bit-by-bit: Smallest footprint, no lookup table; generally the slowest.  Works for any width._
 
 ```bash
 crcglot verilog crc16-ibm-sdlc
@@ -1593,7 +1593,7 @@ endpackage
 
 </summary>
 
-_Bit-by-bit: Smallest code, no lookup table.  Works for any width._
+_Bit-by-bit: Smallest footprint, no lookup table; generally the slowest.  Works for any width._
 
 ```bash
 crcglot vhdl crc16-ibm-sdlc
@@ -1748,7 +1748,7 @@ end package body;
 
 </summary>
 
-_Table-driven: One 256-entry lookup table; ~10x faster than bit-by-bit._
+_Table-driven: One 256-entry lookup table; the middle choice for speed and memory._
 
 ```bash
 crcglot zig crc16-ibm-sdlc
@@ -1916,7 +1916,7 @@ test "crc16IbmSdlc self-test" {
 
 </summary>
 
-_Smallest code, no lookup table.  Works for any width._
+_Smallest footprint, no lookup table; generally the slowest.  Works for any width._
 
 ```bash
 crcglot c crc32-bzip2 --small
@@ -2162,7 +2162,7 @@ const crcglot_provenance_t crc32_bzip2_provenance = {
 
 </summary>
 
-_One 256-entry lookup table; ~10x faster than bit-by-bit._
+_One 256-entry lookup table; the middle choice for speed and memory._
 
 ```bash
 crcglot c crc32-bzip2 --table
@@ -2435,7 +2435,7 @@ const crcglot_provenance_t crc32_bzip2_provenance = {
 
 </summary>
 
-_Eight tables; fastest, for width 32 / 64 on compiled targets._
+_Eight lookup tables; generally the fastest and the largest.  Width 32 / 64 only._
 
 ```bash
 crcglot c crc32-bzip2 --slice8

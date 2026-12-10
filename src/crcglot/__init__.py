@@ -4,8 +4,10 @@ Generate ready-to-compile CRC source code in C, C#, Go, Java, Python,
 Rust, TypeScript, Verilog, or VHDL for any of the reveng catalogue's
 more than 100 named algorithms, or any custom Rocksoft/Williams polynomial.  Three
 implementation shapes per target (where supported): bit-by-bit
-(smallest), table-driven (4-8x faster), and slice-by-8 (another
-5-10x faster, CRC-32/64 only).
+(smallest, generally slowest), table-driven (one table, in between), and
+slice-by-8 (eight tables, generally fastest, CRC-32/64 only).  Actual
+speed depends on the processor, compiler, load and threading; measure on
+your hardware if it matters.
 
 Public API:
     Typed registries (recommended for downstream tooling):

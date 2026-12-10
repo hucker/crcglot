@@ -880,28 +880,17 @@ def _check_monotonic(results: list[CellResult]) -> list[str]:
 
 _DOC_HEADER = """# crcglot benchmark gallery
 
-crcglot has **two** performance stories, and the table below shows both in one
-place:
+**One run on one machine, best effort.**  The table below records {run_on}; it is not a promise about your machine.  CRC speed depends on the processor, the compiler and its version, what else the machine is doing, and threading, and these numbers move between runs on the same box.  If speed matters to you, run `uv run python scripts/benchmark.py` on your own hardware.  The rest of crcglot's documentation quotes no figures from this table.
 
-- **Generated source** (the per-language rows): complete, zero-dependency CRC
-  for any of the 100+ catalogue algorithms in eleven languages, verified by
-  execution.  Portable source with nothing to link -- fast enough for every
-  CRC need short of a heavily CPU-constrained hot path.
-- **The package's own runtime** (the two **Python (runtime)** rows): crcglot
-  ships a **compiled C extension** (`crcglot._c`), so calling `generic_crc` from
-  Python runs at **C speed -- on the order of 1 GB/s for *every* algorithm**,
-  roughly a thousandfold over the pure-Python engine.  That is the whole reason
-  there is C in a pure-stdlib package: Python users get native CRC throughput
-  without writing or compiling anything.  (For crc32 it goes one further and
-  borrows the stdlib's hardware-accelerated `zlib.crc32`.)
+The choice the table illustrates holds in general, not in every language:
 
-`crc32` is the test algorithm throughout -- chosen only because it is universal
-and identical in shape across every language, **not** as a speed target (it is
-the one algorithm you would *not* hand-generate; see **Reading the results**).
-Numbers are MB/s (MB = 10^6 bytes), median of 3 runs, each an adaptive inner
-loop on a single buffer ({inner_target_ms} ms / 3 iterations minimum).  (VHDL
-and Verilog are excluded -- those generators emit simulator references for
-hardware datapaths, not a software runtime.)
+- **For speed:** slice-by-8.  It uses the most memory, eight lookup tables, and exists for CRC-32 and CRC-64 only.
+- **For the smallest footprint:** bit-by-bit.  No table, and generally the slowest.
+- **In between:** table-driven, with one 256-entry table.
+
+An optimizing compiler can make bit-by-bit competitive with the table in some languages, so read your own language's rows rather than assuming the ordering.
+
+`crc32` is the test algorithm throughout because it is universal and has the same shape in every language, **not** because it is a speed target (for crc32 itself, use your platform's library; see **Reading the results**).  Numbers are MB/s (MB = 10^6 bytes), median of 3 runs, each an adaptive inner loop on a single buffer ({inner_target_ms} ms / 3 iterations minimum).  VHDL and Verilog are excluded: those generators emit simulator references for hardware datapaths, not a software runtime.
 
 """
 
@@ -909,93 +898,29 @@ hardware datapaths, not a software runtime.)
 _DOC_FOOTER = """
 ## Reading the results
 
-The trustworthy signal here is **coarse**: the across-language band and the
-within-language *algorithmic* ordering.  The fine detail -- which variant
-wins, by how much -- is sensitive to runtime, buffer size, and CPU, so read it
-as a hint, not a verdict.
+Read the table for its shape, not its digits: which variants are faster in your language, and roughly where each language sits.  The exact figures move with the CPU, the compiler, the load on the machine and the buffer size, and a rerun on the same machine will not reproduce them.
 
-### Across languages -- the band
+### Variants
 
-AOT-compiled targets (C, Rust, Go) cluster near the top; JIT runtimes (Java,
-C#, TypeScript) in the middle; pure-interpreted Python at the bottom.  That
-ordering is robust and reproduces across machines.  The absolute MB/s are not
--- they move with your CPU, compiler version, and the day.
+- **slice-by-8** processes 8 bytes per iteration through 8 independent table lookups, which shortens the serial dependency chain.  A compiled language usually turns that into the fastest variant; a managed runtime (JIT, garbage collection, bounds checks) can erase some or all of the gain.  Python has no slice-by-8: CPython's per-integer overhead cancels the win, so the generator doesn't offer it.
+- **table-driven** does one lookup per byte.  It is usually well ahead of bit-by-bit, but not always: an optimizing compiler can unroll the 8-step bit loop into register-only work with no memory loads, and then bit-by-bit can match or beat the table.
+- The **Tables** column is the static memory cost for this algorithm (CRC-32): none for bit-by-bit, 256 entries for table-driven, eight times that for slice-by-8.  Compiled code is a few hundred bytes in every case, so this column is most of the footprint difference.
 
-### Within a language -- variant ordering
+### Buffer size
 
-- **slice-by-8 should beat table-driven** at the same size: it processes 8
-  bytes per iteration through 8 independent table lookups, shortening the
-  serial dependency chain.  That is an algorithmic win in AOT code -- though a
-  managed runtime can erase it (see *confident only for C / Rust* below).
-  (Python has no slice-by-8 row: CPython's per-int overhead negates the win,
-  so the generator doesn't offer it.)
-- **table-driven vs bit-by-bit is NOT monotonic.**  Modern compilers (LLVM at
-  `-O3`) unroll and vectorize the 8-iteration bit loop into register-only work
-  with no memory traffic, while a table lookup is one serial dependent load
-  per byte.  So a well-vectorized bit-by-bit loop can tie or beat
-  table-driven, especially on large buffers.  Languages whose codegen leaves
-  the bit loop un-vectorized (C#, TypeScript, Python, Go) show the classic
-  bitwise->table jump; Rust at `-O3` barely does.
-- The **Tables** column is the static RAM cost: 0 (bit-by-bit), 1 KiB (table,
-  256 entries x width), 8 KiB (slice-by-8, 8 tables).  Compiled code is a few
-  hundred bytes regardless, so this is a tight proxy for static footprint.
-
-### Buffer size -- cache vs overhead
-
-The two size columns pull in opposite directions.  A **1 KiB** buffer lives
-entirely in L1 cache and is re-read at full speed; a **1 MiB** buffer fits in
-neither L1 nor L2, so every pass streams it from L2/L3/RAM.  Two effects
-compete as the buffer grows: fixed per-call overhead *amortizes* (favours
-1 MiB), while the data stream *falls out of cache* (favours 1 KiB).  Tight,
-latency-bound loops -- a serial CRC dependency chain -- are dominated by the
-cache effect and often run **faster at 1 KiB** (e.g. Java table-driven drops
-from 1 KiB to 1 MiB).  Overhead-bound runtimes (C#, Python) show the opposite.
-Note the 1 KiB figure is a best case: real input is rarely already L1-hot.
+The two size columns pull in opposite directions.  A 1 KiB buffer stays in L1 cache; a 1 MiB buffer streams from further out in the memory hierarchy.  Fixed per-call overhead amortizes as the buffer grows while the data falls out of cache, so a language can get faster or slower from 1 KiB to 1 MiB.  The 1 KiB column is a best case: real input is rarely already in L1.
 
 ### crc32 is the outlier, not the benchmark
 
-crc32 is special: every mainstream runtime ships a hardware-accelerated crc32
-in its standard library -- Python `zlib.crc32`, Java `java.util.zip.CRC32` /
-`CRC32C`, .NET `System.IO.Hashing.Crc32`, Go `hash/crc32` -- folding with
-CLMUL / SSE4.2 on any CPU since ~2010, tens of times faster than any portable
-software CRC.  If you only need crc32 and can lean on the platform library, do.
+Every mainstream runtime ships a hardware-accelerated crc32 in its standard library: Python `zlib.crc32`, Java `java.util.zip.CRC32`, .NET `System.IO.Hashing.Crc32`, Go `hash/crc32`.  They use the CPU's CRC or carry-less multiply instructions and are much faster than any portable software CRC.  If crc32 is what you need and the platform library is available, use it.
 
-crcglot's own Python runtime already does, and goes further -- which is what
-the two **Python (runtime)** rows in the table above show:
+crcglot's own Python runtime does: `generic_crc` hands crc32 to `zlib.crc32` and runs the rest of the catalogue in the compiled C extension.
 
-- **crc32** -> the `generic_crc` dispatcher hands it to `zlib.crc32`, silicon
-  speed for free.
-- **the rest of the catalogue** -> the **compiled C extension** (`crcglot._c`,
-  slice-by-8 in C) runs them at ~1 GB/s from Python -- roughly a thousandfold
-  over the pure-Python engine.  This is why there is C in a pure-stdlib
-  package: the Python build has a fast path for *every* algorithm, not just the
-  one zlib happens to cover.
+The generated source (the per-language rows) is the other product: a complete, dependency-free CRC for firmware, an air-gapped build, or a language with no CRC library.  For crc32 you would normally use the stdlib instead, but for algorithms with no hardware shortcut, the generated table or slice-by-8 code is the fast path.
 
-The **generated** source (the per-language rows) is the second product: a
-complete, dependency-free CRC you can drop into firmware, an air-gapped build,
-or a language with no CRC library at all.  For crc32 it is the one thing you
-would not reach for -- use the stdlib -- but for the other algorithms with no
-hardware shortcut, the generated table / slice-by-8 *is* the fast path, because
-there is nothing faster to borrow.
+### Method limits
 
-### Variant selection is confident only for C / Rust
-
-slice-by-8 > table > bit is an algorithmic ordering, but whether it survives
-to the metal depends on the toolchain.  For AOT C / Rust at `-O3` -- no array
-bounds checks, codegen you can inspect -- it holds and `--fast` is a sound
-call.  For managed runtimes the JIT, GC, bounds-check elimination, and
-slice-by-8's 8 KiB of tables can erase it: in some runs **C# slice-by-8 at
-1 MiB is slower than plain table-driven**.  For those targets treat the rows
-as a hint -- default to table-driven (a reliable middle that beats bit-by-bit
-without slice-by-8's footprint) and measure your own runtime and message size
-if it matters.
-
-### Caveat
-
-An academic comparison: single-threaded, in-process, one identical synthetic
-buffer, no I/O.  It confirms the expected band and ordering; it is **not** a
-publication-grade benchmark.  Real-world throughput depends on data source,
-batch size, allocation, and your exact toolchain -- measure before deciding.
+Single-threaded, in-process, one identical synthetic buffer, no I/O.  It is not a publication-grade benchmark.  Real throughput also depends on the data source, batch size and allocation pattern.
 
 ## Toolchain (this run)
 
@@ -1007,6 +932,8 @@ batch size, allocation, and your exact toolchain -- measure before deciding.
 | `dotnet publish` | `-c Release` (needs SDK, not just runtime) |
 | `javac` / `java` | HotSpot, default tiered JIT |
 | `tsx` | V8-JIT'd via Node.js |
+| `zig build-exe` | `-O ReleaseFast` |
+| `lua` | interpreter only |
 | `python` | interpreter only |
 
 ## Reproduce
@@ -1015,8 +942,7 @@ batch size, allocation, and your exact toolchain -- measure before deciding.
 uv run python scripts/benchmark.py
 ```
 
-Working files land under `benchmarks/<lang>/<variant>/<size>/` (gitignored);
-the rendered output is this file.
+Working files land under `benchmarks/<lang>/<variant>/<size>/` (gitignored); the rendered output is this file.
 """
 
 
@@ -1138,33 +1064,24 @@ def _render_table(
         )
     lines.append("")
 
-    # Distinguish the runtime rows from generated source, and quantify the
-    # C-extension win over pure Python.
-    py_eng = _rt("python-runtime", 1024 * 1024)
-    cext = _rt("cpython-ext", 1024 * 1024)
-    speedup = ""
-    if py_eng and cext and py_eng.median_mbps and cext.median_mbps:
-        speedup = (
-            f"  The C extension is ~{cext.median_mbps / py_eng.median_mbps:,.0f}x "
-            "faster than the pure-Python CRC."
-        )
+    # Distinguish the runtime rows from generated source.
     lines.append(
         "The two **Python (runtime)** rows are crcglot's own engines, not "
-        "generated source: calling `crcglot.generic_crc` from Python uses the "
-        "**compiled C extension** (`crcglot._c`, slice-by-8 for *every* "
-        "algorithm), and for crc32 alone delegates to the stdlib's "
-        "hardware-accelerated `zlib.crc32`.  They put Python squarely in the "
-        "compiled-language band -- which is the whole reason the package ships "
-        "C." + speedup
+        "generated source.  `crcglot.generic_crc` runs in the compiled C "
+        "extension (`crcglot._c`): slice-by-8 for 32- and 64-bit CRCs, one "
+        "table for other byte-aligned widths, bit-by-bit for the rest.  The "
+        "C extension row is CRC-32, the best case; other widths run on the "
+        "slower engines.  For crc32 alone, `generic_crc` hands off to the "
+        "stdlib's hardware-accelerated `zlib.crc32`."
     )
     lines.append("")
     lines.append(
         "The same compiled paths back the **streaming** API: "
         "`crcglot.crc_stream(name)` / `CrcStream` feed chunks into the C "
         "extension's `CrcStream` (or `zlib.crc32` incrementally for crc32), so "
-        "chunked data -- large files, sockets, sensor logs -- runs at this same "
-        "compiled speed, paying the Python/C transition once across the whole "
-        "message rather than per call."
+        "chunked data (large files, sockets, sensor logs) runs on the same "
+        "compiled engines, paying the Python/C transition once across the "
+        "whole message rather than per call."
     )
     lines.append("")
     return "\n".join(lines)
@@ -1241,6 +1158,17 @@ def _run_runtime_engines() -> list[CellResult]:
     return results
 
 
+def _run_on() -> str:
+    """Name the run for the record: date, OS and CPU architecture."""
+    import platform
+    from datetime import date
+
+    return (
+        f"a run on {date.today().isoformat()} on one {platform.system()} "
+        f"{platform.machine()} machine"
+    )
+
+
 def main() -> int:
     _BENCH_ROOT.mkdir(parents=True, exist_ok=True)
     print(f"crcglot benchmark -- writing under {_BENCH_ROOT}/", file=sys.stderr)
@@ -1290,7 +1218,7 @@ def main() -> int:
             print(w, file=sys.stderr)
 
     body = (
-        _DOC_HEADER.format(inner_target_ms=_INNER_LOOP_TARGET_MS)
+        _DOC_HEADER.format(inner_target_ms=_INNER_LOOP_TARGET_MS, run_on=_run_on())
         + _render_table(results, runtime_results)
         + _DOC_FOOTER
     )
