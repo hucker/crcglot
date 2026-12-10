@@ -1033,7 +1033,7 @@ def _update_doc_example(src: str, lang: str) -> str:
         if lang == "python":  # a docstring: no per-line marker
             code.append(ln)
             continue
-        m = re.match(r"\s*(///|//|--|\*)(?: |$)(.*)$", ln)
+        m = re.match(r"\s*(///|//|--|\*)(?:[ \t]|$)(.*)$", ln)
         if m is None:
             break
         code.append(m.group(2))

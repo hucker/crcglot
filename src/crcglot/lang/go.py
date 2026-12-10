@@ -60,6 +60,57 @@ from crcglot.comments import (
     standard_doc_blocks,
 )
 
+#: The generator's indent unit; :func:`_gofmt_layout` turns each into a tab.
+_INDENT = "    "
+
+
+def _is_indented_comment(line: str) -> bool:
+    """True for a ``//`` line indented past the one separating space."""
+    return line.lstrip(" \t").startswith("// " + _INDENT)
+
+
+def _comment_code_blocks(lines: list[str]) -> list[range]:
+    """The runs of comment lines that a Go doc comment reads as code.
+
+    A code block is a run of indented ``//`` lines opened by a blank ``//``
+    line.  Bullet lines (``//   - name:``) are shallower, and a paragraph's
+    indented continuation (``Verify:`` in the plain header) has no blank
+    line above it, so neither counts.
+    """
+    blocks: list[range] = []
+    i = 1
+    while i < len(lines):
+        if lines[i - 1].strip() == "//" and _is_indented_comment(lines[i]):
+            end = i
+            while end + 1 < len(lines) and _is_indented_comment(lines[end + 1]):
+                end += 1
+            blocks.append(range(i, end + 1))
+            i = end
+        i += 1
+    return blocks
+
+
+def _gofmt_layout(src: str) -> str:
+    """``src`` with gofmt's indentation: tabs, and ``//<tab>`` code blocks.
+
+    The generator writes four-space indents.  gofmt indents Go code with
+    tabs, and in a doc comment rewrites a code block's common indent to one
+    tab after ``//``.  Only leading whitespace changes, and the pass is
+    idempotent, so it runs on a single file and again on a bundle.
+    """
+    lines = src.split("\n")
+    for block in _comment_code_blocks(lines):
+        bodies = [lines[j].partition("//") for j in block]
+        strip = min(len(b) - len(b.lstrip(" ")) for _lead, _sep, b in bodies)
+        for j, (lead, _sep, body) in zip(block, bodies, strict=True):
+            lines[j] = f"{lead}//\t{body[strip:]}"
+    out = []
+    for line in lines:
+        text = line.lstrip(" ")
+        depth, extra = divmod(len(line) - len(text), len(_INDENT))
+        out.append("\t" * depth + " " * extra + text)
+    return "\n".join(out)
+
 
 def _format_table_go(
     table: list[int],
@@ -362,14 +413,15 @@ def combine_go(
     if header is None:
         first = outputs[0]
         rest = [o.partition("package crc")[2] for o in outputs[1:]]
-        return first.rstrip("\n") + "\n" + "".join(rest)
+        return _gofmt_layout(first.rstrip("\n") + "\n" + "".join(rest))
     members = []
     for o in outputs:
         banner, _sep, body = o.partition("package crc\n")
         parts = [banner.strip("\n"), body.strip("\n")]
         members.append("\n\n".join(p for p in parts if p))
     sep = "\n" if _is_package_doc(header) else "\n\n"
-    return f"{header}{sep}package crc\n\n" + "\n\n".join(members) + "\n"
+    body = "\n\n".join(members)
+    return _gofmt_layout(f"{header}{sep}package crc\n\n{body}")
 
 
 def generate_go(
@@ -582,4 +634,4 @@ def generate_go_from_entry(
     # ----- self-test -----
     lines.extend(_self_test_go(names, check, w, gtype, style, docs, goldens))
 
-    return "\n".join(lines)
+    return _gofmt_layout("\n".join(lines))

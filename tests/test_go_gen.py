@@ -625,3 +625,91 @@ class TestAsymmetricCustomExecution:
             f"{label}: compiled Go disagreed with the two-oracle value "
             f"0x{oracle:X} (got {actual!r}; missing => absent from driver output)"
         )
+
+
+# ── gofmt layout ──────────────────────────────────────────────────────────
+
+
+def _gofmt_requests() -> dict[str, dict]:
+    """Every variant x comment style for crc32, plus a bundle and a custom."""
+    from crcglot.catalogue import custom_algorithm
+
+    go = LANGUAGES["go"]
+    custom = custom_algorithm(width=13, poly=0x1CF5, init=0x1ABC, refout=True)
+    requests: dict[str, dict] = {}
+    for style in (s.name for s in go.styles):
+        for variant in sorted(go.variants):
+            requests[f"{style}-{variant}"] = dict(
+                algorithm="crc32", variant=variant, comment_style=style
+            )
+        requests[f"{style}-bundle"] = dict(
+            algorithm=["crc32", "crc8", "crc12-umts"], comment_style=style
+        )
+        requests[f"{style}-custom"] = dict(custom=custom, comment_style=style)
+    return requests
+
+
+_GOFMT_REQUESTS = _gofmt_requests()
+
+
+class TestGoOutputIsGofmtClean:
+    """Generated Go is laid out the way gofmt lays it out.
+
+    Regression for Fable 2026-12-10, generated Finding 11: the generator
+    indented with four spaces, where gofmt uses tabs, and indented doc
+    comment code blocks with spaces, which gofmt rewrites to one tab after
+    ``//``.  So ``gofmt -l`` listed every generated file, and a project
+    that checks formatting in CI rejected it.
+    """
+
+    @pytest.mark.parametrize("request_id", list(_GOFMT_REQUESTS))
+    def test_no_line_is_indented_with_spaces(self, request_id):
+        # Arrange
+        (f,) = LANGUAGES["go"].generate_files(**_GOFMT_REQUESTS[request_id])
+
+        # Act
+        actual = [ln for ln in f.content.splitlines() if ln.startswith(" ")]
+
+        # Assert
+        assert actual == [], f"go/{request_id}: space-indented lines {actual[:3]}"
+
+    @pytest.mark.parametrize("request_id", list(_GOFMT_REQUESTS))
+    def test_update_doc_example_is_a_tab_code_block(self, request_id):
+        # Arrange
+        (f,) = LANGUAGES["go"].generate_files(**_GOFMT_REQUESTS[request_id])
+
+        # Act -- the loop line of each update doc's example.
+        actual = [
+            ln for ln in f.content.splitlines() if "range chunks" in ln and "//" in ln
+        ]
+
+        # Assert
+        assert actual, f"go/{request_id}: no streaming loop in a comment"
+        assert all(ln.startswith("//\tfor ") for ln in actual), (
+            f"go/{request_id}: loop lines not tab code blocks: {actual}"
+        )
+
+    @pytest.mark.slow
+    @pytest.mark.skipif(shutil.which("gofmt") is None, reason="gofmt not on PATH")
+    def test_gofmt_lists_no_file(self, tmp_path):
+        # Arrange -- every catalogue entry in plain style, plus the grid,
+        # written as the CLI writes a file (one final newline, LF).
+        go = LANGUAGES["go"]
+        requests = dict(_GOFMT_REQUESTS)
+        for name in ALGORITHMS:
+            requests[f"plain-{name}"] = dict(algorithm=name, comment_style="plain")
+        for request_id, request in requests.items():
+            folder = tmp_path / request_id
+            folder.mkdir()
+            for f in go.generate_files(**request):
+                (folder / f.filename).write_bytes(f"{f.content}\n".encode())
+
+        # Act
+        run = subprocess.run(
+            ["gofmt", "-l", "."], cwd=tmp_path, capture_output=True, text=True
+        )
+        actual = run.stdout.split()
+
+        # Assert
+        assert run.returncode == 0, f"gofmt failed: {run.stderr}"
+        assert actual == [], f"gofmt would reformat {len(actual)}: {actual[:5]}"
