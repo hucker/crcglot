@@ -60,11 +60,14 @@ def _google_header_body(meta: AlgoMeta, usage: UsageExample) -> list[str]:
     notes += list(usage.caveats)
     notes.append(_generated_by_line(meta))
     if meta.provenance is not None:
-        notes += _prov_block_lines(meta.provenance)
+        # A literal block: the command indented straight under the note
+        # paragraph was an "Unexpected indentation" error (Fable 2026-12-10
+        # generated-comments review, Finding 8).
+        notes += ["", *_prov_block_lines(meta.provenance, literal=True)]
     body.append("")
     body.append("Note:")
     for n in notes:
-        body.append(f"    {n}")
+        body.append(f"    {n}" if n else "")
     return body
 
 
@@ -79,6 +82,7 @@ class GoogleStyle(CommentStyle):
     label = "Google"
     description = "Google-style docstrings (Args / Returns / Note)"
     languages = frozenset({"python"})
+    rst = True
 
     def file_header(self, meta: AlgoMeta, usage: UsageExample) -> list[str]:
         return _render(self.syntax, _google_header_body(meta, usage), indent=0)

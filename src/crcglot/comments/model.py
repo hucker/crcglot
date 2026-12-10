@@ -11,7 +11,7 @@ a new style reuses the wording verbatim.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -333,11 +333,16 @@ class DocBlock:
     ``example`` is code lines (no comment prefix) that each style renders as
     its native example block, after the notes.  Only ``update`` carries one:
     it is the function whose use, a loop, the signature cannot show.
+
+    ``returns_type`` is the return type as the target language spells it, for
+    styles that state it in prose (numpydoc's Returns entry); empty when the
+    generator does not supply one.
     """
 
     summary: str
     params: tuple[DocParam, ...] = ()
     returns: str | None = None
+    returns_type: str = ""
     notes: tuple[str, ...] = ()
     symbol: str = ""
     example: tuple[str, ...] = ()
@@ -466,6 +471,7 @@ def standard_doc_blocks(
     independent_refs: bool = True,
     update_example: tuple[str, ...] = (),
     per_byte: bool = False,
+    return_types: dict[str, str] | None = None,
 ) -> dict[str, DocBlock]:
     """Build the five standard :class:`DocBlock`s for a generated algorithm.
 
@@ -500,6 +506,9 @@ def standard_doc_blocks(
             the file header show the same loop.
         per_byte: True when ``update`` takes exactly one byte (Verilog), so
             the calling contract and the one-shot describe bytes, not chunks.
+        return_types: Each function's return type as the language spells it,
+            keyed like the result, for styles that state it in prose
+            (numpydoc's Returns entry).
 
     Returns:
         Dict keyed by ``init|update|finalize|oneshot|self_test``.
@@ -525,7 +534,7 @@ def standard_doc_blocks(
     state_param = DocParam(
         "state", f"running {state_type} state (from init or a prior update)."
     )
-    return {
+    blocks = {
         "init": DocBlock(
             summary="Return the initial CRC state to begin a computation.",
             predicate="returns the initial CRC state to begin a computation.",
@@ -574,4 +583,9 @@ def standard_doc_blocks(
             + notes.get("self_test", ()),
             symbol=names["self_test"],
         ),
+    }
+    types = return_types or {}
+    return {
+        role: replace(block, returns_type=types.get(role, ""))
+        for role, block in blocks.items()
     }

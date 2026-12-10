@@ -321,6 +321,13 @@ def generate_python_from_entry(
         xorout=xorout,
         independent_refs=goldens is not None,
         update_example=usage.streaming,
+        return_types={
+            "init": "int",
+            "update": "int",
+            "finalize": "int",
+            "oneshot": "int",
+            "self_test": "bool",
+        },
     )
 
     lines: list[str] = []

@@ -346,6 +346,222 @@ def test_numpy_and_rest_are_python_only() -> None:
                 comment_style_for(lang, style)
 
 
+# ── Python doc styles render cleanly in Sphinx ───────────────────────────
+
+# Napoleon's google section headers: a line that is only one of these words
+# and a colon may be followed by an indented body without a blank line.
+_NAPOLEON_GOOGLE_SECTION = re.compile(
+    r"^\s*(Args|Arguments|Attention|Caution|Danger|Error|Example|Examples|Hint"
+    r"|Important|Keyword Args|Keyword Arguments|Methods|Note|Notes"
+    r"|Other Parameters|Parameters|Return|Returns|Raise|Raises|References"
+    r"|See Also|Tip|Todo|Warning|Warnings|Warns|Yield|Yields):\s*$"
+)
+
+
+def _indent(line: str) -> int:
+    return len(line) - len(line.lstrip())
+
+
+def _rest_layout_problems(doc: str, *, google: bool) -> list[str]:
+    """Lines of ``doc`` that docutils would report, by the rules they broke.
+
+    docutils is not a test dependency, so this applies the three layout
+    rules the generated module headers broke: a line may indent past the
+    line above it only after a blank line, under a one-line paragraph
+    (docutils reads that as a definition list item), or in google style
+    under a napoleon section header; it may unindent only after a blank
+    line; and a paragraph ending in ``::`` needs a blank line, then an
+    indented block.  The lines of a literal block are verbatim, so only its
+    edges are checked.
+    """
+    lines = doc.splitlines()
+    literal = _literal_lines(lines)
+    problems = []
+    for i in range(1, len(lines)):
+        prev, cur = lines[i - 1], lines[i]
+        if not prev.strip() or not cur.strip() or i in literal:
+            continue
+        if _indent(cur) > _indent(prev):
+            one_line_term = i == 1 or not lines[i - 2].strip()
+            napoleon_header = google and _NAPOLEON_GOOGLE_SECTION.match(prev)
+            if not (one_line_term or napoleon_header):
+                problems.append(f"line {i + 1}: unexpected indentation: {cur!r}")
+        elif _indent(cur) < _indent(prev):
+            problems.append(f"line {i + 1}: unindent without a blank line: {cur!r}")
+    for i, line in enumerate(lines):
+        if line.rstrip().endswith("::"):
+            follow = lines[i + 1 : i + 3]
+            if not (
+                len(follow) == 2
+                and not follow[0].strip()
+                and follow[1].strip()
+                and _indent(follow[1]) > _indent(line)
+            ):
+                problems.append(f"line {i + 1}: '::' without a literal block: {line!r}")
+    return problems
+
+
+def _literal_lines(lines: list[str]) -> set[int]:
+    """Indexes of the non-blank lines inside ``::`` literal blocks.
+
+    A block starts after a line ending in ``::`` and runs until the first
+    non-blank line indented no deeper than that lead.
+    """
+    inside = set()
+    for lead, line in enumerate(lines):
+        if not line.rstrip().endswith("::"):
+            continue
+        for i in range(lead + 1, len(lines)):
+            if not lines[i].strip():
+                continue
+            if _indent(lines[i]) <= _indent(line):
+                break
+            inside.add(i)
+    return inside
+
+
+def _in_literal_block(lines: list[str], i: int) -> bool:
+    return i in _literal_lines(lines)
+
+
+def _module_docstring(style: str, **request) -> str:
+    files = LANGUAGES["python"].generate_files(comment_style=style, **request)
+    doc = ast.get_docstring(ast.parse(files[0].content), clean=True)
+    assert doc, f"python/{style}: generated module has no docstring"
+    return doc
+
+
+def _custom_request() -> dict:
+    from crcglot.catalogue import custom_algorithm
+
+    return {"custom": custom_algorithm(width=16, poly=0x1021, init=0xFFFF)}
+
+
+_PY_REST_STYLES = ("rest", "numpy", "google")
+_PY_HEADER_REQUESTS = {
+    "crc32": lambda: {"algorithm": "crc32"},
+    "crc12-umts": lambda: {"algorithm": "crc12-umts"},
+    "custom": _custom_request,
+    "bundle": lambda: {"algorithm": ["crc32", "crc8"]},
+}
+
+
+class TestPythonModuleDocstringIsValidRest:
+    """The rest, numpy and google styles exist for Sphinx users, so the
+    module docstring each one writes must build cleanly under ``-W``.
+
+    Regression for Fable 2026-12-10, generated Finding 8: all three wrote
+    the streaming example, the "Verify:" continuation and the reproduce
+    command as indented lines with no ``::`` and no blank line, which
+    docutils reports as "Unexpected indentation" (four errors per file for
+    rest and numpy, one for google).  The layout rules checked here were
+    matched against Sphinx 9 with autodoc and napoleon on the old and new
+    output.
+    """
+
+    @pytest.mark.parametrize("request_id", list(_PY_HEADER_REQUESTS))
+    @pytest.mark.parametrize("style", _PY_REST_STYLES)
+    def test_module_docstring_has_no_layout_errors(self, style, request_id):
+        # Arrange
+        request = _PY_HEADER_REQUESTS[request_id]()
+
+        # Act
+        doc = _module_docstring(style, **request)
+        actual = _rest_layout_problems(doc, google=style == "google")
+
+        # Assert
+        assert actual == [], f"python/{style}/{request_id}: {actual}\n{doc}"
+
+    @pytest.mark.parametrize(
+        "request_id", [r for r in _PY_HEADER_REQUESTS if r != "bundle"]
+    )
+    @pytest.mark.parametrize("style", _PY_REST_STYLES)
+    def test_streaming_example_is_a_literal_block(self, style, request_id):
+        """A block quote or definition list would also build without
+        warnings, but it renders the code as prose, its line breaks folded.
+        (A bundle's header points to each member's example instead.)"""
+        # Arrange
+        request = _PY_HEADER_REQUESTS[request_id]()
+        lines = _module_docstring(style, **request).splitlines()
+
+        # Act
+        loop = next(i for i, ln in enumerate(lines) if "for chunk in chunks" in ln)
+        actual = _in_literal_block(lines, loop)
+
+        # Assert
+        assert actual is True, (
+            f"python/{style}/{request_id}: the loop is not in a '::' block"
+        )
+
+    @pytest.mark.parametrize("request_id", list(_PY_HEADER_REQUESTS))
+    @pytest.mark.parametrize("style", _PY_REST_STYLES)
+    def test_reproduce_command_is_a_literal_block(self, style, request_id):
+        """The old bundle header built cleanly yet rendered the command as
+        a definition list, so this is checked apart from the layout rules."""
+        # Arrange
+        request = _PY_HEADER_REQUESTS[request_id]()
+        lines = _module_docstring(style, **request).splitlines()
+
+        # Act
+        command = next(
+            i for i, ln in enumerate(lines) if ln.lstrip().startswith("crcglot ")
+        )
+        actual = _in_literal_block(lines, command)
+
+        # Assert
+        assert actual is True, (
+            f"python/{style}/{request_id}: the command is not in a '::' block"
+        )
+
+
+class TestNumpyReturnsNamesTheType:
+    """numpydoc reads the first line under ``Returns`` as the type and the
+    indented lines below it as the description.
+
+    Regression for Fable 2026-12-10, generated Finding 8: the description
+    sat alone, indented, so napoleon rendered "Return type: the updated
+    int state (not yet finalized)."
+    """
+
+    _EXPECTED_TYPES = {
+        "crc32_init": "int",
+        "crc32_update": "int",
+        "crc32_finalize": "int",
+        "crc32": "int",
+        "crc32_self_test": "bool",
+    }
+
+    @pytest.mark.parametrize("variant", sorted(LANGUAGES["python"].variants))
+    def test_returns_is_a_type_line_then_an_indented_description(self, variant):
+        # Arrange
+        src = LANGUAGES["python"].generator(
+            "crc32", variant=variant, comment_style="numpy"
+        )
+        functions = {
+            node.name: ast.get_docstring(node, clean=True) or ""
+            for node in ast.walk(ast.parse(src))
+            if isinstance(node, ast.FunctionDef)
+        }
+
+        # Act
+        actual_types = {}
+        actual_descriptions = {}
+        for name in self._EXPECTED_TYPES:
+            lines = functions[name].splitlines()
+            at = lines.index("Returns")
+            actual_types[name] = lines[at + 2]
+            actual_descriptions[name] = lines[at + 3]
+
+        # Assert -- the type line is bare; the description is indented under it.
+        assert actual_types == self._EXPECTED_TYPES, (
+            f"numpy/{variant}: Returns type lines {actual_types}"
+        )
+        for name, line in actual_descriptions.items():
+            assert line.startswith("    ") and line.strip(), (
+                f"numpy/{variant}: {name} Returns description not indented: {line!r}"
+            )
+
+
 # ── rustdoc (Rust) and godoc (Go) ────────────────────────────────────────
 
 
@@ -1428,10 +1644,15 @@ _PROV_MARKER = "Reproduce with crcglot "
 
 
 def _prov_command(text: str) -> str:
-    """The command on the line after the block's lead, comment prefix removed."""
+    """The command under the block's lead, comment prefix removed.
+
+    The reST styles put a blank line between the ``::`` lead and the
+    command (a literal block), so this takes the first line after the lead
+    that holds the command rather than the very next line.
+    """
     lines = text.splitlines()
     lead = next(i for i, ln in enumerate(lines) if _PROV_MARKER in ln)
-    command_line = lines[lead + 1]
+    command_line = next(ln for ln in lines[lead + 1 :] if "crcglot " in ln)
     return command_line[command_line.index("crcglot ") :]
 
 
