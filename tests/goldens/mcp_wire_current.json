@@ -10,7 +10,7 @@
           "title": null
         }
       ],
-      "description": "Guide the user to the right CRC for a data link -- match an existing one, or choose (default crc32) and generate code.  Use this for an open-ended 'I need a CRC' / 'add a checksum to my protocol' request."
+      "description": "Guide the user to the right CRC for a data link -- match an existing one, or choose one sized to the payload, and generate code.  Use this for an open-ended 'I need a CRC' / 'add a checksum to my protocol' request."
     },
     "generate-crc-code": {
       "arguments": [
@@ -31,12 +31,12 @@
       "name": "catalogue"
     },
     "crcglot://languages.json": {
-      "description": "Per-target metadata: code, display_name, extensions, supported variants, and emoji.  Generator callables are not included (not JSON-serializable; use crc_generate instead).",
+      "description": "Per-target metadata: code, display_name, extensions, variants, comment_styles and naming (each with labels and descriptions), default_naming, and emoji.  Generator callables are not included (not JSON-serializable; use crc_generate instead).",
       "mimeType": "application/json",
       "name": "languages"
     },
     "crcglot://variants.json": {
-      "description": "Cross-product of variants_for_width(width) for the four catalogue widths.  Use this to pick a valid (language, variant) combination before calling crc_generate, instead of risking a structured error from the tool.  Example: Python supports {bitwise, table} at every width; Verilog / VHDL support {bitwise} only; slice8 appears only for widths 32 and 64, and never on Lua / Python / Verilog / VHDL.",
+      "description": "Cross-product of variants_for_width(width) for every width in the catalogue (3 to 64).  Use this to pick a valid (language, variant) combination before calling crc_generate, instead of risking a structured error from the tool.  Example: below width 8 every language offers {bitwise} only; Python supports {bitwise, table} from width 8; Verilog / VHDL support {bitwise} only; slice8 appears only for widths 32 and 64, and never on Lua / Python / Verilog / VHDL.",
       "mimeType": "application/json",
       "name": "variants_by_width"
     },

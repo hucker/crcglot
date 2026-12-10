@@ -32,9 +32,12 @@ from crcglot.mcp._synth import synthesize_tool
 from crcglot.verbs import VERBS
 
 
-# Byte-aligned catalogue widths -- the rows of the ``variants.json``
-# resource cross-product (one variants-by-language map per width).
-_CATALOGUE_WIDTHS = (8, 16, 32, 64)
+# Every width the catalogue holds -- the rows of the ``variants.json``
+# resource cross-product (one variants-by-language map per width).  Derived,
+# so the resource also says what is unavailable below width 8 (the table) and
+# away from 32 / 64 (slice-by-8); it used to cover 8/16/32/64 only (Fable
+# 2026-12-10, text Finding 12).
+_CATALOGUE_WIDTHS = tuple(sorted({a.width for a in ALGORITHMS.values()}))
 
 # Every crcglot tool is a pure, deterministic, offline read: it lists /
 # computes / generates and never mutates external state or touches the
@@ -144,7 +147,8 @@ def build_server() -> MCPServer:
         title="Design / choose a CRC",
         description=(
             "Guide the user to the right CRC for a data link -- match an "
-            "existing one, or choose (default crc32) and generate code.  Use "
+            "existing one, or choose one sized to the payload, and generate "
+            "code.  Use "
             "this for an open-ended 'I need a CRC' / 'add a checksum to my "
             "protocol' request."
         ),
@@ -164,6 +168,7 @@ def build_server() -> MCPServer:
         # never restates a speed/size claim that lives in crcglot proper.
         bitwise_desc = variant_info("bitwise").description.rstrip(".")
         table_desc = variant_info("table").description.rstrip(".")
+        table_desc = table_desc[0].lower() + table_desc[1:]
         return (
             "Help me choose and set up a CRC. Work through this in order:\n"
             "\n"
@@ -188,9 +193,10 @@ def build_server() -> MCPServer:
             f"   - bitwise (variant='bitwise'): {bitwise_desc}. Pick it for tiny "
             "or infrequent payloads, or a code-size-constrained target (MCU / "
             "bootloader) where the table's footprint isn't worth it.\n"
-            f"   - the default (leave variant unset = auto, the fastest the "
-            f"target supports): {table_desc}, or slice-by-8 on a 32/64-bit "
-            "compiled target. This is the right call once throughput matters.\n"
+            "   - the default (leave variant unset, 'auto'): the fastest variant "
+            "the target supports at this width -- slice-by-8 at width 32/64 "
+            f"where the language has it, else table-driven ({table_desc}), else "
+            "bit-by-bit. This is the right call once throughput matters.\n"
             "   - external (very large data AND both ends are mine): prefer "
             "crc32 and the target language's stdlib / hardware-CRC path "
             "(zlib.crc32, a CPU CRC intrinsic, the crc32fast crate), much "
@@ -294,9 +300,10 @@ def build_server() -> MCPServer:
         name="languages",
         description=(
             "Per-target metadata: code, display_name, extensions, "
-            "supported variants, and emoji.  Generator callables are "
-            "not included (not JSON-serializable; use crc_generate "
-            "instead)."
+            "variants, comment_styles and naming (each with labels and "
+            "descriptions), default_naming, and emoji.  Generator "
+            "callables are not included (not JSON-serializable; use "
+            "crc_generate instead)."
         ),
         mime_type="application/json",
     )
@@ -312,12 +319,14 @@ def build_server() -> MCPServer:
         "crcglot://variants.json",
         name="variants_by_width",
         description=(
-            "Cross-product of variants_for_width(width) for the four "
-            "catalogue widths.  Use this to pick a valid (language, "
+            "Cross-product of variants_for_width(width) for every width "
+            f"in the catalogue ({_CATALOGUE_WIDTHS[0]} to "
+            f"{_CATALOGUE_WIDTHS[-1]}).  Use this to pick a valid (language, "
             "variant) combination before calling crc_generate, instead "
             "of risking a structured error from the tool.  Example: "
-            "Python supports {bitwise, table} at every width; "
-            "Verilog / VHDL support {bitwise} only; slice8 appears only "
+            "below width 8 every language offers {bitwise} only; Python "
+            "supports {bitwise, table} from width 8; Verilog / VHDL "
+            "support {bitwise} only; slice8 appears only "
             "for widths 32 and 64, and never on "
             + " / ".join(
                 info.display_name

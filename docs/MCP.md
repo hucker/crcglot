@@ -39,14 +39,34 @@ Edit `claude_desktop_config.json` (Settings → Developer → Edit Config):
 
 Restart Claude Desktop.  The `crc_*` tools and `crcglot://` resources show up under the server name `crcglot`.
 
-### mcp-cli (smoke test)
+### Smoke test (Python client)
+
+The MCP SDK that the extra installs is also a client.  Save this as `smoke.py`; it starts the server over stdio, calls one tool, and prints `crc32`:
+
+```python
+import asyncio, sys
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+
+async def main():
+    server = StdioServerParameters(
+        command=sys.executable, args=["-c", "from crcglot.mcp import main; main()"]
+    )
+    async with stdio_client(server) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            result = await session.call_tool(
+                "crc_detect", {"packet_hex": "31 32 33 34 35 36 37 38 39 cb f4 39 26"}
+            )
+            print(result.structured_content["candidates"][0]["algorithm"])
+
+
+asyncio.run(main())
+```
 
 ```bash
-uv tool run --from mcp mcp-cli \
-  --command "uv run crcglot-mcp" \
-  --tool crc_detect \
-  --args '{"packet_hex": "31 32 33 34 35 36 37 38 39 cb f4 39 26"}'
-# Expect: {"matched": true, "candidates":[{"algorithm":"crc32",...}]}
+uv run --with 'crcglot[mcp]' python smoke.py    # crc32
 ```
 
 ## Tools
@@ -70,11 +90,11 @@ One toolkit, three surfaces.  Every capability has the same name and shape on th
 | Custom polynomial | `--custom` tokens | `custom_params` | `custom_algorithm()` |
 | Credits | `credits` | `crc_credits` | `ATTRIBUTION` |
 
-Resources: `crcglot://catalogue.json`, `crcglot://languages.json`, `crcglot://variants.json`, `crcglot://verbs.json`.  One prompt, `design-a-crc`.  Details for each tool follow.
+Resources: `crcglot://catalogue.json`, `crcglot://languages.json`, `crcglot://variants.json`, `crcglot://verbs.json`.  Two prompts, `design-a-crc` and `generate-crc-code`.  Details for each tool follow.
 
 Tool descriptions (the guidance prose plus a rendered per-parameter block) come from [`crcglot.VERBS`](api.md), the verb manifest, and a drift test holds every live input schema (parameter names, required set, enums, defaults) to the same records, so the manifest and the shipped schemas cannot diverge silently.  The tool bodies themselves are thin wrappers over [`crcglot.call_verb`](api.md#call_verb-the-manifests-execution-half)'s implementations, so an external frontend calling `call_verb` gets dict-identical results to these tools by construction.
 
-Each tool maps to the `crcglot` CLI subcommand of the same name (minus the `crc_` prefix); `crc_compute_many` is the one MCP-only batch form.  Every tool is annotated **read-only / idempotent** (`readOnlyHint`, `idempotentHint`, `destructiveHint=false`, `openWorldHint=false`): they only list / compute / generate, never mutate state or touch the network, so clients can auto-approve them without prompting per call.
+Each tool maps to the CLI subcommand in the table above: usually the same name without the `crc_` prefix, except `crc_self_test_vectors` (`vectors`), `crc_identify_trailer` (`identify`) and `crc_generate` (one subcommand per language); `crc_compute_many` is the one MCP-only batch form.  Every tool is annotated **read-only / idempotent** (`readOnlyHint`, `idempotentHint`, `destructiveHint=false`, `openWorldHint=false`): they only list / compute / generate, never mutate state or touch the network, so clients can auto-approve them without prompting per call.
 
 The three **packet tools** (`crc_detect`, `crc_reverse`, `crc_verify`) all take the same input shape (a whole frame with the CRC as the trailing field), so an agent learns one convention: `crc_detect` names a *known* CRC, `crc_reverse` recovers an *unknown* one, `crc_verify` checks a frame against a named algorithm.  `crc_encode` is the inverse of `crc_verify` (it builds the frame `crc_verify` checks).
 
@@ -124,7 +144,7 @@ Takes the same frame list as `crc_reverse`.  Returns `{matched, frames_agreed, c
 
 ### `crc_verify(algorithm | custom_params, packet_hex | packet_text | packet_b64, ...)`
 
-Check whether a frame's trailing CRC is valid: the inverse of `crc_encode` (which builds the frame) and the natural follow-up to `crc_detect` (which names the algorithm).  Peels the trailing CRC field, recomputes the CRC over the message, and compares.  Identify the CRC with `algorithm` (a catalogue name) **or** `custom_params` (see below), so you can validate further frames against a CRC `crc_reverse` recovered.  Accepts the same frame shapes as `crc_detect`: `packet_hex` / `packet_b64` (binary) or `packet_text` (`data <sep> hexcrc`).  Returns `{valid, expected, expected_hex, actual, actual_hex, width, algorithm}` comparing `expected` vs `actual` shows *how* a bad frame is wrong.  Mirrors [`crcglot.verify`][vfy].
+Check whether a frame's trailing CRC is valid: the inverse of `crc_encode` (which builds the frame) and the natural follow-up to `crc_detect` (which names the algorithm).  Peels the trailing CRC field, recomputes the CRC over the message, and compares.  Identify the CRC with `algorithm` (a catalogue name) **or** `custom_params` (see below), so you can validate further frames against a CRC `crc_reverse` recovered.  Accepts the same frame shapes as `crc_detect`: `packet_hex` / `packet_b64` (binary) or `packet_text` (`data <sep> hexcrc`).  Returns `{valid, expected, expected_hex, actual, actual_hex, width, algorithm}`; comparing `expected` with `actual` shows *how* a bad frame is wrong.  Mirrors [`crcglot.verify`][vfy].
 
 [vfy]: ../src/crcglot/_encode.py
 
@@ -146,9 +166,9 @@ Compute the CRC of **many** messages with one algorithm in a single call, the ba
 
 Prefer this over looping `crc_compute`: it builds the lookup table once for the whole batch (via the C extension's `c_crc_many`) and pays the Python↔C transition once, so it is far faster for many small messages of the same algorithm: packet streams, framed protocols, bulk validation.  One MCP call instead of N round-trips.
 
-### `crc_generate(language, algorithm, variant="bitwise", ...)`
+### `crc_generate(language, algorithm, variant="auto", ...)`
 
-Emit verified source code for a (language, variant) cell.  `language` ∈ {`c`, `csharp`, `go`, `java`, `lua`, `python`, `rust`, `typescript`, `verilog`, `vhdl`, `zig`}.  Variants validated against `LanguageInfo.variants_for_width(width)`; invalid combinations return a structured error listing the valid options.  `custom_params` enables off-catalogue Rocksoft tuples.  Mirrors `crcglot <lang>`.
+Emit verified source code for a (language, variant) cell.  The default `variant="auto"` picks the fastest variant the target supports at the algorithm's width (for a bundle, at every member's width); pass `bitwise`, `table` or `slice8` to choose.  `language` ∈ {`c`, `csharp`, `go`, `java`, `lua`, `python`, `rust`, `typescript`, `verilog`, `vhdl`, `zig`}.  Variants validated against `LanguageInfo.variants_for_width(width)`; invalid combinations return a structured error listing the valid options.  `custom_params` enables off-catalogue Rocksoft tuples.  Mirrors `crcglot <lang>`.
 
 `algorithm` accepts **one name, a list of names, or a space-separated string** (`"crc32 crc16-modbus crc8"`); multiple names bundle into one file with the same rules as the CLI bundle ([cli.md](cli.md)).  The chosen `variant` must be legal for every algorithm's width (`slice8` is width 32/64 only, `table` width 8 and up), `symbol` is rejected with more than one algorithm, and the response's `algorithms` field lists what was generated.  Mirrors `crcglot <lang> crc32 crc16-modbus … file=STEM`.
 
@@ -165,8 +185,8 @@ Read-only JSON snapshots the LLM can ingest once and reason from.
 | URI                        | Contents                                                        |
 | -------------------------- | --------------------------------------------------------------- |
 | `crcglot://catalogue.json` | Every algorithm with full parameters (decimal + hex)            |
-| `crcglot://languages.json` | Per-target metadata (extensions, supported variants, emoji)     |
-| `crcglot://variants.json`  | `variants_for_width(width)` cross-product for widths 8/16/32/64 |
+| `crcglot://languages.json` | Per-target metadata: extensions, variants, comment styles and naming conventions (with labels), default naming, emoji |
+| `crcglot://variants.json`  | `variants_for_width(width)` cross-product for every width in the catalogue |
 | `crcglot://verbs.json`     | The verb manifest: every verb's parameters, choices, defaults, and result fields (same data as `crcglot.VERBS`) |
 
 The variants resource preempts invalid `crc_generate` calls: the LLM can check `variants_by_width["32"]["python"]` before asking for `slice8` on Python.  The verbs resource lets a non-Python consumer render typed tools from the same manifest crcglot's own tools are described by.
@@ -176,6 +196,10 @@ The variants resource preempts invalid `crc_generate` calls: the LLM can check `
 ### `design-a-crc(use_case="")`
 
 A user-invokable template for the open-ended *"I need a CRC"* / *"add a checksum to my protocol"* ask, the case where someone would otherwise grab an arbitrary algorithm.  It expands to a guided message that walks the **match-vs-choose** decision: if the CRC must interoperate with something you don't control, *match* it (`crc_detect` / `crc_reverse`); if the protocol is yours, *choose* by sizing the CRC to the payload and overhead budget (`crc32` for large / unconstrained transfers, `crc16` for small framed or serial protocols à la XMODEM / Modbus, `crc8` for tiny payloads), then `crc_generate` / `crc_encode` / `crc_verify`.  The optional `use_case` string is folded in.  The same guidance lives ambiently in the server instructions, so the model steers correctly even without the explicit prompt.
+
+### `generate-crc-code(algorithm="")`
+
+A template for *"give me code for this CRC in my language"*.  It walks the choices in order (language, then naming convention, then comment style) and asks only where the chosen language offers more than one option; the per-language lists in the message are built from `crcglot.LANGUAGES`, so they match what `crc_generate` accepts.  It leaves `variant` unset (the fastest the target supports) unless the user wants the smallest code.  The optional `algorithm` string is folded in.
 
 ## End-to-end examples
 
@@ -220,13 +244,12 @@ Four tool calls, no hand-rolled bit arithmetic anywhere, and the artifact carrie
 
 ## Troubleshooting
 
-- **`crcglot-mcp: command not found`**: the `[mcp]` extra wasn't installed.  Use `pip install 'crcglot[mcp]'` (note the quotes; the bracket is shell-meaningful).
+- **`crcglot-mcp needs the MCP SDK, which ships with the 'mcp' extra`**: crcglot is installed but the `[mcp]` extra isn't.  Use `pip install 'crcglot[mcp]'` (note the quotes; the bracket is shell-meaningful).  `crcglot-mcp: command not found` means crcglot itself isn't installed in the environment on your PATH.
 - **Claude Desktop doesn't list `crcglot` tools**: check the desktop logs (`~/Library/Logs/Claude/mcp.log` on macOS, `%LOCALAPPDATA%\Claude\logs\mcp.log` on Windows).  Most failures are `uvx` not on PATH for the Claude Desktop process; install crcglot into the user environment instead and use `"command": "crcglot-mcp"` with no `args`.
-- **`variant=slice8 is not valid for language=python at width=...`**: expected; Python doesn't ship a slice-by-8 generator (per-int overhead eats the win in CPython).  Use `variant="table"` or read `crcglot://variants.json` first.
+- **`variant='slice8' is not valid for 'crc32' (width 32) in language='python'; valid here: ['bitwise', 'table']`**: expected; Python doesn't ship a slice-by-8 generator (CPython's per-integer overhead cancels its gain).  Leave `variant` unset, use one of the listed variants, or read `crcglot://variants.json` first.
 
 ## What's deliberately *not* here (v1)
 
-- **Prompts**: modern LLMs chain `crc_detect → crc_info → crc_generate` unprompted; adding a workflow prompt is discovery cost for zero lift.
 - **Multi-packet session state**: every MCP call is stateless.
 - **Reverse lookup by check value alone**: interesting, but not the workflow people actually ask for.
-- **Custom polynomial design**: crcglot serves the existing catalogue, not selection.
+- **Polynomial selection**: crcglot computes, generates and recovers any CRC you name (from the catalogue or as `custom_params`), but it does not search for a new polynomial with the best error detection for your frame length.  Philip Koopman's published CRC polynomial tables cover that.

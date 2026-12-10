@@ -21,6 +21,7 @@ import asyncio
 import base64
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -1670,7 +1671,12 @@ class TestResources:
         data = _read_resource("crcglot://variants.json")
         # Assert
         bw = data["variants_by_width"]
-        assert set(bw.keys()) == {"8", "16", "32", "64"}, "width keys"
+        expected_widths = {str(a.width) for a in ALGORITHMS.values()}
+        assert set(bw.keys()) == expected_widths, "one row per catalogue width"
+        # Below width 8 only bit-by-bit exists; the resource must say so, which
+        # it could not while it covered 8/16/32/64 (Fable 2026-12-10, text
+        # Finding 12).
+        assert bw["5"]["c"] == ["bitwise"], f"width 5 is bitwise-only: {bw['5']['c']}"
         # python: no slice8 at any width.
         for w in ("8", "16", "32", "64"):
             assert "slice8" not in bw[w]["python"], (
@@ -2055,3 +2061,76 @@ class TestCallVerbEquivalence:
         assert actual == expected, (
             f"{verb}: call_verb and the MCP tool diverged for {args}"
         )
+
+
+class TestMcpDocsMatchTheServer:
+    """docs/MCP.md and the server's own descriptions say what the server does.
+
+    The Fable 2026-12-10 text review (Finding 12) found "One prompt" with two
+    registered, a ``crc_generate`` heading defaulting ``variant="bitwise"`` (it
+    is ``"auto"``), resource descriptions behind their payloads, and a
+    ``design-a-crc`` bullet with a variant description spliced mid-sentence.
+    These read the live server, so a change on either side shows up here.
+    """
+
+    _DOC = Path(__file__).resolve().parents[1] / "docs" / "MCP.md"
+
+    def test_doc_names_every_registered_prompt(self):
+        # Arrange
+        names = [p.name for p in _run(build_server().list_prompts())]
+        text = self._DOC.read_text(encoding="utf-8")
+
+        # Act
+        missing = [n for n in names if f"`{n}" not in text]
+
+        # Assert
+        assert missing == [], f"docs/MCP.md does not describe prompts {missing}"
+
+    def test_heading_defaults_match_the_live_schemas(self):
+        # Arrange
+        tools = {t.name: t for t in _run(build_server().list_tools())}
+        text = self._DOC.read_text(encoding="utf-8")
+
+        # Act -- every name="value" / name=None in a "### `crc_x(...)`" heading.
+        mismatches = []
+        for m in re.finditer(r"^### `(crc_\w+)\((.*)\)`$", text, re.MULTILINE):
+            tool, signature = m.groups()
+            props = tools[tool].input_schema["properties"]
+            for param, shown in re.findall(r'(\w+)=("[^"]*"|None)', signature):
+                documented = None if shown == "None" else shown.strip('"')
+                live = props[param].get("default")
+                if live != documented:
+                    mismatches.append(
+                        f"{tool}.{param}: doc {documented!r}, live {live!r}"
+                    )
+
+        # Assert
+        assert mismatches == [], f"heading defaults drifted: {mismatches}"
+
+    def test_languages_resource_description_names_every_field(self):
+        # Arrange
+        from crcglot._wire import language_to_dict
+
+        resources = {str(r.uri): r for r in _run(build_server().list_resources())}
+        description = resources["crcglot://languages.json"].description
+        fields = language_to_dict("c", LANGUAGES["c"]).keys()
+
+        # Act
+        missing = [f for f in fields if f not in description]
+
+        # Assert
+        assert missing == [], f"languages.json description omits {missing}"
+
+    def test_design_prompt_default_bullet_names_every_tier(self):
+        # Act
+        prompt = _run(build_server().get_prompt("design-a-crc", {}))
+        text = prompt.messages[0].content.text
+        bullet = text[text.index("the default (") :].split("\n")[0]
+
+        # Assert -- slice-by-8, table, then bit-by-bit, in one sentence.
+        for needle in (
+            "slice-by-8 at width 32/64",
+            "else table-driven (",
+            "else bit-by-bit",
+        ):
+            assert needle in bullet, f"default bullet must say {needle!r}: {bullet!r}"
