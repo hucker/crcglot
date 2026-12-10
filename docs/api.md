@@ -137,9 +137,8 @@ v = self_test_vectors("crc32")
 # → SelfTestVectors(empty=0x0, check=0xCBF43926, all_bytes=0x29058C73, binary_1k=0x6D4552DB)
 
 for name, data in SELF_TEST_INPUTS.items():
-    assert my_crc32(data) == getattr(v, name), (
-        name
-    )  # each field is the CRC of that input
+    # each field is the CRC of that input
+    assert my_crc32(data) == getattr(v, name), name
 ```
 
 It accepts a catalogue name or an `AlgorithmInfo`, and returns `None` for a custom polynomial that is not in the catalogue (no independently-generated goldens). `v.check` always equals `ALGORITHMS[name].check`.  The same vectors are reachable from the CLI (`crcglot vectors <name>`) and over MCP (`crc_self_test_vectors`), so an assistant can fetch them to audit an implementation.
