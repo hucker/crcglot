@@ -14,14 +14,15 @@ from .model import DocBlock
 def _godoc_block_body(block: DocBlock) -> list[str]:
     """A function doc in godoc style: opens with the identifier, then prose.
 
-    Reuses the plain body and rewrites the summary line to ``<name> <verb>...``
+    Reuses the plain body and rewrites the summary line to ``<name> <verb>s...``
     -- Go's ``golint`` convention ("comment should be of the form 'Name ...'").
+    The third-person :attr:`DocBlock.predicate` supplies the verb; a block
+    without one keeps its summary as written rather than gaining a name that
+    would leave it ungrammatical ("Crc32Init return ...").
     """
     body = list(_block_body(block))
-    if block.symbol and body:
-        lead = block.summary
-        lead = lead[0].lower() + lead[1:] if lead else lead
-        body[0] = f"{block.symbol} {lead}"
+    if block.symbol and block.predicate and body:
+        body[0] = f"{block.symbol} {block.predicate}"
     return body
 
 

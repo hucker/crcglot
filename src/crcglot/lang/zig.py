@@ -548,7 +548,10 @@ def generate_zig_from_entry(
         update_example=usage.streaming,
     )
 
+    # The overview opens the file, ahead of the lookup tables.
     lines: list[str] = []
+    lines += style.file_header(meta, usage)
+    lines.append("")
     if slice8:
         slice_tables = _build_slice8_tables(w, poly, refin)
         lines.append(_format_slice8_tables_zig(slice_tables, w, ztype))
@@ -557,8 +560,6 @@ def generate_zig_from_entry(
         tbl = _build_table(w, poly, refin)
         lines.append(_format_table_zig(tbl, w, ztype))
         lines.append("")
-    lines += style.file_header(meta, usage)
-    lines.append("")
 
     # ----- <fname>Init() -----
     lines += style.doc_block(docs["init"])

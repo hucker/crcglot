@@ -101,7 +101,8 @@ def _self_test_vhdl(names, check: int, width: int, goldens) -> str:
     ]
     if goldens is None:
         lines = [
-            f"    -- Run the canonical reveng check value; returns true on success.",
+            f'    -- Check "123456789" against the value crcglot computed for this '
+            f"custom polynomial; true on success.",
             f"    function {n['self_test']} return boolean is",
             *check_const,
             f"    begin",

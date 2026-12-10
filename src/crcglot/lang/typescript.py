@@ -561,6 +561,10 @@ def generate_typescript_from_entry(
 
     lines: list[str] = []
 
+    # File header: the overview opens the file, ahead of any tables.
+    lines += style.file_header(meta, usage)
+    lines.append("")
+
     # Tables (if any).
     if slice8:
         slice_tables = _build_slice8_tables(w, poly, refin)
@@ -570,10 +574,6 @@ def generate_typescript_from_entry(
         tbl = _build_table(w, poly, refin)
         lines.append(_format_table_ts(tbl, w, ttype))
         lines.append("")
-
-    # File header.
-    lines += style.file_header(meta, usage)
-    lines.append("")
 
     # ----- <fname>_init() -----
     lines += style.doc_block(docs["init"])

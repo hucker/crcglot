@@ -158,6 +158,12 @@ class DocBlock:
     Most styles ignore it; godoc needs it because Go's convention is that a
     doc comment opens with the identifier it documents.
 
+    ``predicate`` is the summary rewritten to follow the function's name
+    ("returns the initial CRC state ..."), for styles whose convention opens
+    a doc with the identifier.  Lowercasing the imperative ``summary`` there
+    reads "Crc32Init return ...", so the third-person form is authored
+    beside it.
+
     ``example`` is code lines (no comment prefix) that each style renders as
     its native example block, after the notes.  Only ``update`` carries one:
     it is the function whose use, a loop, the signature cannot show.
@@ -169,6 +175,7 @@ class DocBlock:
     notes: tuple[str, ...] = ()
     symbol: str = ""
     example: tuple[str, ...] = ()
+    predicate: str = ""
 
 
 # The invariant wording, authored once.  Generators supply only the
@@ -181,13 +188,36 @@ _CALL_ORDER = (
 )
 
 
-def _finalize_summary(refin: bool, refout: bool, xorout: int) -> str:
+#: ``finalize``'s wording per ``(reflects, xors)`` shape: the imperative
+#: summary, then the same sentence as a predicate that follows the function's
+#: name (see :attr:`DocBlock.predicate`).
+_FINALIZE_WORDING: dict[tuple[bool, bool], tuple[str, str]] = {
+    (True, True): (
+        "Reflect the CRC and apply the final XOR to produce the result.",
+        "reflects the CRC and applies the final XOR to produce the result.",
+    ),
+    (True, False): (
+        "Reflect the CRC to produce the final result.",
+        "reflects the CRC to produce the final result.",
+    ),
+    (False, True): (
+        "Apply the final XOR to produce the CRC.",
+        "applies the final XOR to produce the CRC.",
+    ),
+    (False, False): (
+        "Return the finished CRC; this algorithm applies no final transform.",
+        "returns the finished CRC; this algorithm applies no final transform.",
+    ),
+}
+
+
+def _finalize_wording(refin: bool, refout: bool, xorout: int) -> tuple[str, str]:
     """Describe what ``finalize`` actually does for these parameters.
 
     The body emitted by every generator reflects only ``if refout != refin``
     and XORs only ``if xorout != 0``, so a single hardcoded summary mislabels
-    the common cases (no catalogue algorithm reflects in finalize, and 47 of
-    72 have ``xorout == 0``, making finalize a no-op).  This selects wording
+    the common cases (almost no catalogue algorithm reflects in finalize, and
+    most have ``xorout == 0``, making finalize a no-op).  This selects wording
     matching the four possible shapes.
 
     Args:
@@ -196,23 +226,15 @@ def _finalize_summary(refin: bool, refout: bool, xorout: int) -> str:
         xorout: The final XOR mask (``0`` means no final XOR).
 
     Returns:
-        The summary line for the ``finalize`` doc block.
+        ``(summary, predicate)`` for the ``finalize`` doc block.
 
     Examples:
-        >>> _finalize_summary(refin=True, refout=True, xorout=0)
+        >>> _finalize_wording(refin=True, refout=True, xorout=0)[0]
         'Return the finished CRC; this algorithm applies no final transform.'
-        >>> _finalize_summary(refin=True, refout=True, xorout=0xFFFFFFFF)
-        'Apply the final XOR to produce the CRC.'
+        >>> _finalize_wording(refin=True, refout=True, xorout=0xFFFFFFFF)[1]
+        'applies the final XOR to produce the CRC.'
     """
-    reflects = refout != refin
-    xors = xorout != 0
-    if reflects and xors:
-        return "Reflect the CRC and apply the final XOR to produce the result."
-    if reflects:
-        return "Reflect the CRC to produce the final result."
-    if xors:
-        return "Apply the final XOR to produce the CRC."
-    return "Return the finished CRC; this algorithm applies no final transform."
+    return _FINALIZE_WORDING[(refout != refin, xorout != 0)]
 
 
 #: Default self-test ``inputs`` note: the four-vector regime the
@@ -286,7 +308,7 @@ def standard_doc_blocks(
         selftest_returns: e.g. ``"0 on success, 1 on failure"`` /
             ``"true on success"``.
         refin: Whether input bytes are reflected -- selects the ``finalize``
-            summary wording (see :func:`_finalize_summary`).
+            summary wording (see :func:`_finalize_wording`).
         refout: Whether the output is reflected.
         xorout: The final XOR mask (``0`` means finalize applies no XOR).
         extra_notes: Optional per-function extra ``notes`` keyed by
@@ -309,29 +331,30 @@ def standard_doc_blocks(
     notes = extra_notes or {}
     if oneshot_params is None:
         oneshot_params = data_params
+    selftest_against = (
+        "independent reference CRCs" if independent_refs else "its embedded check value"
+    )
     if independent_refs:
-        selftest_summary = (
-            "Self-test the implementation against independent reference CRCs."
-        )
         selftest_reproduces = "every embedded reference value"
     else:
-        selftest_summary = (
-            "Self-test the implementation against its embedded check value."
-        )
         selftest_reproduces = "the embedded check value"
         selftest_inputs_note = CUSTOM_SELFTEST_INPUTS_NOTE
+    finalize_summary, finalize_predicate = _finalize_wording(refin, refout, xorout)
     state_param = DocParam(
         "state", f"running {state_type} state (from init or a prior update)."
     )
     return {
         "init": DocBlock(
             summary="Return the initial CRC state to begin a computation.",
+            predicate="returns the initial CRC state to begin a computation.",
             returns=f"the starting {state_type} state.",
             notes=notes.get("init", ()),
             symbol=names["init"],
         ),
         "update": DocBlock(
             summary="Fold input into the running CRC state and return the new state.",
+            predicate="folds input into the running CRC state and returns the new "
+            "state.",
             params=(state_param,) + data_params,
             returns=f"the updated {state_type} state (not yet finalized).",
             notes=(_CALL_ORDER,) + notes.get("update", ()),
@@ -339,7 +362,8 @@ def standard_doc_blocks(
             example=update_example,
         ),
         "finalize": DocBlock(
-            summary=_finalize_summary(refin, refout, xorout),
+            summary=finalize_summary,
+            predicate=finalize_predicate,
             params=(DocParam("state", f"accumulated {state_type} state from update."),),
             returns="the finished CRC value.",
             notes=("Do not feed the finalized value back into update.",)
@@ -348,13 +372,15 @@ def standard_doc_blocks(
         ),
         "oneshot": DocBlock(
             summary="One-shot convenience: init + a single update + finalize.",
+            predicate="is the one-shot convenience: init + a single update + finalize.",
             params=oneshot_params,
             returns="the finished CRC value.",
             notes=notes.get("oneshot", ()),
             symbol=names["oneshot"],
         ),
         "self_test": DocBlock(
-            summary=selftest_summary,
+            summary=f"Self-test the implementation against {selftest_against}.",
+            predicate=f"checks the implementation against {selftest_against}.",
             returns=f"{selftest_returns} iff the generated CRC reproduces "
             f"{selftest_reproduces}.",
             notes=(

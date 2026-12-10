@@ -531,7 +531,10 @@ def generate_rust_from_entry(
         update_example=usage.streaming,
     )
 
+    # The overview opens the file, ahead of the lookup tables.
     lines: list[str] = []
+    lines += style.file_header(meta, usage)
+    lines.append("")
     if slice8:
         slice_tables = _build_slice8_tables(w, poly, refin)
         lines.append(_format_slice8_tables_rust(slice_tables, w, rtype))
@@ -540,8 +543,6 @@ def generate_rust_from_entry(
         tbl = _build_table(w, poly, refin)
         lines.append(_format_table_rust(tbl, w, rtype))
         lines.append("")
-    lines += style.file_header(meta, usage)
-    lines.append("")
 
     # ``pub fn`` (not plain ``fn``) so the same file works equally well
     # as a standalone crate (where ``fn`` would suffice) and as a module

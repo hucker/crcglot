@@ -360,6 +360,16 @@ def generate_lua_from_entry(
         custom=algo.source == "custom",
     )
     goldens = goldens_for(algo)
+    # Lua 5.3+ integers are signed 64-bit, so only a width-64 CRC can set the
+    # sign bit: its bit pattern is right, its decimal value negative.  Say so
+    # in the header and on the two functions that return a finished value.
+    signed_note: tuple[str, ...] = ()
+    if w == 64:
+        signed_note = (
+            "width-64 results are a signed integer bit pattern (negative when "
+            'the high bit is set); string.format("%u", x) gives the 0..2^64-1 '
+            "value.",
+        )
     usage = UsageExample(
         streaming=(
             f"local s = crc.{names['init']}()",
@@ -376,6 +386,7 @@ def generate_lua_from_entry(
             "operators); not Lua 5.1 / 5.2 / LuaJIT.",
             'Load with: local crc = dofile("<file>.lua")  '
             "(or require, minus the extension).",
+            *signed_note,
         ),
     )
     docs = standard_doc_blocks(
@@ -391,15 +402,19 @@ def generate_lua_from_entry(
         xorout=xorout,
         independent_refs=goldens is not None,
         update_example=usage.streaming,
+        extra_notes=(
+            {"finalize": signed_note, "oneshot": signed_note} if signed_note else None
+        ),
     )
 
+    # The overview opens the file, ahead of the lookup table.
     lines: list[str] = []
+    lines += style.file_header(meta, usage)
+    lines.append("")
     if table:
         tbl = _build_table(w, poly, refin)
         lines.append(_format_table_lua(tbl, w))
         lines.append("")
-    lines += style.file_header(meta, usage)
-    lines.append("")
     lines.append("local M = {}")
     lines.append("")
 

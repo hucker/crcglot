@@ -13,10 +13,15 @@ comment layer those suites would not specifically diagnose.
 from __future__ import annotations
 
 import ast
+import re
+import shutil
+import subprocess
+import textwrap
+from pathlib import Path
 
 import pytest
 
-from crcglot import ALGORITHMS, LANGUAGES, generate_files
+from crcglot import ALGORITHMS, LANGUAGES, compute, generate_files
 from crcglot._helpers import _func_name, crc_function_names
 from crcglot.comments import (
     COMMENT_STYLES,
@@ -366,19 +371,29 @@ def test_rustdoc_is_rust_only() -> None:
             comment_style_for(lang, "rustdoc")
 
 
-def test_godoc_doc_opens_with_identifier() -> None:
-    """godoc docs open with the declared name (Go's golint convention)."""
+def test_godoc_doc_opens_with_identifier_and_a_verb() -> None:
+    """godoc docs read "Name does X" (Go's golint convention), in grammar.
+
+    Regression: the style used to lowercase the imperative summary behind the
+    name, giving "Crc32Init return the initial ..." and "Crc32 one-shot
+    convenience: ...".
+    """
     # Act
     src = LANGUAGES["go"].generator("crc32", variant="table", comment_style="godoc")
 
-    # Assert -- the doc comment opens with the (Pascal, by Go default) name.
+    # Assert -- each doc opens with the (Pascal, by Go default) name + a verb.
     go = _names("go")
-    assert f"// {go['update']} fold input into" in src, (
-        "godoc doc must open with the function identifier"
-    )
-    assert f"// {go['init']} return the initial" in src, (
-        "godoc doc must open with the function identifier"
-    )
+    expected = {
+        "init": f"// {go['init']} returns the initial CRC state",
+        "update": f"// {go['update']} folds input into the running CRC state and "
+        "returns the new state.",
+        "finalize": f"// {go['finalize']} applies the final XOR to produce the CRC.",
+        "oneshot": f"// {go['oneshot']} is the one-shot convenience:",
+        "self_test": f"// {go['self_test']} checks the implementation against "
+        "independent reference CRCs.",
+    }
+    for role, line in expected.items():
+        assert line in src, f"godoc {role} doc must open {line!r}"
 
 
 def test_godoc_is_go_only() -> None:
@@ -628,6 +643,435 @@ class TestStreamingExampleLoops:
         assert f"s := {init};" in src, "VHDL example must call init bare"
 
 
+@pytest.mark.parametrize(
+    ("lang", "style"), _EXAMPLE_CELLS, ids=[f"{lg}-{st}" for lg, st in _EXAMPLE_CELLS]
+)
+def test_file_overview_opens_the_file(lang: str, style: str) -> None:
+    """The overview is the first thing in every emitted file.
+
+    Regression: Rust, Lua, TypeScript and Zig emitted it after the lookup
+    tables, about 270 lines down for slice-by-8 (crc32's default variant).
+    """
+    # Act
+    files = generate_files(lang, "crc32", comment_style=style)
+
+    # Assert -- the header's first line, "crc32 -- <desc>", opens each file
+    # (doxygen puts ``@file`` on the line before it).
+    for f in files:
+        actual = f.content.splitlines()[:2]
+        assert any("crc32 -- " in ln for ln in actual), (
+            f"{lang}/{style}/{f.filename}: file opens with {actual}, not the overview"
+        )
+
+
+# ── streaming example: executes ──────────────────────────────────────────
+
+
+def _has_dotnet_sdk() -> bool:
+    """A ``dotnet`` with an SDK: a runtime-only install cannot ``dotnet run``."""
+    if shutil.which("dotnet") is None:
+        return False
+    try:
+        sdks = subprocess.run(
+            ["dotnet", "--list-sdks"], capture_output=True, text=True, timeout=60
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return sdks.returncode == 0 and bool(sdks.stdout.strip())
+
+
+def _tool(name: str) -> str | None:
+    """A tool's path; npm installs tsx on Windows as ``tsx.cmd``."""
+    return shutil.which(name) or shutil.which(f"{name}.cmd")
+
+
+def _exec_param(lang: str, *tools: str) -> object:
+    """A slow, toolchain-gated case, evaluated at import like ``HAS_<tool>``."""
+    if lang == "csharp":
+        missing = [] if _has_dotnet_sdk() else ["dotnet SDK"]
+    else:
+        missing = [t for t in tools if _tool(t) is None]
+    return pytest.param(
+        lang,
+        id=lang,
+        marks=[
+            pytest.mark.slow,
+            pytest.mark.skipif(bool(missing), reason=f"{missing} not on PATH"),
+        ],
+    )
+
+
+_EXAMPLE_RUNS = [
+    _exec_param("c", "gcc"),
+    _exec_param("csharp"),
+    _exec_param("go", "go"),
+    _exec_param("java", "javac", "java"),
+    _exec_param("lua", "lua"),
+    pytest.param("python", id="python"),  # in-process: no toolchain, not slow
+    _exec_param("rust", "rustc"),
+    _exec_param("typescript", "tsx"),
+    _exec_param("verilog", "iverilog", "vvp"),
+    _exec_param("vhdl", "ghdl"),
+    _exec_param("zig", "zig"),
+]
+
+#: crc32's reveng check value: every driver but C's streams "123456789".
+_CHECK = ALGORITHMS["crc32"].check
+#: C's driver reads this from a file, so its 256-byte fread loop runs 4 times.
+_PATTERN = bytes((i * 167 + 13) & 0xFF for i in range(1000))
+
+
+def _update_doc_example(src: str, lang: str) -> str:
+    """The code under ``Example:`` in update's plain doc, as a reader copies it."""
+    lines = src.splitlines()
+    start = next(
+        i for i, ln in enumerate(lines) if "input into the running CRC state" in ln
+    )
+    ex = next(
+        i for i in range(start, len(lines)) if lines[i].rstrip().endswith("Example:")
+    )
+    code: list[str] = []
+    for ln in lines[ex + 1 :]:
+        if ln.strip() in ('"""', "*/"):
+            break
+        if lang == "python":  # a docstring: no per-line marker
+            code.append(ln)
+            continue
+        m = re.match(r"\s*(///|//|--|\*)(?: |$)(.*)$", ln)
+        if m is None:
+            break
+        code.append(m.group(2))
+    code = [ln for ln in code if not ln.strip().startswith("```")]
+    return textwrap.dedent("\n".join(code)).strip("\n")
+
+
+def _first_group(pattern: str, src: str) -> str:
+    """Group 1 of ``pattern``'s first match in ``src`` (multiline)."""
+    m = re.search(pattern, src, re.MULTILINE)
+    assert m is not None, f"generated source has no match for {pattern!r}"
+    return m.group(1)
+
+
+def _fill(template: str, ex: str, indent: int, **subs: str) -> str:
+    """``template`` with the example at ``@EX@`` and each ``@KEY@`` replaced."""
+    out = template.replace("@EX@", textwrap.indent(ex, " " * indent))
+    for key, value in subs.items():
+        out = out.replace(f"@{key}@", value)
+    return textwrap.dedent(out).lstrip("\n")
+
+
+_C_MAIN = r"""
+    #include <stdio.h>
+    #include <stdint.h>
+    #include "crc32.h"
+
+    int main(void) {
+        FILE *fp = fopen("msg.bin", "rb");
+        if (!fp) return 2;
+@EX@
+        fclose(fp);
+        if (crc != @EXPECTED@u) {
+            printf("EXAMPLE FAIL %08X\n", (unsigned)crc);
+            return 1;
+        }
+        printf("EXAMPLE PASS\n");
+        return 0;
+    }
+"""
+
+_CS_PROJ = (
+    '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType>'
+    "<TargetFramework>net8.0</TargetFramework><Nullable>disable</Nullable>"
+    "</PropertyGroup></Project>"
+)
+
+_CS_MAIN = r"""
+    using System;
+    using System.Collections.Generic;
+
+    public static class Program {
+        public static int Main() {
+            var chunks = new List<byte[]> {
+                new byte[] { 0x31, 0x32, 0x33, 0x34 },
+                new byte[0],
+                new byte[] { 0x35, 0x36, 0x37, 0x38, 0x39 },
+            };
+@EX@
+            if (crc != 0x@CHECK@u) {
+                Console.WriteLine("EXAMPLE FAIL " + crc.ToString("X8"));
+                return 1;
+            }
+            Console.WriteLine("EXAMPLE PASS");
+            return 0;
+        }
+    }
+"""
+
+_GO_TEST = r"""
+    package @PKG@
+
+    import "testing"
+
+    func TestUpdateDocExample(t *testing.T) {
+        chunks := [][]byte{[]byte("1234"), {}, []byte("56789")}
+@EX@
+        if crc != 0x@CHECK@ {
+            t.Fatalf("EXAMPLE FAIL %08X", crc)
+        }
+        t.Log("EXAMPLE PASS")
+    }
+"""
+
+_JAVA_MAIN = r"""
+    import java.util.List;
+
+    public class Main {
+        public static void main(String[] args) {
+            List<byte[]> chunks = List.of(
+                new byte[] {0x31, 0x32, 0x33, 0x34},
+                new byte[0],
+                new byte[] {0x35, 0x36, 0x37, 0x38, 0x39});
+@EX@
+            if (crc != 0x@CHECK@) {
+                System.out.println("EXAMPLE FAIL " + Integer.toHexString(crc));
+                System.exit(1);
+            }
+            System.out.println("EXAMPLE PASS");
+        }
+    }
+"""
+
+_LUA_MAIN = r"""
+    local crc = dofile("@FILE@")
+    local chunks = {"1234", "", "56789"}
+@EX@
+    if value ~= 0x@CHECK@ then
+        print(string.format("EXAMPLE FAIL %08X", value))
+        os.exit(1)
+    end
+    print("EXAMPLE PASS")
+"""
+
+_RUST_MAIN = r"""
+    fn main() {
+        let chunks: Vec<&[u8]> = vec![&b"1234"[..], &b""[..], &b"56789"[..]];
+@EX@
+        if crc != 0x@CHECK@ {
+            println!("EXAMPLE FAIL {:08X}", crc);
+            std::process::exit(1);
+        }
+        println!("EXAMPLE PASS");
+    }
+"""
+
+_TS_MAIN = r"""
+    import { @IMPORTS@ } from "./@MODULE@";
+
+    const enc = new TextEncoder();
+    const chunks: Uint8Array[] = [enc.encode("1234"), new Uint8Array(0), enc.encode("56789")];
+@EX@
+    if (crc !== 0x@CHECK@) {
+        console.log("EXAMPLE FAIL " + crc.toString(16));
+        process.exit(1);
+    }
+    console.log("EXAMPLE PASS");
+"""
+
+_ZIG_MAIN = r"""
+    const std = @import("std");
+
+    pub fn main() !void {
+        const chunks = [_][]const u8{ "1234", "", "56789" };
+@EX@
+        if (crc != 0x@CHECK@) return error.ExampleFailed;
+        std.debug.print("EXAMPLE PASS\n", .{});
+    }
+"""
+
+_SV_TB = r"""
+    module tb;
+        import @PKG@::*;
+        byte unsigned msg[];
+        logic [31:0] state, crc;
+        initial begin
+            msg = new[9];
+            foreach (msg[i]) msg[i] = 8'h31 + i;  // "123456789"
+@EX@
+            if (crc == 32'h@CHECK@) $display("EXAMPLE PASS");
+            else $display("EXAMPLE FAIL %h", crc);
+            $finish;
+        end
+    endmodule
+"""
+
+_VHDL_TB = r"""
+    library ieee;
+    use ieee.std_logic_1164.all;
+    use work.@PKG@.all;
+
+    entity tb is
+    end entity;
+
+    architecture sim of tb is
+        -- A VHDL array has one element subtype, so the chunks share a length.
+        type chunk_array is array (natural range <>) of std_logic_vector(23 downto 0);
+        constant chunks : chunk_array := (x"313233", x"343536", x"373839");
+    begin
+        process
+            variable s, crc : std_logic_vector(31 downto 0);
+        begin
+@EX@
+            assert crc = x"@CHECK@" report "EXAMPLE FAIL" severity failure;
+            report "EXAMPLE PASS";
+            wait;
+        end process;
+    end architecture;
+"""
+
+
+def _build_example_driver(lang: str, d: Path, src: str, ex: str) -> list[list[str]]:
+    """Write ``lang``'s driver around ``ex`` into ``d``; return the commands to run."""
+    check = f"{_CHECK:08X}"
+    if lang == "c":
+        (d / "msg.bin").write_bytes(_PATTERN)
+        expected = f"0x{compute(_PATTERN, 'crc32'):08X}"
+        (d / "main.c").write_text(_fill(_C_MAIN, ex, 8, EXPECTED=expected))
+        exe = str(d / "main.exe")
+        return [["gcc", "-std=c99", "-o", exe, "main.c", "crc32.c"], [exe]]
+    if lang == "csharp":
+        (d / "Probe.csproj").write_text(_CS_PROJ)
+        (d / "Program.cs").write_text(_fill(_CS_MAIN, ex, 12, CHECK=check))
+        return [["dotnet", "run", "--project", "Probe.csproj"]]
+    if lang == "go":
+        pkg = _first_group(r"^package (\w+)", src)
+        (d / "go.mod").write_text("module crcdoc\n\ngo 1.21\n")
+        (d / "example_test.go").write_text(_fill(_GO_TEST, ex, 8, PKG=pkg, CHECK=check))
+        return [["go", "test", "-v", "-run", "TestUpdateDocExample", "."]]
+    if lang == "java":
+        (d / "Main.java").write_text(_fill(_JAVA_MAIN, ex, 12, CHECK=check))
+        sources = sorted(p.name for p in d.glob("*.java"))
+        return [["javac", "-d", ".", *sources], ["java", "-cp", ".", "Main"]]
+    if lang == "lua":
+        lua_file = next(d.glob("*.lua")).name
+        (d / "main.lua").write_text(_fill(_LUA_MAIN, ex, 4, FILE=lua_file, CHECK=check))
+        return [["lua", "main.lua"]]
+    if lang == "rust":
+        (d / "main.rs").write_text(src + "\n" + _fill(_RUST_MAIN, ex, 8, CHECK=check))
+        exe = str(d / "main.exe")
+        return [["rustc", "-A", "dead_code", "-o", exe, "main.rs"], [exe]]
+    if lang == "typescript":
+        module = next(d.glob("*.ts")).stem
+        imports = ", ".join(re.findall(r"export function (\w+)", src))
+        (d / "main.ts").write_text(
+            _fill(_TS_MAIN, ex, 4, IMPORTS=imports, MODULE=module, CHECK=check)
+        )
+        return [["tsx", "main.ts"]]
+    if lang == "zig":
+        (d / "main.zig").write_text(src + "\n" + _fill(_ZIG_MAIN, ex, 8, CHECK=check))
+        return [["zig", "run", "main.zig"]]
+    if lang == "verilog":
+        pkg = _first_group(r"^package (\w+);", src)
+        (d / "tb.sv").write_text(_fill(_SV_TB, ex, 12, PKG=pkg, CHECK=check))
+        sv = next(p.name for p in d.glob("*.sv") if p.name != "tb.sv")
+        return [["iverilog", "-g2012", "-o", "tb.vvp", sv, "tb.sv"], ["vvp", "tb.vvp"]]
+    if lang == "vhdl":
+        pkg = _first_group(r"^package (\w+) is", src)
+        (d / "tb.vhd").write_text(_fill(_VHDL_TB, ex, 12, PKG=pkg, CHECK=check))
+        vhd = next(p.name for p in d.glob("*.vhd") if p.name != "tb.vhd")
+        return [
+            ["ghdl", "-a", "--std=08", vhd, "tb.vhd"],
+            ["ghdl", "-e", "--std=08", "tb"],
+            ["ghdl", "-r", "--std=08", "tb"],
+        ]
+    raise AssertionError(f"no example driver for {lang!r}")
+
+
+def _run_tool(cmd: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
+    exe = _tool(cmd[0]) or cmd[0]
+    return subprocess.run(
+        [exe, *cmd[1:]], cwd=cwd, capture_output=True, text=True, timeout=600
+    )
+
+
+class TestStreamingExampleExecutes:
+    """update's doc example compiles, runs, and reproduces the one-shot CRC.
+
+    TestStreamingExampleLoops checks the example's shape; this runs it.  Each
+    case pulls the example out of the generated plain-style comment, as a
+    reader copies it, and wraps it in a driver that supplies only the names
+    the example leaves to the caller: ``chunks``, C's ``fp``, Verilog's
+    ``msg``.  The driver builds it with the target's own toolchain and
+    compares the CRC with crc32's check value.  ``chunks`` puts an empty chunk
+    between two non-empty ones; C instead reads a 1000-byte file through its
+    256-byte buffer, so its loop runs four times.  Both earlier example bugs
+    fail here: Rust's ``let s =`` shadowing carried no state through a loop,
+    and VHDL's ``init()`` does not analyze.
+    """
+
+    @pytest.mark.parametrize("lang", _EXAMPLE_RUNS)
+    def test_update_doc_example_reproduces_the_crc(self, lang, tmp_path):
+        # Arrange
+        files = generate_files(lang, "crc32")
+        for f in files:
+            (tmp_path / f.filename).write_text(f.content, encoding="utf-8")
+        src = "\n".join(f.content for f in files)
+        ex = _update_doc_example(src, lang)
+
+        # Act / Assert -- Python runs in-process; every other target builds.
+        if lang == "python":
+            ns: dict = {}
+            exec(src, ns)  # generated code under test
+            ns["chunks"] = [b"1234", b"", b"56789"]
+            exec(ex, ns)  # the doc example under test
+            actual = ns["crc"]
+            assert actual == _CHECK, (
+                f"python example gave {actual:08X}, expected {_CHECK:08X}"
+            )
+            return
+        output = ""
+        for cmd in _build_example_driver(lang, tmp_path, src, ex):
+            proc = _run_tool(cmd, tmp_path)
+            output = (proc.stdout + proc.stderr).strip()
+            assert proc.returncode == 0, (
+                f"{lang}: `{' '.join(cmd)}` exited {proc.returncode} on the example"
+                f"\n{ex}\n--- output ---\n{output[-3000:]}"
+            )
+        assert "EXAMPLE PASS" in output, (
+            f"{lang}: the example's CRC did not match\n{ex}\n--- output ---\n{output}"
+        )
+
+    @pytest.mark.slow
+    @pytest.mark.skipif(_tool("rustdoc") is None, reason="rustdoc not on PATH")
+    @pytest.mark.parametrize("style", styles_for_language("rust"))
+    def test_rustdoc_test_ignores_the_rust_example(self, style, tmp_path):
+        """``cargo test`` runs ``rustdoc --test`` over a library's docs, which
+        would compile an unfenced example and fail on the caller's ``chunks``."""
+        # Arrange
+        src = generate_files("rust", "crc32", comment_style=style)[0].content
+        (tmp_path / "lib.rs").write_text(src, encoding="utf-8")
+
+        # Act
+        proc = _run_tool(
+            [
+                "rustdoc",
+                "--test",
+                "--crate-type",
+                "lib",
+                "--crate-name",
+                "crc",
+                "lib.rs",
+            ],
+            tmp_path,
+        )
+
+        # Assert
+        output = (proc.stdout + proc.stderr).strip()
+        assert proc.returncode == 0, f"rust/{style}: rustdoc --test failed\n{output}"
+        assert "1 ignored" in output, (
+            f"rust/{style}: the example was not reported ignored\n{output}"
+        )
+
+
 @pytest.mark.parametrize("lang", sorted(LANGUAGES))
 def test_header_mentions_oneshot_and_selftest(lang: str) -> None:
     """The header documents the one-shot call and the self-test."""
@@ -723,26 +1167,38 @@ def test_finalize_summary_reflect_case() -> None:
     assert expected in src, "mismatched refin/refout must document reflection"
 
 
-def test_finalize_summary_helper_covers_all_shapes() -> None:
-    """The helper maps each (reflects, xors) combination to distinct wording."""
+def test_finalize_wording_covers_all_shapes() -> None:
+    """Each (reflects, xors) shape gets its own summary and matching predicate."""
     # Arrange / Act -- all four shapes; reflects := refout != refin.
-    from crcglot.comments.model import _finalize_summary
+    from crcglot.comments.model import _finalize_wording
 
     actual = {
-        "reflect+xor": _finalize_summary(refin=True, refout=False, xorout=0x55),
-        "reflect": _finalize_summary(refin=True, refout=False, xorout=0),
-        "xor": _finalize_summary(refin=True, refout=True, xorout=0x55),
-        "noop": _finalize_summary(refin=True, refout=True, xorout=0),
+        "reflect+xor": _finalize_wording(refin=True, refout=False, xorout=0x55),
+        "reflect": _finalize_wording(refin=True, refout=False, xorout=0),
+        "xor": _finalize_wording(refin=True, refout=True, xorout=0x55),
+        "noop": _finalize_wording(refin=True, refout=True, xorout=0),
     }
     expected = {
-        "reflect+xor": "Reflect the CRC and apply the final XOR to produce the result.",
-        "reflect": "Reflect the CRC to produce the final result.",
-        "xor": "Apply the final XOR to produce the CRC.",
-        "noop": "Return the finished CRC; this algorithm applies no final transform.",
+        "reflect+xor": (
+            "Reflect the CRC and apply the final XOR to produce the result.",
+            "reflects the CRC and applies the final XOR to produce the result.",
+        ),
+        "reflect": (
+            "Reflect the CRC to produce the final result.",
+            "reflects the CRC to produce the final result.",
+        ),
+        "xor": (
+            "Apply the final XOR to produce the CRC.",
+            "applies the final XOR to produce the CRC.",
+        ),
+        "noop": (
+            "Return the finished CRC; this algorithm applies no final transform.",
+            "returns the finished CRC; this algorithm applies no final transform.",
+        ),
     }
 
     # Assert
-    assert actual == expected, f"finalize summary wording mismatch: {actual}"
+    assert actual == expected, f"finalize (summary, predicate) mismatch: {actual}"
 
 
 # ── special considerations ───────────────────────────────────────────────
@@ -757,15 +1213,58 @@ def test_c_selftest_documents_zero_on_success() -> None:
     assert "returns 0 on success" in src, "C header must document 0-on-success"
 
 
-def test_java_width32_documents_unsigned_caveat() -> None:
-    """Java width-32 results are signed; the docs must point to toUnsignedLong."""
-    # Act -- crc32 is width 32, the case that bites Java's signed int.
-    src = _source("java")
+class TestSignedResultCaveat:
+    """Targets without unsigned integers say when a result can read negative.
 
-    # Assert
-    assert "Integer.toUnsignedLong" in src, (
-        "Java width-32 output must document the unsigned conversion"
+    Java's int (width 32) and long (width 64), and Lua 5.3+'s signed 64-bit
+    integer (width 64), hold a correct bit pattern whose decimal value is
+    negative when the high bit is set: CRC-64/XZ's check value 0x995DC9BBDF1939FA
+    prints as -7395533204333446662.  Narrower widths never reach the sign bit,
+    so they carry no caveat.  Width 64 used to go undocumented in both.
+    """
+
+    @pytest.mark.parametrize(
+        ("lang", "algorithm", "conversion"),
+        [
+            ("java", "crc32", "Integer.toUnsignedLong"),
+            ("java", "crc64-xz", "Long.toUnsignedString"),
+            ("lua", "crc64-xz", 'string.format("%u", x)'),
+        ],
+        ids=["java-w32", "java-w64", "lua-w64"],
     )
+    def test_sign_bit_width_documents_the_unsigned_conversion(
+        self, lang, algorithm, conversion
+    ):
+        # Act
+        src = _source(lang, algorithm, variant="table")
+
+        # Assert -- the header plus the finalize and one-shot docs name it.
+        actual = src.count(conversion)
+        assert actual >= 3, (
+            f"{lang}/{algorithm}: {conversion} appears {actual}x; expected it in "
+            "the header, finalize and the one-shot"
+        )
+
+    @pytest.mark.parametrize(
+        ("lang", "width"),
+        [("java", 16), ("java", 40), ("lua", 32)],
+        ids=["java-w16", "java-w40-long", "lua-w32"],
+    )
+    def test_width_below_the_sign_bit_has_no_caveat(self, lang, width):
+        """Java holds widths 33-63 in a long that they never fill; the catalogue
+        has none, so a custom polynomial covers that range."""
+        # Arrange
+        from crcglot.catalogue import custom_algorithm
+
+        cust = custom_algorithm(width=width, poly=0x1021)
+
+        # Act
+        src = "\n".join(f.content for f in generate_files(lang, custom=cust))
+
+        # Assert
+        assert "high bit is set" not in src, (
+            f"{lang}/width {width}: cannot read negative, yet carries a sign caveat"
+        )
 
 
 def test_verilog_documents_one_byte_update() -> None:
@@ -1012,7 +1511,17 @@ class TestCustomProvenanceScoping:
         src = self._content(language, custom=cust)
 
         # Assert -- no reveng claim, no independence claim, scoped note present.
-        assert "reveng/" not in src, f"{language}: custom output claims a reveng origin"
+        # Only the origin line ("not a reveng catalogue entry") may name reveng:
+        # VHDL's self-test comment once called a custom's check value "the
+        # canonical reveng check value", which the "reveng/" check missed.
+        actual_reveng = [
+            ln.strip()
+            for ln in src.splitlines()
+            if "reveng" in ln and "not a reveng catalogue entry" not in ln
+        ]
+        assert actual_reveng == [], (
+            f"{language}: custom output mentions reveng: {actual_reveng}"
+        )
         assert self._REVENG_LINE not in src, (
             f"{language}: custom output claims a verified reference"
         )

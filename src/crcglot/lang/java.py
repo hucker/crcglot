@@ -529,15 +529,23 @@ def generate_java_from_entry(
     init_state = _reflect(algo.init, w) if refin else algo.init
 
     cls = _DEFAULT_CLASS
-    # Java has no unsigned integer types; width-32 CRCs come back as a signed
-    # int whose bit pattern is correct but whose decimal value is negative
-    # when the high bit is set.  Surface that in the header and on the two
-    # functions that hand a finished value back to the caller.
-    signed32 = w == 32
-    unsigned_note = (
-        "width-32 results are a signed int bit pattern (negative when the "
-        "high bit is set); call Integer.toUnsignedLong(x) for a 0..2^32-1 value.",
-    )
+    # Java has no unsigned integer types.  A width-32 CRC fills a signed int
+    # and a width-64 CRC a signed long, so each has a correct bit pattern
+    # whose decimal value is negative when the high bit is set; narrower
+    # widths never reach the sign bit.  Surface that in the header and on the
+    # two functions that hand a finished value back to the caller.
+    unsigned_note: tuple[str, ...] = ()
+    if w == 32:
+        unsigned_note = (
+            "width-32 results are a signed int bit pattern (negative when the "
+            "high bit is set); call Integer.toUnsignedLong(x) for a 0..2^32-1 value.",
+        )
+    elif w == 64:
+        unsigned_note = (
+            "width-64 results are a signed long bit pattern (negative when the "
+            "high bit is set); call Long.toUnsignedString(x) for the 0..2^64-1 "
+            "value.",
+        )
     style = comment_style_for("java", comment_style)
     provenance = build_prov(
         algo_source=algo.source,
@@ -574,7 +582,7 @@ def generate_java_from_entry(
         oneshot=f"{cls}.{names['oneshot']}(data)",
         selftest=f"{cls}.{names['self_test']}()",
         selftest_returns="returns true on success",
-        caveats=unsigned_note if signed32 else (),
+        caveats=unsigned_note,
     )
     docs = standard_doc_blocks(
         names,
@@ -586,7 +594,9 @@ def generate_java_from_entry(
         refout=refout,
         xorout=xorout,
         extra_notes=(
-            {"finalize": unsigned_note, "oneshot": unsigned_note} if signed32 else None
+            {"finalize": unsigned_note, "oneshot": unsigned_note}
+            if unsigned_note
+            else None
         ),
         independent_refs=goldens is not None,
         update_example=usage.streaming,
