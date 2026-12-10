@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.33.4 — 2026-12-09
+
+This release reformats crcglot's own source; nothing changes in what crcglot does.  The generated code is the same too: EXAMPLES.md, regenerated for this release, differs from 0.33.3's only in the version stamp.
+
+### For contributors: the source is formatted by ruff
+
+The whole project, the Python examples in the Markdown docs included, is now formatted by `ruff format`, in one commit that holds nothing but formatter output.  GitHub's blame skips that commit because `.git-blame-ignore-revs` lists it, and two per-clone git aliases, `git fblame` and `git fdiff`, let you blame and diff across it locally; CLAUDE.md has the commands.  ruff and ty are now pinned exactly in the dev group, and a pre-commit hook in `.githooks/` refuses a commit that is unformatted or that either tool flags.  Enable it once per clone with `git config core.hooksPath .githooks`.
+
 ## v0.33.3 — 2026-12-09
 
 This release puts v0.33.2's fix on PyPI.  v0.33.2 was tagged earlier today, but its macOS wheel job never started: GitHub has retired the `macos-14` runner it was pinned to, and the publish job waits for every wheel, so nothing was uploaded.  Everything in the v0.33.2 entry ships here, and nothing else changes for users.
