@@ -1401,7 +1401,16 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     """Entry point — returns process exit code."""
     parser = build_parser()
-    args = parser.parse_args(argv)
+    args, extra = parser.parse_known_args(argv)
+    if extra:
+        # argparse stops collecting a generator's positional tokens at the
+        # first flag, so ``crcglot c crc32 --slice8 file=mycrc`` (this module's
+        # own usage example) failed with "unrecognized arguments: file=mycrc".
+        # Tokens after a flag rejoin the rest; an unknown flag is still an error.
+        if args.command in LANGUAGES and not any(t.startswith("-") for t in extra):
+            args.tokens = [*args.tokens, *extra]
+        else:
+            parser.error(f"unrecognized arguments: {' '.join(extra)}")
 
     if args.command == "list":
         return _cmd_list(args)

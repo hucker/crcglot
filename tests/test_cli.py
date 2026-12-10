@@ -1629,3 +1629,42 @@ class TestDocsListEverySubcommand:
         assert "one generator per target language" in match.group(1), (
             f"{page} must cover the generators: {match.group(1)!r}"
         )
+
+
+class TestGeneratorTokensAfterFlags:
+    """``key=value`` tokens and names may follow a generator's flags.
+
+    argparse stopped collecting the positional tokens at the first flag, so
+    ``crcglot c crc32 --slice8 file=mycrc``, the usage example at the top of
+    cli.py, failed with "unrecognized arguments".  Found while replaying the
+    generated files' reproduce commands (Fable 2026-12-10, generated Finding 2).
+    """
+
+    def test_name_after_a_flag_names_the_output(self, capsys):
+        # Act
+        rc = main(["c", "crc32", "--slice8", "name=mycrc"])
+        out, err = capsys.readouterr()
+
+        # Assert
+        assert rc == 0, f"name= after --slice8 must be accepted: {err!r}"
+        assert "uint32_t mycrc_update(" in out, "name= must rename the functions"
+
+    def test_a_second_algorithm_after_a_flag_joins_the_bundle(self, capsys):
+        # Act
+        rc = main(["rust", "crc32", "--table", "crc8"])
+        out, err = capsys.readouterr()
+
+        # Assert
+        assert rc == 0, f"a name after --table must be accepted: {err!r}"
+        assert "pub fn crc32_update(" in out, "crc32 must be in the bundle"
+        assert "pub fn crc8_update(" in out, "crc8 must be in the bundle"
+
+    def test_an_unknown_flag_is_still_refused(self, capsys):
+        # Act
+        with pytest.raises(SystemExit) as exc:
+            main(["c", "crc32", "--slice8", "--nope"])
+        _out, err = capsys.readouterr()
+
+        # Assert
+        assert exc.value.code == 2, "an unknown flag exits 2"
+        assert "unrecognized arguments: --nope" in err, f"must name the flag: {err!r}"
