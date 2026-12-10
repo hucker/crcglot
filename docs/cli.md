@@ -1,6 +1,6 @@
 # CLI reference
 
-Every crcglot capability is a subcommand of the form `crcglot <command> [options...]`:
+Every crcglot capability is a subcommand of the form `crcglot <command> [options...]`.
 
 One toolkit, three surfaces.  Every capability has the same name and shape on the CLI, over MCP, and in Python; the same table opens [docs/cli.md](cli.md), [docs/MCP.md](MCP.md), and [docs/api.md](api.md).
 
@@ -21,7 +21,7 @@ One toolkit, three surfaces.  Every capability has the same name and shape on th
 | Custom polynomial | `--custom` tokens | `custom_params` | `custom_algorithm()` |
 | Credits | [`credits`](#crcglot-credits) | `crc_credits` | `ATTRIBUTION` |
 
-The generation subcommands are named after their target language (`crcglot c crc32`, `crcglot rust crc16-modbus`, …); everything else is a verb.  Exit codes are uniform: `0` on success/match, `1` on no-match/unknown name, `2` on invalid invocation.
+The generation subcommands are named after their target language (`crcglot c crc32`, `crcglot rust crc16-modbus`, …); everything else is a verb.  Exit codes are uniform: `0` on success or a match, `1` on no match (or a frame `verify` finds invalid), `2` on invalid invocation, an unknown algorithm name included.
 
 ## `crcglot list [GLOB] [--json]`
 
@@ -35,7 +35,7 @@ crcglot list --json         # machine-readable list with full parameters
 
 ## `crcglot info <name>`
 
-Print parameters (width, poly, init, refin, refout, xorout, check, desc) for one algorithm.  Exit 1 on unknown name.
+Print parameters (width, poly, init, refin, refout, xorout, check, desc) for one algorithm.  Exit 2 on unknown name.
 
 ```bash
 crcglot info crc64-xz
@@ -210,24 +210,24 @@ Generate source code for the chosen target language.  Pick your intent; crcglot 
 | Option / token        | Effect                                                                                                                                                                                                            |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--small`             | Smallest code, zero RAM table (bit-by-bit).  Works for any width.                                                                                                                                                 |
-| `--fast`              | Fastest the target supports: slice-by-8 for width 32/64 on compiled targets, table-driven otherwise.  **The default** when no variant flag is given.                                                              |
+| `--fast`              | Fastest the target supports at this width: slice-by-8 at width 32/64 where the language has it, else table-driven, else bit-by-bit (always below width 8, and on Verilog / VHDL).  **The default** when no variant flag is given. |
 | `--custom`            | Use raw Rocksoft/Williams params instead of a catalogue lookup (see below).                                                                                                                                       |
 | `--comment=STYLE`     | Documentation style for the generated comments (default `plain`).  See [Generated code style](generated-code.md).                                                                                                 |
 | `--naming=CONVENTION` | Casing of the public function/method names (`snake` / `camel` / `pascal`).  Defaults to each language's idiomatic convention.  See [Generated code style](generated-code.md).                                     |
 | `file=STEM`           | Write to disk (extension picked per language; see below).  Omit for stdout.                                                                                                                                       |
-| `name=NAME`           | Rename the CRC: replaces the algorithm name as the base for the functions / class / filename, **cased per language** (`name=my-widget` → `my_widget.rs`, `MyWidget.java`, `MyWidget.cs`).  Single algorithm only. |
+| `name=NAME`           | Rename the CRC: replaces the algorithm name as the base for the functions / class / filename, **cased per language** (`name=my-widget` → `my_widget.rs`, `MyWidget.java`, `MyWidget.cs`).  For a bundle it names the file and class, and each algorithm keeps its own function names. |
 | `symbol=NAME`         | Escape hatch: emit this exact identifier **verbatim**, bypassing `--naming`.  Verbatim means unchecked: the name must be legal in your target and not one of its keywords, or the generated file won't compile.  Single algorithm; not for Java.  Prefer `name=` for the usual "call it X" case. |
 
 File extensions per language: C emits `STEM.h` + `STEM.c`; Python `.py`; Rust `.rs`; VHDL `.vhd`; Verilog `.sv` (SystemVerilog 2012); Go `.go`; C# `.cs`; Java `.java`; TypeScript `.ts`; Zig `.zig`; Lua `.lua`.  For Java and C# the file is named after the public class (PascalCase of `name=` / the algorithm, or of `STEM`), so the stem must yield a legal class identifier; `STEM` is otherwise sanitized to a valid identifier (`file=my-crc` → `my_crc.rs`).
 
-**Bundle several algorithms into one file** by naming more than one: `crcglot c crc32 crc16-modbus crc8 file=mycrcs` writes a single `mycrcs.h` / `mycrcs.c` containing all three (one `.go` / `.rs` / `.cs` / … for the other languages).  Each algorithm keeps its own catalogue-derived function names (`crc32`, `crc16_modbus`, …) and the tables are namespaced per symbol, so they never collide.  `name=` and `symbol=` rename a single CRC, so both are rejected with more than one algorithm; duplicates are de-duplicated; an unknown name aborts the whole bundle.
+**Bundle several algorithms into one file** by naming more than one: `crcglot c crc32 crc16-modbus crc8 file=mycrcs` writes a single `mycrcs.h` / `mycrcs.c` containing all three (one `.go` / `.rs` / `.cs` / … for the other languages).  Each algorithm keeps its own catalogue-derived function names (`crc32`, `crc16_modbus`, …) and the tables are namespaced per symbol, so they never collide.  `name=` names the bundle's file and class (`name=checks` → `checks.h` / `checks.c`, `Checks.java`); `symbol=` renames one function, so it is rejected with more than one algorithm; duplicates are de-duplicated; an unknown name aborts the whole bundle.
 
-**Expert overrides** (you usually don't need these, since `--fast` chooses for you): `--table` forces the 256-entry single-table form, and `--slice8` forces the 8-table form.  They exist for the rare case where you want the *middle* of the size/speed curve explicitly, e.g. a RAM-constrained target where the 1 KiB table is fine but slice-by-8's 8 KiB isn't.  `--slice8` is CRC-32/64 + compiled targets only.
+**Expert overrides** (you usually don't need these, since `--fast` chooses for you): `--table` forces the 256-entry single-table form, and `--slice8` forces the 8-table form.  They exist for the rare case where you want the *middle* of the size/speed curve explicitly, e.g. a RAM-constrained target where one 256-entry table fits but eight don't (1 KiB vs 8 KiB at width 32, 2 KiB vs 16 KiB at width 64).  `--table` needs width 8 or more; `--slice8` needs width 32 or 64 and a language that has it.
 
 Rules:
 
 - The variant selectors `--small` / `--fast` / `--table` / `--slice8` are mutually exclusive: pick at most one (exit 2 otherwise).  No selector = `--fast` (the fastest the target supports); pass `--small` for the smallest code.
-- `--slice8 python` silently falls back to `--table` (CPython's per-int overhead eats the slice-by-8 speedup; stderr warns).  `--fast` never needs this fallback; it only picks slice-by-8 where it actually applies.
+- An expert flag that can't apply falls back to the fastest variant that can, with a note on stderr saying why: `--slice8` on Python (CPython's per-integer overhead cancels its gain) or at a width other than 32/64 gives `--table`; `--table` below width 8, or either flag on Verilog / VHDL, gives `--small`.  The variant stamped in the file is the one generated.  `--fast` never needs a fallback.
 - Without `file=`, output goes to stdout.  For C, header is emitted first, then source.
 - Every target embeds `<symbol>_self_test()` (C returns 0 on success; the rest return `bool` / `boolean` / `bit`).  In constrained embedded targets, standard toolchain flags (`-Wl,--gc-sections` for C, LTO for Rust) strip whatever you don't call.
 - Every file header carries a `Reproduce with crcglot` block (the producing crcglot version, then the resolved request values), and C additionally emits it as a linkable provenance record; details in [generated-code.md](generated-code.md#provenance).

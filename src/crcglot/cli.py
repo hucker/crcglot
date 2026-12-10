@@ -43,16 +43,11 @@ from crcglot.verification import _vectors_provenance
 from crcglot.comments import styles_for_language
 
 
-_CUSTOM_KV_KEYS = {
-    "width",
-    "poly",
-    "init",
-    "refin",
-    "refout",
-    "xorout",
-    "name",
-    "desc",
-}
+#: Rocksoft/Williams parameters: meaningful only with ``--custom``.
+_CUSTOM_PARAM_KEYS = ("width", "poly", "init", "refin", "refout", "xorout", "desc")
+#: Output naming keys, valid on every generator path.
+_NAMING_KEYS = ("name", "file", "symbol")
+_CUSTOM_KV_KEYS = {*_CUSTOM_PARAM_KEYS, "name"}
 
 
 def _parse_int(value: str) -> int:
@@ -104,6 +99,62 @@ def _parse_kv_tokens(tokens: list[str]) -> tuple[dict[str, str], list[str]]:
         else:
             bare.append(tok)
     return kv, bare
+
+
+def _unknown_key_error(token: str, *, custom: bool) -> str:
+    """Name a misspelled ``key=value`` token and list the keys that exist.
+
+    A token like ``xor_out=1`` is a parameter typo, not an algorithm name, so
+    it gets a did-you-mean over the keys valid on this path (Fable 2026-12-10,
+    text Finding 9).
+    """
+    import difflib
+
+    key = token.split("=", 1)[0]
+    valid = (*_CUSTOM_PARAM_KEYS, *_NAMING_KEYS) if custom else _NAMING_KEYS
+    close = difflib.get_close_matches(
+        key.lower(), (*_CUSTOM_PARAM_KEYS, *_NAMING_KEYS), n=1
+    )
+    hint = ""
+    if close:
+        extra = " (a --custom parameter)" if close[0] not in valid else ""
+        hint = f"; did you mean {close[0]}={extra}?"
+    listed = ", ".join(f"{k}=" for k in valid)
+    where = "with --custom" if custom else "here"
+    return f"unknown parameter {key!r} in {token!r}{hint} (valid {where}: {listed})"
+
+
+def _variant_label(variant: str) -> str:
+    """The CLI flag that selects ``variant``, for notes."""
+    return "--small (bit-by-bit)" if variant == "bitwise" else f"--{variant}"
+
+
+def _fallback_note(
+    lang: str, flag: str, requested: str, used: str, widths: list[tuple[str, int]]
+) -> str:
+    """Say why an expert ``--table`` / ``--slice8`` could not apply, and what did.
+
+    Args:
+        lang: Language code.
+        flag: The flag as typed (``"--slice8"``).
+        requested: The variant the flag names.
+        used: The variant generated instead.
+        widths: ``(algorithm label, width)`` for each CRC in the output.
+    """
+    info = LANGUAGES[lang]
+    using = f"using {_variant_label(used)} instead."
+    if requested not in info.variants:
+        if lang == "python" and requested == "slice8":
+            return (
+                "Note: Python has no --slice8 (CPython's per-integer overhead "
+                f"cancels its gain); {using}"
+            )
+        return f"Note: {info.display_name} has no {flag}; {using}"
+    label, w = next(
+        (n, w) for n, w in widths if requested not in info.variants_for_width(w)
+    )
+    need = "width 32 or 64" if requested == "slice8" else "width 8 or more"
+    return f"Note: {flag} needs {need}, and {label} is {w}-bit; {using}"
 
 
 def _cmd_list(args: argparse.Namespace) -> int:
@@ -516,6 +567,12 @@ def _cmd_verify(args: argparse.Namespace) -> int:
 
     from crcglot import verify
 
+    if args.algorithm not in ALGORITHMS:
+        print(
+            f"Error: {unknown_algorithm_error(args.algorithm, surface='cli')}",
+            file=sys.stderr,
+        )
+        return 2
     endianness = "little" if args.little else "big"
     all_valid = True
     for pkt in packets:
@@ -685,7 +742,7 @@ def _cmd_codegen(args: argparse.Namespace, lang: str) -> int:
     if len(chosen) > 1:
         print(
             f"Error: {', '.join(chosen)} are mutually exclusive -- pick "
-            "one variant selector (or none for the default bit-by-bit).",
+            "one variant selector (or none for the default, --fast).",
             file=sys.stderr,
         )
         return 2
@@ -724,30 +781,6 @@ def _cmd_codegen(args: argparse.Namespace, lang: str) -> int:
         return 2
     gen_name = file_stem if file_stem is not None else name_override
 
-    # Map the variant selector flags to one variant string for generate_files.
-    # slice-by-8 on a language that doesn't emit it falls back to table (the one
-    # width-independent fallback); width-illegal variants surface from the
-    # generator.  Everything else ("auto") resolves to the fastest per width.
-    note: str | None = None
-    if args.small:
-        variant_arg = "bitwise"
-    elif args.table:
-        variant_arg = "table"
-    elif args.slice8 and "slice8" not in LANGUAGES[lang].variants:
-        variant_arg = "table"
-        note = (
-            "Note: Python has no --slice8 (CPython's per-integer overhead "
-            "cancels its gain); using --table instead."
-            if lang == "python"
-            else f"Note: --slice8 is not implemented for {lang}; using --table instead."
-        )
-    elif args.slice8:
-        variant_arg = "slice8"
-    else:
-        variant_arg = "auto"
-    if note:
-        print(note, file=sys.stderr)
-
     gen_algorithm: list[str] | None = None
     gen_custom: AlgorithmInfo | None = None
 
@@ -756,6 +789,12 @@ def _cmd_codegen(args: argparse.Namespace, lang: str) -> int:
         # --custom builds exactly one CRC from width=/poly=/...; a bare
         # algorithm name has no meaning here (and bundling is catalogue-only),
         # so reject stray names loudly instead of silently dropping them.
+        keyed = [b for b in bare if "=" in b]
+        if keyed:
+            print(
+                f"Error: {_unknown_key_error(keyed[0], custom=True)}", file=sys.stderr
+            )
+            return 2
         if bare:
             print(
                 f"Error: --custom takes raw parameters, not algorithm names "
@@ -799,12 +838,30 @@ def _cmd_codegen(args: argparse.Namespace, lang: str) -> int:
             print(f"Error: custom CRC param: {e}", file=sys.stderr)
             return 2
         advised_algos: list[str | AlgorithmInfo] = [gen_custom]
+        widths = [("the custom CRC", gen_custom.width)]
     else:
         # ----- Catalogue lookup (one or more algorithms) -----
+        keyed = [b for b in bare if "=" in b]
+        if keyed:
+            print(
+                f"Error: {_unknown_key_error(keyed[0], custom=False)}", file=sys.stderr
+            )
+            return 2
+        stray = [k for k in _CUSTOM_PARAM_KEYS if k in kv]
+        if stray:
+            print(
+                f"Error: {stray[0]}= is a --custom parameter; add --custom to "
+                "build a CRC from parameters, or drop it to generate the "
+                "named algorithm(s) from the catalogue.",
+                file=sys.stderr,
+            )
+            return 2
         if not bare:
             print(
                 f"Error: usage: crcglot {lang} <algorithm> [<algorithm>...] "
-                f"[--table|--slice8] [file=STEM] [symbol=NAME]",
+                "[--small|--fast|--table|--slice8] [name=NAME] [file=STEM] "
+                f"[symbol=NAME]\n       or: crcglot {lang} --custom width=N "
+                "poly=X [init=X] [refin=BOOL] [refout=BOOL] [xorout=X]",
                 file=sys.stderr,
             )
             return 2
@@ -829,6 +886,28 @@ def _cmd_codegen(args: argparse.Namespace, lang: str) -> int:
             )
             return 2
         gen_algorithm = names
+        widths = [(n, ALGORITHMS[n].width) for n in names]
+
+    # Map the variant selector flags to one variant string for generate_files.
+    # --small and --fast (or no flag, "auto") always apply.  An expert
+    # --table / --slice8 the language or a width cannot take falls back to the
+    # fastest variant that applies to every CRC here, with a note saying why
+    # and what was used, so the stamped variant is the one generated.
+    if args.small:
+        variant_arg = "bitwise"
+    elif args.table or args.slice8:
+        flag, requested = ("--table", "table") if args.table else ("--slice8", "slice8")
+        valid = LANGUAGES[lang].variants_for_widths(w for _, w in widths)
+        if requested in valid:
+            variant_arg = requested
+        else:
+            variant_arg = valid[-1]
+            print(
+                _fallback_note(lang, flag, requested, variant_arg, widths),
+                file=sys.stderr,
+            )
+    else:
+        variant_arg = "auto"
 
     # crcglot owns naming + filenames: one call returns ready-to-write,
     # correctly-named files (Java's class == file, C's .h/.c pair).
@@ -1203,9 +1282,10 @@ def build_parser() -> argparse.ArgumentParser:
             "--fast",
             action="store_true",
             help=(
-                "Fastest implementation the target supports "
-                "(slice-by-8 for width 32/64, else table-driven). "
-                "This is the default when no variant flag is given."
+                "Fastest implementation the target supports at this width "
+                "(slice-by-8 at width 32/64 where the language has it, else "
+                "table-driven, else bit-by-bit: always for widths under 8 and "
+                "for Verilog / VHDL).  The default when no variant flag is given."
             ),
         )
         # Expert overrides: name the exact implementation.  Most users
@@ -1213,14 +1293,19 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument(
             "--table",
             action="store_true",
-            help="Expert: 256-entry lookup table (the middle size point).",
+            help=(
+                "Expert: 256-entry lookup table (the middle size point).  "
+                "Width 8 and up; below that, or on Verilog / VHDL, it falls "
+                "back to bit-by-bit with a note."
+            ),
         )
         p.add_argument(
             "--slice8",
             action="store_true",
             help=(
-                "Expert: slice-by-8 (8 tables). Width 32/64, compiled "
-                "targets only; python / unsupported fall back to --table."
+                "Expert: slice-by-8 (8 tables).  Width 32/64, on languages "
+                "that have it; otherwise it falls back to the fastest variant "
+                "that applies (table, or bit-by-bit) with a note."
             ),
         )
         p.add_argument(
@@ -1278,7 +1363,8 @@ def build_parser() -> argparse.ArgumentParser:
             nargs="*",
             help=(
                 "Algorithm name (catalogue path) OR width=N poly=X ... "
-                "(with --custom).  Plus optional file=STEM and symbol=NAME."
+                "(with --custom).  Plus optional name=NAME, file=STEM and "
+                "symbol=NAME."
             ),
         )
 

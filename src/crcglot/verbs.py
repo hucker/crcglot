@@ -990,10 +990,11 @@ _register(
             "string (e.g. 'crc32 crc16-modbus crc8') -- multiple names "
             "bundle into ONE file (one .h + one .c for C), each keeping its "
             "catalogue-derived function names; per-symbol tables keep the "
-            "bundle collision-free.  'name' renames a single CRC -- it replaces "
+            "bundle collision-free.  'name' renames the CRC -- it replaces "
             "the algorithm name as the base and is CASED per target (Rust "
             "my_widget, Java class MyWidget + MyWidget.java, C# MyWidget); this "
-            "is the usual 'call it X' knob (single CRC only).  'symbol' is the "
+            "is the usual 'call it X' knob.  For a bundle it names the file / "
+            "module / class and each member keeps its function names.  'symbol' is the "
             "escape hatch: emit that identifier VERBATIM, un-recased (single "
             "CRC, not for Java).  Each returned file carries a ready 'filename' "
             "(crcglot owns the per-target naming; Java/C# name the file after "
@@ -1072,7 +1073,8 @@ _register(
                 "name",
                 "string",
                 False,
-                "rename the CRC; cased per target language (single algorithm)",
+                "rename the CRC (for a bundle: the file / module / class); "
+                "cased per target language",
             ),
             ParamSpec(
                 "comment_style",

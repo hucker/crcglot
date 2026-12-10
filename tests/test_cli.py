@@ -799,13 +799,15 @@ class TestCodegenOptions:
         # Table-driven output emitted (per-symbol module-level table).
         assert "_crcglot_table_crc32 = (" in out
 
-    def test_slice8_narrow_width_returns_2(self, capsys):
-        """generate_c('crc8', variant="slice8") raises ValueError; CLI
-        catches and converts to exit code 2."""
+    def test_slice8_narrow_width_falls_back_to_table(self, capsys):
+        # Act
         rc = main(["c", "crc8", "--slice8"])
-        _out, err = capsys.readouterr()
-        assert rc == 2
-        assert "slice-by-8 needs width 32 or 64" in err
+        out, err = capsys.readouterr()
+
+        # Assert -- the fallback is announced and is what gets stamped.
+        assert rc == 0, f"fallback should succeed; stderr {err!r}"
+        assert "--slice8 needs width 32 or 64, and crc8 is 8-bit" in err, err
+        assert "variant:   table" in out, "the stamped variant must be table"
 
 
 class TestGenerationAdvisories:
@@ -1208,21 +1210,15 @@ class TestCodegenCustom:
             "echoes the field, the valid range, and the offending value"
         )
 
-    def test_custom_slice8_narrow_width_returns_2(self, capsys):
-        """Slice-by-8 on a width-16 custom CRC should bubble up the
-        generator's ValueError as exit code 2."""
-        rc = main(
-            [
-                "c",
-                "--custom",
-                "--slice8",
-                "width=16",
-                "poly=0x8005",
-            ]
-        )
-        _out, err = capsys.readouterr()
-        assert rc == 2
-        assert "slice-by-8 needs width 32 or 64" in err
+    def test_custom_slice8_narrow_width_falls_back_to_table(self, capsys):
+        # Act
+        rc = main(["c", "--custom", "--slice8", "width=16", "poly=0x8005"])
+        out, err = capsys.readouterr()
+
+        # Assert
+        assert rc == 0, f"fallback should succeed; stderr {err!r}"
+        assert "and the custom CRC is 16-bit; using --table instead" in err, err
+        assert "variant:   table" in out, "the stamped variant must be table"
 
     def test_custom_symbol_overrides_file_derived_name(self, tmp_path, monkeypatch):
         """symbol= wins for the function while file= sets the filename -- the
@@ -1478,3 +1474,112 @@ class TestReverseCommand:
         _out, err = capsys.readouterr()
         # Assert -- no catalogue match and no escalation: failure.
         assert rc == 1, "--std-only must not silently escalate to recovery"
+
+
+class TestVariantFlagFallback:
+    """An expert flag that cannot apply falls back, says why, and stamps the truth.
+
+    ``crcglot verilog crc32 --slice8`` used to print "using --table instead"
+    and then fail because Verilog has no table either; ``--small --fast``
+    called bit-by-bit the default (Fable 2026-12-10, text Finding 9).
+    """
+
+    @pytest.mark.parametrize(
+        ("argv", "note", "stamped"),
+        [
+            (["verilog", "crc32", "--slice8"], "Verilog has no --slice8", "bitwise"),
+            (["vhdl", "crc32", "--table"], "VHDL has no --table", "bitwise"),
+            (["python", "crc32", "--slice8"], "Python has no --slice8", "table"),
+            (
+                ["c", "crc5-usb", "--table"],
+                "--table needs width 8 or more, and crc5-usb is 5-bit",
+                "bitwise",
+            ),
+            (
+                ["rust", "crc32", "crc16-xmodem", "--slice8"],
+                "--slice8 needs width 32 or 64, and crc16-xmodem is 16-bit",
+                "table",
+            ),
+        ],
+        ids=[
+            "verilog-slice8",
+            "vhdl-table",
+            "python-slice8",
+            "sub-byte-table",
+            "bundle-slice8",
+        ],
+    )
+    def test_fallback_note_matches_the_stamped_variant(
+        self, capsys, argv, note, stamped
+    ):
+        # Act
+        rc = main(argv)
+        out, err = capsys.readouterr()
+
+        # Assert
+        assert rc == 0, f"{argv} should fall back, not fail; stderr {err!r}"
+        assert note in err, f"note must give the reason; got {err!r}"
+        actual = [ln.split()[-1] for ln in out.splitlines() if "variant:   " in ln][0]
+        assert actual == stamped, f"{argv}: stamped {actual!r}, expected {stamped!r}"
+        assert f"using {'--small' if stamped == 'bitwise' else '--table'}" in err, err
+
+    def test_small_with_fast_names_fast_as_the_default(self, capsys):
+        # Act
+        rc = main(["c", "crc32", "--small", "--fast"])
+        _out, err = capsys.readouterr()
+
+        # Assert
+        assert rc == 2, "two selectors must be refused"
+        assert "default, --fast" in err, f"must name --fast as the default: {err!r}"
+        assert "bit-by-bit" not in err, f"bit-by-bit is not the default: {err!r}"
+
+
+class TestGeneratorTokenErrors:
+    """Generator usage and ``key=value`` mistakes are named, with the fix.
+
+    The usage line omitted --small, --fast and name=; a misspelled
+    ``--custom`` key was called an algorithm name; a stray ``width=8``
+    without ``--custom`` was ignored; ``verify`` gave the Python hint
+    (Fable 2026-12-10, text Finding 9).
+    """
+
+    def test_usage_names_every_selector_and_naming_key(self, capsys):
+        # Act
+        rc = main(["c"])
+        _out, err = capsys.readouterr()
+
+        # Assert
+        assert rc == 2, "no algorithm must be a usage error"
+        for needle in ("--small", "--fast", "--table", "--slice8", "name=", "--custom"):
+            assert needle in err, f"usage must mention {needle}: {err!r}"
+
+    def test_misspelled_custom_key_is_named_with_a_suggestion(self, capsys):
+        # Act
+        rc = main(["c", "--custom", "width=8", "poly=7", "xor_out=1"])
+        _out, err = capsys.readouterr()
+
+        # Assert
+        assert rc == 2, "an unknown key must be refused"
+        assert "unknown parameter 'xor_out'" in err, err
+        assert "did you mean xorout=" in err, err
+        assert "algorithm names" not in err, f"a key is not a name: {err!r}"
+
+    def test_custom_parameter_without_custom_is_refused(self, capsys):
+        # Act
+        rc = main(["c", "crc32", "width=8"])
+        out, err = capsys.readouterr()
+
+        # Assert
+        assert rc == 2, "a stray width= must not be ignored"
+        assert out == "", "nothing must be generated"
+        assert "width= is a --custom parameter" in err, err
+
+    def test_verify_unknown_algorithm_gives_the_cli_hint(self, capsys):
+        # Act
+        rc = main(["verify", "crc99", "--hex", "31"])
+        _out, err = capsys.readouterr()
+
+        # Assert
+        assert rc == 2, "unknown algorithm exits 2"
+        assert "crcglot list" in err, f"must point at the CLI: {err!r}"
+        assert "crcglot.ALGORITHMS" not in err, f"Python hint leaked: {err!r}"
