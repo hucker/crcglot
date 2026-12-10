@@ -7,7 +7,7 @@ expects.
 
 from __future__ import annotations
 
-from .base import CommentStyle, _render
+from .base import _RUST_IGNORE_FENCE, CommentStyle, _code_lines, _render
 from .model import DocBlock
 
 
@@ -23,6 +23,8 @@ def _rustdoc_block_body(block: DocBlock) -> list[str]:
         body += ["", "# Returns", "", ret]
     for note in block.notes:
         body += ["", note]
+    if block.example:
+        body += ["", "# Examples", "", *_code_lines(block.example, _RUST_IGNORE_FENCE)]
     return body
 
 

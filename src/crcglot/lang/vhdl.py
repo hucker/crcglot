@@ -230,9 +230,13 @@ def generate_vhdl_from_entry(
     )
     goldens = goldens_for(algo)
     usage = UsageExample(
+        # A parameterless VHDL function is called without parentheses: ghdl
+        # rejects ``init()`` ("empty association list is not allowed").
         streaming=(
-            f"s := {names['init']}();",
-            f"s := {names['update']}(s, chunk);  -- chunk length a multiple of 8",
+            f"s := {names['init']};",
+            "for i in chunks'range loop  -- in message order; each a multiple of 8 bits",
+            f"    s := {names['update']}(s, chunks(i));",
+            "end loop;",
             f"crc := {names['finalize']}(s);",
         ),
         oneshot=f"{names['oneshot']}(data)",
@@ -244,22 +248,29 @@ def generate_vhdl_from_entry(
             "synthesizable RTL core.",
         ),
     )
-    data_params = (
-        DocParam(
-            "data",
-            "the message as a packed std_logic_vector (length a multiple of 8).",
-        ),
-    )
     docs = standard_doc_blocks(
         names,
         state_type=f"{w}-bit std_logic_vector",
-        data_params=data_params,
+        data_params=(
+            DocParam(
+                "data",
+                "the next chunk of the message as a packed std_logic_vector "
+                "(length a multiple of 8).",
+            ),
+        ),
+        oneshot_params=(
+            DocParam(
+                "data",
+                "the message as a packed std_logic_vector (length a multiple of 8).",
+            ),
+        ),
         selftest_returns="true",
         refin=refin,
         refout=refout,
         xorout=xorout,
         selftest_inputs_note=HDL_SELFTEST_INPUTS_NOTE,
         independent_refs=goldens is not None,
+        update_example=usage.streaming,
     )
 
     # ---- package declaration (forward declarations + API docs) ----

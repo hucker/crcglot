@@ -4,7 +4,7 @@ The code crcglot delivers is the same code its CI generated, compiled, ran, and 
 
 ## Documentation comments
 
-Every file gets a header (algorithm parameters, a copy-paste streaming example, the self-test contract) and a doc comment above each of the five functions, so a reader learns the `init → update* → finalize` streaming contract from the source, not from the tests.  Pick the convention with `--comment=<style>`; `plain` (clean human-readable comments in each language's native syntax) is the default, and every language also has its idiomatic doc-tool style:
+Every file gets a header (algorithm parameters, a copy-paste streaming example, the self-test contract) and a doc comment above each of the five functions, so a reader learns the `init → update* → finalize` streaming contract from the source, not from the tests.  The streaming example is a loop that feeds the message to `update` one chunk at a time.  `update`'s own doc comment repeats it, because that comment is what most editors show when you hover over a call.  Pick the convention with `--comment=<style>`; `plain` (clean human-readable comments in each language's native syntax) is the default, and every language also has its idiomatic doc-tool style:
 
 | Language           | `--comment` styles                                    |
 | ------------------ | ----------------------------------------------------- |

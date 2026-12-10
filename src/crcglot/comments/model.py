@@ -129,9 +129,12 @@ class UsageExample:
     """Language-specific usage snippets for the file header.
 
     ``streaming`` is a list of code lines (no comment prefix) showing the
-    init -> update -> finalize sequence; ``oneshot`` / ``selftest`` are the
-    call expressions; ``caveats`` are extra notes (signed-int, one-byte
-    update, ...).
+    init -> update -> finalize sequence, with ``update`` inside a loop over
+    the message's chunks: a single ``update`` call would read as "pass the
+    whole message once", which is the one thing streaming exists to avoid.
+    The same lines are the ``update`` doc block's example.  ``oneshot`` /
+    ``selftest`` are the call expressions; ``caveats`` are extra notes
+    (signed-int, one-byte update, ...).
     """
 
     streaming: tuple[str, ...]
@@ -154,6 +157,10 @@ class DocBlock:
     ``symbol`` is the function's own emitted name (e.g. ``crc32_update``).
     Most styles ignore it; godoc needs it because Go's convention is that a
     doc comment opens with the identifier it documents.
+
+    ``example`` is code lines (no comment prefix) that each style renders as
+    its native example block, after the notes.  Only ``update`` carries one:
+    it is the function whose use, a loop, the signature cannot show.
     """
 
     summary: str
@@ -161,11 +168,17 @@ class DocBlock:
     returns: str | None = None
     notes: tuple[str, ...] = ()
     symbol: str = ""
+    example: tuple[str, ...] = ()
 
 
 # The invariant wording, authored once.  Generators supply only the
 # language-specific param names / notes via ``standard_doc_blocks``.
-_CALL_ORDER = "Call init -> update (any number of times) -> finalize."
+_CALL_ORDER = (
+    "For each message, call init once, then update once per chunk in message "
+    "order (passing in the state the previous call returned), then finalize "
+    "once.  How the message is split into chunks does not change the result: "
+    "it equals the one-shot over the whole message."
+)
 
 
 def _finalize_summary(refin: bool, refout: bool, xorout: int) -> str:
@@ -256,6 +269,7 @@ def standard_doc_blocks(
     oneshot_params: tuple[DocParam, ...] | None = None,
     selftest_inputs_note: str = DEFAULT_SELFTEST_INPUTS_NOTE,
     independent_refs: bool = True,
+    update_example: tuple[str, ...] = (),
 ) -> dict[str, DocBlock]:
     """Build the five standard :class:`DocBlock`s for a generated algorithm.
 
@@ -267,7 +281,8 @@ def standard_doc_blocks(
         state_type: How to name the running-CRC type in prose (e.g.
             ``"uint32_t"``, ``"int"``).
         data_params: The non-``state`` parameters of ``update``, in order
-            (e.g. C ``(data, len)``; Verilog ``(byte_in,)``).
+            (e.g. C ``(data, len)``; Verilog ``(byte_in,)``), described as
+            one chunk of the message, not the whole of it.
         selftest_returns: e.g. ``"0 on success, 1 on failure"`` /
             ``"true on success"``.
         refin: Whether input bytes are reflected -- selects the ``finalize``
@@ -276,14 +291,17 @@ def standard_doc_blocks(
         xorout: The final XOR mask (``0`` means finalize applies no XOR).
         extra_notes: Optional per-function extra ``notes`` keyed by
             ``init|update|finalize|oneshot|self_test``.
-        oneshot_params: The one-shot's parameters when they differ from
-            ``data_params`` (Verilog: ``update`` takes one byte but the
-            one-shot takes the whole array).  Defaults to ``data_params``.
+        oneshot_params: The one-shot's parameters, which take the whole
+            message where ``update`` takes one chunk of it.  Defaults to
+            ``data_params``.
         independent_refs: True (default) when the self-test values are the
             independently-generated catalogue goldens.  Pass False for a
             custom polynomial: its single check value is crcglot-computed, so
             the self-test wording must not claim independent references, and
             ``selftest_inputs_note`` is replaced with the scoped custom note.
+        update_example: Code lines for ``update``'s example block; pass the
+            generator's :attr:`UsageExample.streaming` so the doc block and
+            the file header show the same loop.
 
     Returns:
         Dict keyed by ``init|update|finalize|oneshot|self_test``.
@@ -318,6 +336,7 @@ def standard_doc_blocks(
             returns=f"the updated {state_type} state (not yet finalized).",
             notes=(_CALL_ORDER,) + notes.get("update", ()),
             symbol=names["update"],
+            example=update_example,
         ),
         "finalize": DocBlock(
             summary=_finalize_summary(refin, refout, xorout),

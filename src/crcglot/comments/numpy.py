@@ -9,7 +9,7 @@ numpydoc when annotations are present).
 
 from __future__ import annotations
 
-from .base import CommentStyle, _render
+from .base import _EXAMPLE_LEAD, CommentStyle, _code_lines, _render
 from .model import DocBlock
 
 
@@ -30,6 +30,10 @@ def _numpy_block_body(block: DocBlock) -> list[str]:
         body += ["", *_section("Returns"), f"    {block.returns}"]
     if block.notes:
         body += ["", *_section("Notes"), *block.notes]
+    if block.example:
+        # A literal block, not ``>>>`` lines: the example is not a doctest.
+        body += ["", *_section("Examples"), f"{_EXAMPLE_LEAD}::", ""]
+        body += _code_lines(block.example)
     return body
 
 

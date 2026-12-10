@@ -9,6 +9,7 @@ from __future__ import annotations
 from crcglot._helpers import _hex
 
 from .base import (
+    _EXAMPLE_LEAD,
     CommentStyle,
     _generated_by_line,
     _param_summary,
@@ -31,6 +32,10 @@ def _google_block_body(block: DocBlock) -> list[str]:
         body += ["", "Note:"]
         for note in block.notes:
             body.append(f"    {note}")
+    if block.example:
+        # A literal block, not ``>>>`` lines: the example is not a doctest.
+        body += ["", "Example:", f"    {_EXAMPLE_LEAD}::", ""]
+        body += ["        " + ln if ln else "" for ln in block.example]
     return body
 
 

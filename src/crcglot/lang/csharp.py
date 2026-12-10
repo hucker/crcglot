@@ -614,7 +614,9 @@ def generate_csharp_from_entry(
     usage = UsageExample(
         streaming=(
             f"{cstype} s = {cls}.{names['init']}();",
-            f"s = {cls}.{names['update']}(s, chunk);  // over each chunk",
+            "foreach (byte[] chunk in chunks) {  // in message order, e.g. from a Stream",
+            f"    s = {cls}.{names['update']}(s, chunk);",
+            "}",
             f"{cstype} crc = {cls}.{names['finalize']}(s);",
         ),
         oneshot=f"{cls}.{names['oneshot']}(data)",
@@ -624,12 +626,14 @@ def generate_csharp_from_entry(
     docs = standard_doc_blocks(
         names,
         state_type=cstype,
-        data_params=(DocParam("data", "the message bytes."),),
+        data_params=(DocParam("data", "the next chunk of message bytes."),),
+        oneshot_params=(DocParam("data", "the message bytes."),),
         selftest_returns="true",
         refin=refin,
         refout=refout,
         xorout=xorout,
         independent_refs=goldens is not None,
+        update_example=usage.streaming,
     )
 
     lines: list[str] = []

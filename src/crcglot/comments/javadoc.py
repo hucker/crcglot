@@ -29,5 +29,7 @@ class JavadocStyle(CommentStyle):
         return _render(_BLOCKDOC_SYNTAX, _header_body(meta, usage), indent=0)
 
     def doc_block(self, block: DocBlock, indent: int = 0) -> list[str]:
-        body = _tagged_block_body(block, param_sep=" ", returns_tag="return")
+        body = _tagged_block_body(
+            block, param_sep=" ", returns_tag="return", pre_example=True
+        )
         return _render(_BLOCKDOC_SYNTAX, body, indent)

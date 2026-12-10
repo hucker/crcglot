@@ -53,8 +53,12 @@ crcglot c crc16-ibm-sdlc
  * Streaming (init -> update -> finalize); update may be called any
  * number of times over successive chunks of the message:
  *
+ *     uint8_t buf[256];
+ *     size_t n;
  *     uint16_t s = crc16_ibm_sdlc_init();
- *     s = crc16_ibm_sdlc_update(s, chunk, chunk_len);
+ *     while ((n = fread(buf, 1, sizeof buf, fp)) > 0) {
+ *         s = crc16_ibm_sdlc_update(s, buf, n);
+ *     }
  *     uint16_t crc = crc16_ibm_sdlc_finalize(s);
  *
  * One-shot: crc16_ibm_sdlc(data, len)
@@ -90,12 +94,22 @@ uint16_t crc16_ibm_sdlc_init(void);
 /* Fold input into the running CRC state and return the new state.
  *
  * state: running uint16_t state (from init or a prior update).
- * data: pointer to the message bytes.
- * len: number of bytes available at data.
+ * data: pointer to the next chunk of message bytes.
+ * len: number of bytes in this chunk.
  *
  * Returns the updated uint16_t state (not yet finalized).
  *
- * Call init -> update (any number of times) -> finalize.
+ * For each message, call init once, then update once per chunk in message order (passing in the state the previous call returned), then finalize once.  How the message is split into chunks does not change the result: it equals the one-shot over the whole message.
+ *
+ * Example:
+ *
+ *     uint8_t buf[256];
+ *     size_t n;
+ *     uint16_t s = crc16_ibm_sdlc_init();
+ *     while ((n = fread(buf, 1, sizeof buf, fp)) > 0) {
+ *         s = crc16_ibm_sdlc_update(s, buf, n);
+ *     }
+ *     uint16_t crc = crc16_ibm_sdlc_finalize(s);
  */
 uint16_t crc16_ibm_sdlc_update(uint16_t state, const uint8_t *data, size_t len);
 
@@ -161,8 +175,12 @@ extern const crcglot_provenance_t crc16_ibm_sdlc_provenance;
  * Streaming (init -> update -> finalize); update may be called any
  * number of times over successive chunks of the message:
  *
+ *     uint8_t buf[256];
+ *     size_t n;
  *     uint16_t s = crc16_ibm_sdlc_init();
- *     s = crc16_ibm_sdlc_update(s, chunk, chunk_len);
+ *     while ((n = fread(buf, 1, sizeof buf, fp)) > 0) {
+ *         s = crc16_ibm_sdlc_update(s, buf, n);
+ *     }
  *     uint16_t crc = crc16_ibm_sdlc_finalize(s);
  *
  * One-shot: crc16_ibm_sdlc(data, len)
@@ -307,7 +325,9 @@ crcglot csharp crc16-ibm-sdlc
 // number of times over successive chunks of the message:
 //
 //     ushort s = Crc16IbmSdlc.Init();
-//     s = Crc16IbmSdlc.Update(s, chunk);  // over each chunk
+//     foreach (byte[] chunk in chunks) {  // in message order, e.g. from a Stream
+//         s = Crc16IbmSdlc.Update(s, chunk);
+//     }
 //     ushort crc = Crc16IbmSdlc.Finalize(s);
 //
 // One-shot: Crc16IbmSdlc.Compute(data)
@@ -373,11 +393,19 @@ public static class Crc16IbmSdlc
     // Fold input into the running CRC state and return the new state.
     //
     // state: running ushort state (from init or a prior update).
-    // data: the message bytes.
+    // data: the next chunk of message bytes.
     //
     // Returns the updated ushort state (not yet finalized).
     //
-    // Call init -> update (any number of times) -> finalize.
+    // For each message, call init once, then update once per chunk in message order (passing in the state the previous call returned), then finalize once.  How the message is split into chunks does not change the result: it equals the one-shot over the whole message.
+    //
+    // Example:
+    //
+    //     ushort s = Crc16IbmSdlc.Init();
+    //     foreach (byte[] chunk in chunks) {  // in message order, e.g. from a Stream
+    //         s = Crc16IbmSdlc.Update(s, chunk);
+    //     }
+    //     ushort crc = Crc16IbmSdlc.Finalize(s);
     public static ushort Update(ushort state, byte[] data) {
         ushort crc = state;
         foreach (byte b in data) {
@@ -461,7 +489,9 @@ crcglot go crc16-ibm-sdlc
 // number of times over successive chunks of the message:
 //
 //     s := Crc16IbmSdlcInit()
-//     s = Crc16IbmSdlcUpdate(s, chunk)  // over each chunk of the message
+//     for _, chunk := range chunks {  // in message order, e.g. from an io.Reader
+//         s = Crc16IbmSdlcUpdate(s, chunk)
+//     }
 //     crc := Crc16IbmSdlcFinalize(s)
 //
 // One-shot: Crc16IbmSdlc(data)
@@ -525,11 +555,19 @@ func Crc16IbmSdlcInit() uint16 {
 // Fold input into the running CRC state and return the new state.
 //
 // state: running uint16 state (from init or a prior update).
-// data: the message bytes.
+// data: the next chunk of message bytes.
 //
 // Returns the updated uint16 state (not yet finalized).
 //
-// Call init -> update (any number of times) -> finalize.
+// For each message, call init once, then update once per chunk in message order (passing in the state the previous call returned), then finalize once.  How the message is split into chunks does not change the result: it equals the one-shot over the whole message.
+//
+// Example:
+//
+//     s := Crc16IbmSdlcInit()
+//     for _, chunk := range chunks {  // in message order, e.g. from an io.Reader
+//         s = Crc16IbmSdlcUpdate(s, chunk)
+//     }
+//     crc := Crc16IbmSdlcFinalize(s)
 func Crc16IbmSdlcUpdate(state uint16, data []byte) uint16 {
     crc := state
     for _, b := range data {
@@ -616,7 +654,9 @@ crcglot java crc16-ibm-sdlc
 // number of times over successive chunks of the message:
 //
 //     int s = Crc16IbmSdlc.crc16IbmSdlcInit();
-//     s = Crc16IbmSdlc.crc16IbmSdlcUpdate(s, chunk);  // over each chunk
+//     for (byte[] chunk : chunks) {  // in message order, e.g. from an InputStream
+//         s = Crc16IbmSdlc.crc16IbmSdlcUpdate(s, chunk);
+//     }
 //     int crc = Crc16IbmSdlc.crc16IbmSdlcFinalize(s);
 //
 // One-shot: Crc16IbmSdlc.crc16IbmSdlc(data)
@@ -679,11 +719,19 @@ public final class Crc16IbmSdlc {
     // Fold input into the running CRC state and return the new state.
     //
     // state: running int state (from init or a prior update).
-    // data: the message bytes.
+    // data: the next chunk of message bytes.
     //
     // Returns the updated int state (not yet finalized).
     //
-    // Call init -> update (any number of times) -> finalize.
+    // For each message, call init once, then update once per chunk in message order (passing in the state the previous call returned), then finalize once.  How the message is split into chunks does not change the result: it equals the one-shot over the whole message.
+    //
+    // Example:
+    //
+    //     int s = Crc16IbmSdlc.crc16IbmSdlcInit();
+    //     for (byte[] chunk : chunks) {  // in message order, e.g. from an InputStream
+    //         s = Crc16IbmSdlc.crc16IbmSdlcUpdate(s, chunk);
+    //     }
+    //     int crc = Crc16IbmSdlc.crc16IbmSdlcFinalize(s);
     public static int crc16IbmSdlcUpdate(int state, byte[] data) {
         int crc = state;
         for (byte b : data) {
@@ -803,7 +851,9 @@ local crcglot_table_crc16_ibm_sdlc = {
 -- number of times over successive chunks of the message:
 --
 --     local s = crc.crc16_ibm_sdlc_init()
---     s = crc.crc16_ibm_sdlc_update(s, chunk)  -- over each chunk
+--     for _, chunk in ipairs(chunks) do  -- in message order, e.g. file reads
+--         s = crc.crc16_ibm_sdlc_update(s, chunk)
+--     end
 --     local value = crc.crc16_ibm_sdlc_finalize(s)
 --
 -- One-shot: crc.crc16_ibm_sdlc(data)
@@ -836,11 +886,19 @@ end
 -- Fold input into the running CRC state and return the new state.
 --
 -- state: running integer state (from init or a prior update).
--- data: the message bytes (a Lua string).
+-- data: the next chunk of message bytes (a Lua string).
 --
 -- Returns the updated integer state (not yet finalized).
 --
--- Call init -> update (any number of times) -> finalize.
+-- For each message, call init once, then update once per chunk in message order (passing in the state the previous call returned), then finalize once.  How the message is split into chunks does not change the result: it equals the one-shot over the whole message.
+--
+-- Example:
+--
+--     local s = crc.crc16_ibm_sdlc_init()
+--     for _, chunk in ipairs(chunks) do  -- in message order, e.g. file reads
+--         s = crc.crc16_ibm_sdlc_update(s, chunk)
+--     end
+--     local value = crc.crc16_ibm_sdlc_finalize(s)
 function M.crc16_ibm_sdlc_update(state, data)
     local crc = state
     for i = 1, #data do
@@ -921,7 +979,8 @@ Streaming (init -> update -> finalize); update may be called any
 number of times over successive chunks of the message:
 
     s = crc16_ibm_sdlc_init()
-    s = crc16_ibm_sdlc_update(s, chunk)  # over each chunk of the message
+    for chunk in chunks:  # in message order, e.g. from a file or socket
+        s = crc16_ibm_sdlc_update(s, chunk)
     crc = crc16_ibm_sdlc_finalize(s)
 
 One-shot: crc16_ibm_sdlc(data)
@@ -989,11 +1048,18 @@ def crc16_ibm_sdlc_update(state: int, data: bytes) -> int:
     """Fold input into the running CRC state and return the new state.
 
     state: running int state (from init or a prior update).
-    data: the message bytes (a bytes-like object).
+    data: the next chunk of message bytes (a bytes-like object).
 
     Returns the updated int state (not yet finalized).
 
-    Call init -> update (any number of times) -> finalize.
+    For each message, call init once, then update once per chunk in message order (passing in the state the previous call returned), then finalize once.  How the message is split into chunks does not change the result: it equals the one-shot over the whole message.
+
+    Example:
+
+        s = crc16_ibm_sdlc_init()
+        for chunk in chunks:  # in message order, e.g. from a file or socket
+            s = crc16_ibm_sdlc_update(s, chunk)
+        crc = crc16_ibm_sdlc_finalize(s)
     """
     crc = state
     for byte in data:
@@ -1111,8 +1177,10 @@ const CRCGLOT_TABLE_CRC16_IBM_SDLC: [u16; 256] = [
 // Streaming (init -> update -> finalize); update may be called any
 // number of times over successive chunks of the message:
 //
-//     let s = crc16_ibm_sdlc_init();
-//     let s = crc16_ibm_sdlc_update(s, chunk);  // over each chunk
+//     let mut s = crc16_ibm_sdlc_init();
+//     for chunk in chunks {  // in message order, e.g. from a file or socket
+//         s = crc16_ibm_sdlc_update(s, chunk);
+//     }
 //     let crc = crc16_ibm_sdlc_finalize(s);
 //
 // One-shot: crc16_ibm_sdlc(data)
@@ -1139,11 +1207,21 @@ pub fn crc16_ibm_sdlc_init() -> u16 {
 /// Fold input into the running CRC state and return the new state.
 ///
 /// state: running u16 state (from init or a prior update).
-/// data: the message bytes.
+/// data: the next chunk of message bytes.
 ///
 /// Returns the updated u16 state (not yet finalized).
 ///
-/// Call init -> update (any number of times) -> finalize.
+/// For each message, call init once, then update once per chunk in message order (passing in the state the previous call returned), then finalize once.  How the message is split into chunks does not change the result: it equals the one-shot over the whole message.
+///
+/// Example:
+///
+/// ```ignore
+/// let mut s = crc16_ibm_sdlc_init();
+/// for chunk in chunks {  // in message order, e.g. from a file or socket
+///     s = crc16_ibm_sdlc_update(s, chunk);
+/// }
+/// let crc = crc16_ibm_sdlc_finalize(s);
+/// ```
 pub fn crc16_ibm_sdlc_update(state: u16, data: &[u8]) -> u16 {
     let mut crc: u16 = state;
     for &byte in data {
@@ -1265,7 +1343,9 @@ const crcglot_table_crc16_ibm_sdlc: number[] = [
 // number of times over successive chunks of the message:
 //
 //     let s = crc16IbmSdlcInit();
-//     s = crc16IbmSdlcUpdate(s, chunk);  // over each chunk of the message
+//     for (const chunk of chunks) {  // in message order, e.g. from a stream
+//         s = crc16IbmSdlcUpdate(s, chunk);
+//     }
 //     const crc = crc16IbmSdlcFinalize(s);
 //
 // One-shot: crc16IbmSdlc(data)
@@ -1292,11 +1372,19 @@ export function crc16IbmSdlcInit(): number {
 // Fold input into the running CRC state and return the new state.
 //
 // state: running number state (from init or a prior update).
-// data: the message bytes.
+// data: the next chunk of message bytes.
 //
 // Returns the updated number state (not yet finalized).
 //
-// Call init -> update (any number of times) -> finalize.
+// For each message, call init once, then update once per chunk in message order (passing in the state the previous call returned), then finalize once.  How the message is split into chunks does not change the result: it equals the one-shot over the whole message.
+//
+// Example:
+//
+//     let s = crc16IbmSdlcInit();
+//     for (const chunk of chunks) {  // in message order, e.g. from a stream
+//         s = crc16IbmSdlcUpdate(s, chunk);
+//     }
+//     const crc = crc16IbmSdlcFinalize(s);
 export function crc16IbmSdlcUpdate(state: number, data: Uint8Array): number {
     let crc: number = state;
     for (const byte of data) {
@@ -1379,7 +1467,9 @@ crcglot verilog crc16-ibm-sdlc
 // number of times over successive chunks of the message:
 //
 //     state = crc16_ibm_sdlc_init();
-//     state = crc16_ibm_sdlc_update(state, byte_in);  // call once per byte
+//     foreach (msg[i]) begin  // one byte per call, in message order
+//         state = crc16_ibm_sdlc_update(state, msg[i]);
+//     end
 //     crc = crc16_ibm_sdlc_finalize(state);
 //
 // One-shot: crc16_ibm_sdlc(data)
@@ -1415,13 +1505,21 @@ package crc16_ibm_sdlc_pkg;
     // Fold input into the running CRC state and return the new state.
     //
     // state: running 16-bit state (from init or a prior update).
-    // byte_in: a single input byte (8 bits).
+    // byte_in: the next message byte (8 bits).
     //
     // Returns the updated 16-bit state (not yet finalized).
     //
-    // Call init -> update (any number of times) -> finalize.
+    // For each message, call init once, then update once per chunk in message order (passing in the state the previous call returned), then finalize once.  How the message is split into chunks does not change the result: it equals the one-shot over the whole message.
     //
     // Consumes one byte per call -- loop over your message bytes.
+    //
+    // Example:
+    //
+    //     state = crc16_ibm_sdlc_init();
+    //     foreach (msg[i]) begin  // one byte per call, in message order
+    //         state = crc16_ibm_sdlc_update(state, msg[i]);
+    //     end
+    //     crc = crc16_ibm_sdlc_finalize(state);
     function automatic [15:0] crc16_ibm_sdlc_update(input [15:0] state, input [7:0] byte_in);
         logic [15:0] crc;
         crc = state;
@@ -1511,8 +1609,10 @@ crcglot vhdl crc16-ibm-sdlc
 -- Streaming (init -> update -> finalize); update may be called any
 -- number of times over successive chunks of the message:
 --
---     s := crc16_ibm_sdlc_init();
---     s := crc16_ibm_sdlc_update(s, chunk);  -- chunk length a multiple of 8
+--     s := crc16_ibm_sdlc_init;
+--     for i in chunks'range loop  -- in message order; each a multiple of 8 bits
+--         s := crc16_ibm_sdlc_update(s, chunks(i));
+--     end loop;
 --     crc := crc16_ibm_sdlc_finalize(s);
 --
 -- One-shot: crc16_ibm_sdlc(data)
@@ -1547,11 +1647,19 @@ package crc16_ibm_sdlc_pkg is
     -- Fold input into the running CRC state and return the new state.
     --
     -- state: running 16-bit std_logic_vector state (from init or a prior update).
-    -- data: the message as a packed std_logic_vector (length a multiple of 8).
+    -- data: the next chunk of the message as a packed std_logic_vector (length a multiple of 8).
     --
     -- Returns the updated 16-bit std_logic_vector state (not yet finalized).
     --
-    -- Call init -> update (any number of times) -> finalize.
+    -- For each message, call init once, then update once per chunk in message order (passing in the state the previous call returned), then finalize once.  How the message is split into chunks does not change the result: it equals the one-shot over the whole message.
+    --
+    -- Example:
+    --
+    --     s := crc16_ibm_sdlc_init;
+    --     for i in chunks'range loop  -- in message order; each a multiple of 8 bits
+    --         s := crc16_ibm_sdlc_update(s, chunks(i));
+    --     end loop;
+    --     crc := crc16_ibm_sdlc_finalize(s);
     function crc16_ibm_sdlc_update(state: std_logic_vector; data: std_logic_vector) return std_logic_vector;
 
     -- Apply the final XOR to produce the CRC.
@@ -1692,7 +1800,9 @@ const crcglot_table_crc16_ibm_sdlc = [256]u16{
 // number of times over successive chunks of the message:
 //
 //     var s = crc16IbmSdlcInit();
-//     s = crc16IbmSdlcUpdate(s, chunk);  // over each chunk
+//     for (chunks) |chunk| {  // in message order, e.g. from a file or socket
+//         s = crc16IbmSdlcUpdate(s, chunk);
+//     }
 //     const crc = crc16IbmSdlcFinalize(s);
 //
 // One-shot: crc16IbmSdlc(data)
@@ -1721,11 +1831,19 @@ pub fn crc16IbmSdlcInit() u16 {
 /// Fold input into the running CRC state and return the new state.
 ///
 /// state: running u16 state (from init or a prior update).
-/// data: the message bytes.
+/// data: the next chunk of message bytes.
 ///
 /// Returns the updated u16 state (not yet finalized).
 ///
-/// Call init -> update (any number of times) -> finalize.
+/// For each message, call init once, then update once per chunk in message order (passing in the state the previous call returned), then finalize once.  How the message is split into chunks does not change the result: it equals the one-shot over the whole message.
+///
+/// Example:
+///
+///     var s = crc16IbmSdlcInit();
+///     for (chunks) |chunk| {  // in message order, e.g. from a file or socket
+///         s = crc16IbmSdlcUpdate(s, chunk);
+///     }
+///     const crc = crc16IbmSdlcFinalize(s);
 pub fn crc16IbmSdlcUpdate(state: u16, data: []const u8) u16 {
     var crc: u16 = state;
     for (data) |b| {
@@ -1816,8 +1934,12 @@ crcglot c crc32-bzip2 --small
  * Streaming (init -> update -> finalize); update may be called any
  * number of times over successive chunks of the message:
  *
+ *     uint8_t buf[256];
+ *     size_t n;
  *     uint32_t s = crc32_bzip2_init();
- *     s = crc32_bzip2_update(s, chunk, chunk_len);
+ *     while ((n = fread(buf, 1, sizeof buf, fp)) > 0) {
+ *         s = crc32_bzip2_update(s, buf, n);
+ *     }
  *     uint32_t crc = crc32_bzip2_finalize(s);
  *
  * One-shot: crc32_bzip2(data, len)
@@ -1853,12 +1975,22 @@ uint32_t crc32_bzip2_init(void);
 /* Fold input into the running CRC state and return the new state.
  *
  * state: running uint32_t state (from init or a prior update).
- * data: pointer to the message bytes.
- * len: number of bytes available at data.
+ * data: pointer to the next chunk of message bytes.
+ * len: number of bytes in this chunk.
  *
  * Returns the updated uint32_t state (not yet finalized).
  *
- * Call init -> update (any number of times) -> finalize.
+ * For each message, call init once, then update once per chunk in message order (passing in the state the previous call returned), then finalize once.  How the message is split into chunks does not change the result: it equals the one-shot over the whole message.
+ *
+ * Example:
+ *
+ *     uint8_t buf[256];
+ *     size_t n;
+ *     uint32_t s = crc32_bzip2_init();
+ *     while ((n = fread(buf, 1, sizeof buf, fp)) > 0) {
+ *         s = crc32_bzip2_update(s, buf, n);
+ *     }
+ *     uint32_t crc = crc32_bzip2_finalize(s);
  */
 uint32_t crc32_bzip2_update(uint32_t state, const uint8_t *data, size_t len);
 
@@ -1924,8 +2056,12 @@ extern const crcglot_provenance_t crc32_bzip2_provenance;
  * Streaming (init -> update -> finalize); update may be called any
  * number of times over successive chunks of the message:
  *
+ *     uint8_t buf[256];
+ *     size_t n;
  *     uint32_t s = crc32_bzip2_init();
- *     s = crc32_bzip2_update(s, chunk, chunk_len);
+ *     while ((n = fread(buf, 1, sizeof buf, fp)) > 0) {
+ *         s = crc32_bzip2_update(s, buf, n);
+ *     }
  *     uint32_t crc = crc32_bzip2_finalize(s);
  *
  * One-shot: crc32_bzip2(data, len)
@@ -2044,8 +2180,12 @@ crcglot c crc32-bzip2 --table
  * Streaming (init -> update -> finalize); update may be called any
  * number of times over successive chunks of the message:
  *
+ *     uint8_t buf[256];
+ *     size_t n;
  *     uint32_t s = crc32_bzip2_init();
- *     s = crc32_bzip2_update(s, chunk, chunk_len);
+ *     while ((n = fread(buf, 1, sizeof buf, fp)) > 0) {
+ *         s = crc32_bzip2_update(s, buf, n);
+ *     }
  *     uint32_t crc = crc32_bzip2_finalize(s);
  *
  * One-shot: crc32_bzip2(data, len)
@@ -2081,12 +2221,22 @@ uint32_t crc32_bzip2_init(void);
 /* Fold input into the running CRC state and return the new state.
  *
  * state: running uint32_t state (from init or a prior update).
- * data: pointer to the message bytes.
- * len: number of bytes available at data.
+ * data: pointer to the next chunk of message bytes.
+ * len: number of bytes in this chunk.
  *
  * Returns the updated uint32_t state (not yet finalized).
  *
- * Call init -> update (any number of times) -> finalize.
+ * For each message, call init once, then update once per chunk in message order (passing in the state the previous call returned), then finalize once.  How the message is split into chunks does not change the result: it equals the one-shot over the whole message.
+ *
+ * Example:
+ *
+ *     uint8_t buf[256];
+ *     size_t n;
+ *     uint32_t s = crc32_bzip2_init();
+ *     while ((n = fread(buf, 1, sizeof buf, fp)) > 0) {
+ *         s = crc32_bzip2_update(s, buf, n);
+ *     }
+ *     uint32_t crc = crc32_bzip2_finalize(s);
  */
 uint32_t crc32_bzip2_update(uint32_t state, const uint8_t *data, size_t len);
 
@@ -2152,8 +2302,12 @@ extern const crcglot_provenance_t crc32_bzip2_provenance;
  * Streaming (init -> update -> finalize); update may be called any
  * number of times over successive chunks of the message:
  *
+ *     uint8_t buf[256];
+ *     size_t n;
  *     uint32_t s = crc32_bzip2_init();
- *     s = crc32_bzip2_update(s, chunk, chunk_len);
+ *     while ((n = fread(buf, 1, sizeof buf, fp)) > 0) {
+ *         s = crc32_bzip2_update(s, buf, n);
+ *     }
  *     uint32_t crc = crc32_bzip2_finalize(s);
  *
  * One-shot: crc32_bzip2(data, len)
@@ -2299,8 +2453,12 @@ crcglot c crc32-bzip2 --slice8
  * Streaming (init -> update -> finalize); update may be called any
  * number of times over successive chunks of the message:
  *
+ *     uint8_t buf[256];
+ *     size_t n;
  *     uint32_t s = crc32_bzip2_init();
- *     s = crc32_bzip2_update(s, chunk, chunk_len);
+ *     while ((n = fread(buf, 1, sizeof buf, fp)) > 0) {
+ *         s = crc32_bzip2_update(s, buf, n);
+ *     }
  *     uint32_t crc = crc32_bzip2_finalize(s);
  *
  * One-shot: crc32_bzip2(data, len)
@@ -2336,12 +2494,22 @@ uint32_t crc32_bzip2_init(void);
 /* Fold input into the running CRC state and return the new state.
  *
  * state: running uint32_t state (from init or a prior update).
- * data: pointer to the message bytes.
- * len: number of bytes available at data.
+ * data: pointer to the next chunk of message bytes.
+ * len: number of bytes in this chunk.
  *
  * Returns the updated uint32_t state (not yet finalized).
  *
- * Call init -> update (any number of times) -> finalize.
+ * For each message, call init once, then update once per chunk in message order (passing in the state the previous call returned), then finalize once.  How the message is split into chunks does not change the result: it equals the one-shot over the whole message.
+ *
+ * Example:
+ *
+ *     uint8_t buf[256];
+ *     size_t n;
+ *     uint32_t s = crc32_bzip2_init();
+ *     while ((n = fread(buf, 1, sizeof buf, fp)) > 0) {
+ *         s = crc32_bzip2_update(s, buf, n);
+ *     }
+ *     uint32_t crc = crc32_bzip2_finalize(s);
  */
 uint32_t crc32_bzip2_update(uint32_t state, const uint8_t *data, size_t len);
 
@@ -2407,8 +2575,12 @@ extern const crcglot_provenance_t crc32_bzip2_provenance;
  * Streaming (init -> update -> finalize); update may be called any
  * number of times over successive chunks of the message:
  *
+ *     uint8_t buf[256];
+ *     size_t n;
  *     uint32_t s = crc32_bzip2_init();
- *     s = crc32_bzip2_update(s, chunk, chunk_len);
+ *     while ((n = fread(buf, 1, sizeof buf, fp)) > 0) {
+ *         s = crc32_bzip2_update(s, buf, n);
+ *     }
  *     uint32_t crc = crc32_bzip2_finalize(s);
  *
  * One-shot: crc32_bzip2(data, len)
@@ -2812,8 +2984,12 @@ crcglot c crc16-ibm-sdlc --small --comment plain
  * Streaming (init -> update -> finalize); update may be called any
  * number of times over successive chunks of the message:
  *
+ *     uint8_t buf[256];
+ *     size_t n;
  *     uint16_t s = crc16_ibm_sdlc_init();
- *     s = crc16_ibm_sdlc_update(s, chunk, chunk_len);
+ *     while ((n = fread(buf, 1, sizeof buf, fp)) > 0) {
+ *         s = crc16_ibm_sdlc_update(s, buf, n);
+ *     }
  *     uint16_t crc = crc16_ibm_sdlc_finalize(s);
  *
  * One-shot: crc16_ibm_sdlc(data, len)
@@ -2849,12 +3025,22 @@ uint16_t crc16_ibm_sdlc_init(void);
 /* Fold input into the running CRC state and return the new state.
  *
  * state: running uint16_t state (from init or a prior update).
- * data: pointer to the message bytes.
- * len: number of bytes available at data.
+ * data: pointer to the next chunk of message bytes.
+ * len: number of bytes in this chunk.
  *
  * Returns the updated uint16_t state (not yet finalized).
  *
- * Call init -> update (any number of times) -> finalize.
+ * For each message, call init once, then update once per chunk in message order (passing in the state the previous call returned), then finalize once.  How the message is split into chunks does not change the result: it equals the one-shot over the whole message.
+ *
+ * Example:
+ *
+ *     uint8_t buf[256];
+ *     size_t n;
+ *     uint16_t s = crc16_ibm_sdlc_init();
+ *     while ((n = fread(buf, 1, sizeof buf, fp)) > 0) {
+ *         s = crc16_ibm_sdlc_update(s, buf, n);
+ *     }
+ *     uint16_t crc = crc16_ibm_sdlc_finalize(s);
  */
 uint16_t crc16_ibm_sdlc_update(uint16_t state, const uint8_t *data, size_t len);
 
@@ -2920,8 +3106,12 @@ extern const crcglot_provenance_t crc16_ibm_sdlc_provenance;
  * Streaming (init -> update -> finalize); update may be called any
  * number of times over successive chunks of the message:
  *
+ *     uint8_t buf[256];
+ *     size_t n;
  *     uint16_t s = crc16_ibm_sdlc_init();
- *     s = crc16_ibm_sdlc_update(s, chunk, chunk_len);
+ *     while ((n = fread(buf, 1, sizeof buf, fp)) > 0) {
+ *         s = crc16_ibm_sdlc_update(s, buf, n);
+ *     }
  *     uint16_t crc = crc16_ibm_sdlc_finalize(s);
  *
  * One-shot: crc16_ibm_sdlc(data, len)
@@ -3040,8 +3230,12 @@ crcglot c crc16-ibm-sdlc --small --comment doxygen
  *
  * Streaming -- call init, then update over each chunk, then finalize:
  * @code
+ *     uint8_t buf[256];
+ *     size_t n;
  *     uint16_t s = crc16_ibm_sdlc_init();
- *     s = crc16_ibm_sdlc_update(s, chunk, chunk_len);
+ *     while ((n = fread(buf, 1, sizeof buf, fp)) > 0) {
+ *         s = crc16_ibm_sdlc_update(s, buf, n);
+ *     }
  *     uint16_t crc = crc16_ibm_sdlc_finalize(s);
  * @endcode
  *
@@ -3076,10 +3270,21 @@ uint16_t crc16_ibm_sdlc_init(void);
 /** @brief Fold input into the running CRC state and return the new state.
  *
  * @param state running uint16_t state (from init or a prior update).
- * @param data pointer to the message bytes.
- * @param len number of bytes available at data.
+ * @param data pointer to the next chunk of message bytes.
+ * @param len number of bytes in this chunk.
  * @return the updated uint16_t state (not yet finalized).
- * @note Call init -> update (any number of times) -> finalize.
+ * @note For each message, call init once, then update once per chunk in message order (passing in the state the previous call returned), then finalize once.  How the message is split into chunks does not change the result: it equals the one-shot over the whole message.
+ *
+ * @par Example
+ * @code
+ *     uint8_t buf[256];
+ *     size_t n;
+ *     uint16_t s = crc16_ibm_sdlc_init();
+ *     while ((n = fread(buf, 1, sizeof buf, fp)) > 0) {
+ *         s = crc16_ibm_sdlc_update(s, buf, n);
+ *     }
+ *     uint16_t crc = crc16_ibm_sdlc_finalize(s);
+ * @endcode
  */
 uint16_t crc16_ibm_sdlc_update(uint16_t state, const uint8_t *data, size_t len);
 
@@ -3140,8 +3345,12 @@ extern const crcglot_provenance_t crc16_ibm_sdlc_provenance;
  *
  * Streaming -- call init, then update over each chunk, then finalize:
  * @code
+ *     uint8_t buf[256];
+ *     size_t n;
  *     uint16_t s = crc16_ibm_sdlc_init();
- *     s = crc16_ibm_sdlc_update(s, chunk, chunk_len);
+ *     while ((n = fread(buf, 1, sizeof buf, fp)) > 0) {
+ *         s = crc16_ibm_sdlc_update(s, buf, n);
+ *     }
  *     uint16_t crc = crc16_ibm_sdlc_finalize(s);
  * @endcode
  *
@@ -3258,7 +3467,9 @@ crcglot csharp crc16-ibm-sdlc --small --comment docfx
 // number of times over successive chunks of the message:
 //
 //     ushort s = Crc16IbmSdlc.Init();
-//     s = Crc16IbmSdlc.Update(s, chunk);  // over each chunk
+//     foreach (byte[] chunk in chunks) {  // in message order, e.g. from a Stream
+//         s = Crc16IbmSdlc.Update(s, chunk);
+//     }
 //     ushort crc = Crc16IbmSdlc.Finalize(s);
 //
 // One-shot: Crc16IbmSdlc.Compute(data)
@@ -3291,11 +3502,20 @@ public static class Crc16IbmSdlc
     /// Fold input into the running CRC state and return the new state.
     /// </summary>
     /// <param name="state">running ushort state (from init or a prior update).</param>
-    /// <param name="data">the message bytes.</param>
+    /// <param name="data">the next chunk of message bytes.</param>
     /// <returns>the updated ushort state (not yet finalized).</returns>
     /// <remarks>
-    /// Call init -> update (any number of times) -> finalize.
+    /// For each message, call init once, then update once per chunk in message order (passing in the state the previous call returned), then finalize once.  How the message is split into chunks does not change the result: it equals the one-shot over the whole message.
     /// </remarks>
+    /// <example>
+    /// <code>
+    /// ushort s = Crc16IbmSdlc.Init();
+    /// foreach (byte[] chunk in chunks) {  // in message order, e.g. from a Stream
+    ///     s = Crc16IbmSdlc.Update(s, chunk);
+    /// }
+    /// ushort crc = Crc16IbmSdlc.Finalize(s);
+    /// </code>
+    /// </example>
     public static ushort Update(ushort state, byte[] data) {
         ushort crc = state;
         foreach (byte b in data) {
@@ -3387,7 +3607,9 @@ crcglot go crc16-ibm-sdlc --small --comment godoc
 // number of times over successive chunks of the message:
 //
 //     s := Crc16IbmSdlcInit()
-//     s = Crc16IbmSdlcUpdate(s, chunk)  // over each chunk of the message
+//     for _, chunk := range chunks {  // in message order, e.g. from an io.Reader
+//         s = Crc16IbmSdlcUpdate(s, chunk)
+//     }
 //     crc := Crc16IbmSdlcFinalize(s)
 //
 // One-shot: Crc16IbmSdlc(data)
@@ -3416,11 +3638,19 @@ func Crc16IbmSdlcInit() uint16 {
 // Crc16IbmSdlcUpdate fold input into the running CRC state and return the new state.
 //
 // state: running uint16 state (from init or a prior update).
-// data: the message bytes.
+// data: the next chunk of message bytes.
 //
 // Returns the updated uint16 state (not yet finalized).
 //
-// Call init -> update (any number of times) -> finalize.
+// For each message, call init once, then update once per chunk in message order (passing in the state the previous call returned), then finalize once.  How the message is split into chunks does not change the result: it equals the one-shot over the whole message.
+//
+// Example:
+//
+//     s := Crc16IbmSdlcInit()
+//     for _, chunk := range chunks {  // in message order, e.g. from an io.Reader
+//         s = Crc16IbmSdlcUpdate(s, chunk)
+//     }
+//     crc := Crc16IbmSdlcFinalize(s)
 func Crc16IbmSdlcUpdate(state uint16, data []byte) uint16 {
     crc := state
     for _, b := range data {
@@ -3514,7 +3744,9 @@ crcglot java crc16-ibm-sdlc --small --comment javadoc
  * number of times over successive chunks of the message:
  *
  *     int s = Crc16IbmSdlc.crc16IbmSdlcInit();
- *     s = Crc16IbmSdlc.crc16IbmSdlcUpdate(s, chunk);  // over each chunk
+ *     for (byte[] chunk : chunks) {  // in message order, e.g. from an InputStream
+ *         s = Crc16IbmSdlc.crc16IbmSdlcUpdate(s, chunk);
+ *     }
  *     int crc = Crc16IbmSdlc.crc16IbmSdlcFinalize(s);
  *
  * One-shot: Crc16IbmSdlc.crc16IbmSdlc(data)
@@ -3542,10 +3774,18 @@ public final class Crc16IbmSdlc {
 
     /** Fold input into the running CRC state and return the new state.
      *
-     * Call init -> update (any number of times) -> finalize.
+     * For each message, call init once, then update once per chunk in message order (passing in the state the previous call returned), then finalize once.  How the message is split into chunks does not change the result: it equals the one-shot over the whole message.
+     *
+     * <pre>{@code
+     * int s = Crc16IbmSdlc.crc16IbmSdlcInit();
+     * for (byte[] chunk : chunks) {  // in message order, e.g. from an InputStream
+     *     s = Crc16IbmSdlc.crc16IbmSdlcUpdate(s, chunk);
+     * }
+     * int crc = Crc16IbmSdlc.crc16IbmSdlcFinalize(s);
+     * }</pre>
      *
      * @param state running int state (from init or a prior update).
-     * @param data the message bytes.
+     * @param data the next chunk of message bytes.
      * @return the updated int state (not yet finalized).
      */
     public static int crc16IbmSdlcUpdate(int state, byte[] data) {
@@ -3639,7 +3879,8 @@ Example:
     Streaming -- call init, then update over each chunk, then finalize::
 
         s = crc16_ibm_sdlc_init()
-        s = crc16_ibm_sdlc_update(s, chunk)  # over each chunk of the message
+        for chunk in chunks:  # in message order, e.g. from a file or socket
+            s = crc16_ibm_sdlc_update(s, chunk)
         crc = crc16_ibm_sdlc_finalize(s)
 
     One-shot: crc16_ibm_sdlc(data)
@@ -3672,13 +3913,21 @@ def crc16_ibm_sdlc_update(state: int, data: bytes) -> int:
 
     Args:
         state: running int state (from init or a prior update).
-        data: the message bytes (a bytes-like object).
+        data: the next chunk of message bytes (a bytes-like object).
 
     Returns:
         the updated int state (not yet finalized).
 
     Note:
-        Call init -> update (any number of times) -> finalize.
+        For each message, call init once, then update once per chunk in message order (passing in the state the previous call returned), then finalize once.  How the message is split into chunks does not change the result: it equals the one-shot over the whole message.
+
+    Example:
+        Compute the CRC of a message that arrives in chunks::
+
+            s = crc16_ibm_sdlc_init()
+            for chunk in chunks:  # in message order, e.g. from a file or socket
+                s = crc16_ibm_sdlc_update(s, chunk)
+            crc = crc16_ibm_sdlc_finalize(s)
     """
     crc = state
     for byte in data:
@@ -3773,7 +4022,8 @@ Streaming (init -> update -> finalize); update may be called any
 number of times over successive chunks of the message:
 
     s = crc16_ibm_sdlc_init()
-    s = crc16_ibm_sdlc_update(s, chunk)  # over each chunk of the message
+    for chunk in chunks:  # in message order, e.g. from a file or socket
+        s = crc16_ibm_sdlc_update(s, chunk)
     crc = crc16_ibm_sdlc_finalize(s)
 
 One-shot: crc16_ibm_sdlc(data)
@@ -3810,7 +4060,7 @@ def crc16_ibm_sdlc_update(state: int, data: bytes) -> int:
     state
         running int state (from init or a prior update).
     data
-        the message bytes (a bytes-like object).
+        the next chunk of message bytes (a bytes-like object).
 
     Returns
     -------
@@ -3818,7 +4068,16 @@ def crc16_ibm_sdlc_update(state: int, data: bytes) -> int:
 
     Notes
     -----
-    Call init -> update (any number of times) -> finalize.
+    For each message, call init once, then update once per chunk in message order (passing in the state the previous call returned), then finalize once.  How the message is split into chunks does not change the result: it equals the one-shot over the whole message.
+
+    Examples
+    --------
+    Compute the CRC of a message that arrives in chunks::
+
+        s = crc16_ibm_sdlc_init()
+        for chunk in chunks:  # in message order, e.g. from a file or socket
+            s = crc16_ibm_sdlc_update(s, chunk)
+        crc = crc16_ibm_sdlc_finalize(s)
     """
     crc = state
     for byte in data:
@@ -3922,7 +4181,8 @@ Streaming (init -> update -> finalize); update may be called any
 number of times over successive chunks of the message:
 
     s = crc16_ibm_sdlc_init()
-    s = crc16_ibm_sdlc_update(s, chunk)  # over each chunk of the message
+    for chunk in chunks:  # in message order, e.g. from a file or socket
+        s = crc16_ibm_sdlc_update(s, chunk)
     crc = crc16_ibm_sdlc_finalize(s)
 
 One-shot: crc16_ibm_sdlc(data)
@@ -3953,11 +4213,18 @@ def crc16_ibm_sdlc_update(state: int, data: bytes) -> int:
     """Fold input into the running CRC state and return the new state.
 
     :param state: running int state (from init or a prior update).
-    :param data: the message bytes (a bytes-like object).
+    :param data: the next chunk of message bytes (a bytes-like object).
     :returns: the updated int state (not yet finalized).
 
     .. note::
-       Call init -> update (any number of times) -> finalize.
+       For each message, call init once, then update once per chunk in message order (passing in the state the previous call returned), then finalize once.  How the message is split into chunks does not change the result: it equals the one-shot over the whole message.
+
+    Compute the CRC of a message that arrives in chunks::
+
+        s = crc16_ibm_sdlc_init()
+        for chunk in chunks:  # in message order, e.g. from a file or socket
+            s = crc16_ibm_sdlc_update(s, chunk)
+        crc = crc16_ibm_sdlc_finalize(s)
     """
     crc = state
     for byte in data:
@@ -4046,8 +4313,10 @@ crcglot rust crc16-ibm-sdlc --small --comment rustdoc
 // Streaming (init -> update -> finalize); update may be called any
 // number of times over successive chunks of the message:
 //
-//     let s = crc16_ibm_sdlc_init();
-//     let s = crc16_ibm_sdlc_update(s, chunk);  // over each chunk
+//     let mut s = crc16_ibm_sdlc_init();
+//     for chunk in chunks {  // in message order, e.g. from a file or socket
+//         s = crc16_ibm_sdlc_update(s, chunk);
+//     }
 //     let crc = crc16_ibm_sdlc_finalize(s);
 //
 // One-shot: crc16_ibm_sdlc(data)
@@ -4078,13 +4347,23 @@ pub fn crc16_ibm_sdlc_init() -> u16 {
 /// # Arguments
 ///
 /// * `state` - running u16 state (from init or a prior update).
-/// * `data` - the message bytes.
+/// * `data` - the next chunk of message bytes.
 ///
 /// # Returns
 ///
 /// The updated u16 state (not yet finalized).
 ///
-/// Call init -> update (any number of times) -> finalize.
+/// For each message, call init once, then update once per chunk in message order (passing in the state the previous call returned), then finalize once.  How the message is split into chunks does not change the result: it equals the one-shot over the whole message.
+///
+/// # Examples
+///
+/// ```ignore
+/// let mut s = crc16_ibm_sdlc_init();
+/// for chunk in chunks {  // in message order, e.g. from a file or socket
+///     s = crc16_ibm_sdlc_update(s, chunk);
+/// }
+/// let crc = crc16_ibm_sdlc_finalize(s);
+/// ```
 pub fn crc16_ibm_sdlc_update(state: u16, data: &[u8]) -> u16 {
     let mut crc: u16 = state;
     for &byte in data {
@@ -4188,7 +4467,9 @@ crcglot typescript crc16-ibm-sdlc --small --comment jsdoc
  * number of times over successive chunks of the message:
  *
  *     let s = crc16IbmSdlcInit();
- *     s = crc16IbmSdlcUpdate(s, chunk);  // over each chunk of the message
+ *     for (const chunk of chunks) {  // in message order, e.g. from a stream
+ *         s = crc16IbmSdlcUpdate(s, chunk);
+ *     }
  *     const crc = crc16IbmSdlcFinalize(s);
  *
  * One-shot: crc16IbmSdlc(data)
@@ -4215,11 +4496,19 @@ export function crc16IbmSdlcInit(): number {
 
 /** Fold input into the running CRC state and return the new state.
  *
- * Call init -> update (any number of times) -> finalize.
+ * For each message, call init once, then update once per chunk in message order (passing in the state the previous call returned), then finalize once.  How the message is split into chunks does not change the result: it equals the one-shot over the whole message.
  *
  * @param state - running number state (from init or a prior update).
- * @param data - the message bytes.
+ * @param data - the next chunk of message bytes.
  * @returns the updated number state (not yet finalized).
+ * @example
+ * ```ts
+ * let s = crc16IbmSdlcInit();
+ * for (const chunk of chunks) {  // in message order, e.g. from a stream
+ *     s = crc16IbmSdlcUpdate(s, chunk);
+ * }
+ * const crc = crc16IbmSdlcFinalize(s);
+ * ```
  */
 export function crc16IbmSdlcUpdate(state: number, data: Uint8Array): number {
     let crc: number = state;

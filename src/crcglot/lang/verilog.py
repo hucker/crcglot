@@ -206,7 +206,9 @@ def generate_verilog_from_entry(
     usage = UsageExample(
         streaming=(
             f"state = {names['init']}();",
-            f"state = {names['update']}(state, byte_in);  // call once per byte",
+            "foreach (msg[i]) begin  // one byte per call, in message order",
+            f"    state = {names['update']}(state, msg[i]);",
+            "end",
             f"crc = {names['finalize']}(state);",
         ),
         oneshot=f"{names['oneshot']}(data)",
@@ -222,7 +224,7 @@ def generate_verilog_from_entry(
     docs = standard_doc_blocks(
         names,
         state_type=f"{w}-bit",
-        data_params=(DocParam("byte_in", "a single input byte (8 bits)."),),
+        data_params=(DocParam("byte_in", "the next message byte (8 bits)."),),
         oneshot_params=(
             DocParam("data", "the packed message as a byte-unsigned array."),
         ),
@@ -235,6 +237,7 @@ def generate_verilog_from_entry(
         extra_notes={
             "update": ("Consumes one byte per call -- loop over your message bytes.",),
         },
+        update_example=usage.streaming,
     )
 
     lines: list[str] = []

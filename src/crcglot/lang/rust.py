@@ -500,8 +500,10 @@ def generate_rust_from_entry(
     goldens = goldens_for(algo)
     usage = UsageExample(
         streaming=(
-            f"let s = {names['init']}();",
-            f"let s = {names['update']}(s, chunk);  // over each chunk",
+            f"let mut s = {names['init']}();",
+            "for chunk in chunks {  // in message order, e.g. from a file or socket",
+            f"    s = {names['update']}(s, chunk);",
+            "}",
             f"let crc = {names['finalize']}(s);",
         ),
         oneshot=f"{names['oneshot']}(data)",
@@ -519,12 +521,14 @@ def generate_rust_from_entry(
     docs = standard_doc_blocks(
         names,
         state_type=rtype,
-        data_params=(DocParam("data", "the message bytes."),),
+        data_params=(DocParam("data", "the next chunk of message bytes."),),
+        oneshot_params=(DocParam("data", "the message bytes."),),
         selftest_returns="true",
         refin=refin,
         refout=refout,
         xorout=xorout,
         independent_refs=goldens is not None,
+        update_example=usage.streaming,
     )
 
     lines: list[str] = []

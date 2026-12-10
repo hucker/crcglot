@@ -34,6 +34,10 @@ def _docfx_block_body(block: DocBlock) -> list[str]:
         body.append("<remarks>")
         body += [_xml_escape(n) for n in block.notes]
         body.append("</remarks>")
+    if block.example:
+        body += ["<example>", "<code>"]
+        body += [_xml_escape(ln) for ln in block.example]
+        body += ["</code>", "</example>"]
     return body
 
 

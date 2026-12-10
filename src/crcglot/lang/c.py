@@ -695,8 +695,12 @@ def generate_c_from_entry(
     goldens = goldens_for(algo)
     usage = UsageExample(
         streaming=(
+            "uint8_t buf[256];",
+            "size_t n;",
             f"{ctype} s = {names['init']}();",
-            f"s = {names['update']}(s, chunk, chunk_len);",
+            "while ((n = fread(buf, 1, sizeof buf, fp)) > 0) {",
+            f"    s = {names['update']}(s, buf, n);",
+            "}",
             f"{ctype} crc = {names['finalize']}(s);",
         ),
         oneshot=f"{names['oneshot']}(data, len)",
@@ -707,6 +711,10 @@ def generate_c_from_entry(
         names,
         state_type=ctype,
         data_params=(
+            DocParam("data", "pointer to the next chunk of message bytes."),
+            DocParam("len", "number of bytes in this chunk."),
+        ),
+        oneshot_params=(
             DocParam("data", "pointer to the message bytes."),
             DocParam("len", "number of bytes available at data."),
         ),
@@ -715,6 +723,7 @@ def generate_c_from_entry(
         refout=refout,
         xorout=xorout,
         independent_refs=goldens is not None,
+        update_example=usage.streaming,
     )
 
     lines: list[str] = []

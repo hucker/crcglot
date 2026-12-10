@@ -465,7 +465,9 @@ def generate_go_from_entry(
     usage = UsageExample(
         streaming=(
             f"s := {names['init']}()",
-            f"s = {names['update']}(s, chunk)  // over each chunk of the message",
+            "for _, chunk := range chunks {  // in message order, e.g. from an io.Reader",
+            f"    s = {names['update']}(s, chunk)",
+            "}",
             f"crc := {names['finalize']}(s)",
         ),
         oneshot=f"{names['oneshot']}(data)",
@@ -475,12 +477,14 @@ def generate_go_from_entry(
     docs = standard_doc_blocks(
         names,
         state_type=gtype,
-        data_params=(DocParam("data", "the message bytes."),),
+        data_params=(DocParam("data", "the next chunk of message bytes."),),
+        oneshot_params=(DocParam("data", "the message bytes."),),
         selftest_returns="true",
         refin=refin,
         refout=refout,
         xorout=xorout,
         independent_refs=goldens is not None,
+        update_example=usage.streaming,
     )
 
     lines: list[str] = []

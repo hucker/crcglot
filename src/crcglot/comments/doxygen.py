@@ -12,6 +12,7 @@ from crcglot._helpers import _hex
 from .base import (
     _BLOCKDOC_SYNTAX,
     CommentStyle,
+    _code_lines,
     _generated_by_line,
     _param_summary,
     _prov_block_lines,
@@ -31,6 +32,10 @@ def _doxy_block_body(block: DocBlock) -> list[str]:
         body.append(f"@return {block.returns}")
     for note in block.notes:
         body.append(f"@note {note}")
+    if block.example:
+        body += ["", "@par Example", "@code"]
+        body += _code_lines(block.example)
+        body.append("@endcode")
     return body
 
 

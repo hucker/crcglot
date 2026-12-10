@@ -16,7 +16,7 @@ import ast
 
 import pytest
 
-from crcglot import ALGORITHMS, LANGUAGES
+from crcglot import ALGORITHMS, LANGUAGES, generate_files
 from crcglot._helpers import _func_name, crc_function_names
 from crcglot.comments import (
     COMMENT_STYLES,
@@ -520,6 +520,112 @@ def test_header_shows_streaming_triple(lang: str) -> None:
     names = _names(lang)
     for role in ("init", "update", "finalize"):
         assert names[role] in src, f"{lang}: streaming example missing {names[role]}"
+
+
+# ── streaming example: update inside a loop ──────────────────────────────
+
+_EXAMPLE_CELLS = [
+    (lang, style) for lang in sorted(LANGUAGES) for style in styles_for_language(lang)
+]
+
+
+def _files_text(lang: str, style: str) -> str:
+    """crc32 for ``lang`` in ``style`` through the front door, as one string."""
+    files = generate_files(lang, "crc32", comment_style=style)
+    return "\n".join(f.content for f in files)
+
+
+def _code_indent(line: str) -> int:
+    """How far a comment line's code is indented, after its comment marker.
+
+    Python docstring lines carry no marker, so their raw indentation counts.
+    """
+    body = line.lstrip()
+    for marker in ("///", "//", "--", "*"):
+        if body.startswith(marker):
+            rest = body[len(marker) :]
+            return len(rest) - len(rest.lstrip(" "))
+    return len(line) - len(body)
+
+
+def _example_indents(src: str, anchor: str, lang: str) -> tuple[int, int]:
+    """Code indentation of the init line and the update call after ``anchor``."""
+    names = _names(lang)
+    lines = src[src.index(anchor) :].splitlines()
+    init_line = next(ln for ln in lines if names["init"] in ln)
+    update_line = next(ln for ln in lines if f"{names['update']}(" in ln)
+    return _code_indent(init_line), _code_indent(update_line)
+
+
+class TestStreamingExampleLoops:
+    """The streaming example shows ``update`` called once per chunk in a loop.
+
+    The example used to be three straight lines with a single ``update``
+    call, which reads as "pass the whole message once": exactly the use that
+    makes the streaming API pointless.  The same lines render in the file
+    header and in ``update``'s own doc block, in every comment style.  The
+    claim checked here is structural: the ``update`` call sits in a loop body,
+    so it is indented deeper than the ``init`` call before the loop.
+    """
+
+    @pytest.mark.parametrize(
+        ("lang", "style"),
+        _EXAMPLE_CELLS,
+        ids=[f"{lg}-{st}" for lg, st in _EXAMPLE_CELLS],
+    )
+    def test_header_example_calls_update_inside_a_loop(self, lang, style):
+        # Act
+        src = _files_text(lang, style)
+        init_indent, update_indent = _example_indents(src, "Streaming", lang)
+
+        # Assert
+        assert update_indent > init_indent, (
+            f"{lang}/{style}: header update call (indent {update_indent}) is not "
+            f"inside a loop below init (indent {init_indent})"
+        )
+
+    @pytest.mark.parametrize(
+        ("lang", "style"),
+        _EXAMPLE_CELLS,
+        ids=[f"{lg}-{st}" for lg, st in _EXAMPLE_CELLS],
+    )
+    def test_update_doc_example_calls_update_inside_a_loop(self, lang, style):
+        # Act
+        src = _files_text(lang, style)
+        init_indent, update_indent = _example_indents(
+            src, "input into the running CRC state", lang
+        )
+
+        # Assert
+        assert update_indent > init_indent, (
+            f"{lang}/{style}: update doc's update call (indent {update_indent}) is "
+            f"not inside a loop below init (indent {init_indent})"
+        )
+
+    @pytest.mark.parametrize("style", styles_for_language("rust"))
+    def test_rust_doc_example_is_fenced_ignore(self, style):
+        """rustdoc compiles every untagged code block in a ``///`` doc as a
+        doctest, and the example's ``chunks`` belongs to the caller, so an
+        unfenced example would fail ``cargo test`` in the user's crate."""
+        # Act
+        src = _files_text("rust", style)
+
+        # Assert
+        assert "/// ```ignore" in src, f"rust/{style}: update example is not ```ignore"
+
+    def test_vhdl_example_calls_init_without_parentheses(self):
+        """A parameterless VHDL function is called bare: ghdl rejects
+        ``crc32_init()`` with "empty association list is not allowed", which
+        is what the example used to show."""
+        # Arrange
+        init = _names("vhdl")["init"]
+
+        # Act
+        src = _files_text("vhdl", "plain")
+
+        # Assert
+        assert f"{init}()" not in src, "VHDL example calls init with empty parentheses"
+        assert f"s := {init};" in src, "VHDL example must call init bare"
 
 
 @pytest.mark.parametrize("lang", sorted(LANGUAGES))

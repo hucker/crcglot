@@ -245,6 +245,16 @@ def _java_batch_cases() -> list[tuple[str, _Variant]]:
     return cases
 
 
+def _class_members(src: str) -> str:
+    """The generated class's members, between its own braces.
+
+    Found from the ``class`` declaration, not the file's first ``{``: the
+    header comment's streaming example is a loop with braces of its own.
+    """
+    decl = src.index("public final class ")
+    return src[src.index("{", decl) + 1 :].rsplit("}", 1)[0].strip("\n")
+
+
 def _java_batch_member_class(name: str, variant: _Variant) -> str:
     """A package-private ``class C_<sym>`` holding one (algo, variant)'s
     members.  Java caps a method (incl. a static initializer) at 64 KB of
@@ -254,8 +264,7 @@ def _java_batch_member_class(name: str, variant: _Variant) -> str:
     sym = f"{_func_name(name)}_{_VARIANT_TAG[variant]}"
     out = generate_java(name, symbol=sym, variant=variant)
     assert out is not None, f"generate_java({name!r}) returned None"
-    inner = out.split("{", 1)[1].rsplit("}", 1)[0].strip("\n")
-    return f"final class C_{sym} {{\n{inner}\n}}"
+    return f"final class C_{sym} {{\n{_class_members(out)}\n}}"
 
 
 def _java_batch_check_method(idx: int, name: str, variant: _Variant) -> str:
@@ -461,8 +470,7 @@ def java_asymmetric_results(
         sym = "asym_" + label.replace("-", "_")
         out = generate_java_from_entry(sym, algo, symbol=sym)
         assert out is not None, f"generate_java_from_entry({label!r}) returned None"
-        inner = out.split("{", 1)[1].rsplit("}", 1)[0].strip("\n")
-        members.append(f"final class C_{sym} {{\n{inner}\n}}")
+        members.append(f"final class C_{sym} {{\n{_class_members(out)}\n}}")
         jtype = _java_jtype(algo.width)
         checks.append(
             "        try {\n"

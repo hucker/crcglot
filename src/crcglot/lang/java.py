@@ -566,7 +566,9 @@ def generate_java_from_entry(
     usage = UsageExample(
         streaming=(
             f"{jtype} s = {cls}.{names['init']}();",
-            f"s = {cls}.{names['update']}(s, chunk);  // over each chunk",
+            "for (byte[] chunk : chunks) {  // in message order, e.g. from an InputStream",
+            f"    s = {cls}.{names['update']}(s, chunk);",
+            "}",
             f"{jtype} crc = {cls}.{names['finalize']}(s);",
         ),
         oneshot=f"{cls}.{names['oneshot']}(data)",
@@ -577,7 +579,8 @@ def generate_java_from_entry(
     docs = standard_doc_blocks(
         names,
         state_type=jtype,
-        data_params=(DocParam("data", "the message bytes."),),
+        data_params=(DocParam("data", "the next chunk of message bytes."),),
+        oneshot_params=(DocParam("data", "the message bytes."),),
         selftest_returns="true",
         refin=refin,
         refout=refout,
@@ -586,6 +589,7 @@ def generate_java_from_entry(
             {"finalize": unsigned_note, "oneshot": unsigned_note} if signed32 else None
         ),
         independent_refs=goldens is not None,
+        update_example=usage.streaming,
     )
 
     lines: list[str] = []

@@ -363,7 +363,9 @@ def generate_lua_from_entry(
     usage = UsageExample(
         streaming=(
             f"local s = crc.{names['init']}()",
-            f"s = crc.{names['update']}(s, chunk)  -- over each chunk",
+            "for _, chunk in ipairs(chunks) do  -- in message order, e.g. file reads",
+            f"    s = crc.{names['update']}(s, chunk)",
+            "end",
             f"local value = crc.{names['finalize']}(s)",
         ),
         oneshot=f"crc.{names['oneshot']}(data)",
@@ -379,12 +381,16 @@ def generate_lua_from_entry(
     docs = standard_doc_blocks(
         names,
         state_type="integer",
-        data_params=(DocParam("data", "the message bytes (a Lua string)."),),
+        data_params=(
+            DocParam("data", "the next chunk of message bytes (a Lua string)."),
+        ),
+        oneshot_params=(DocParam("data", "the message bytes (a Lua string)."),),
         selftest_returns="true",
         refin=refin,
         refout=refout,
         xorout=xorout,
         independent_refs=goldens is not None,
+        update_example=usage.streaming,
     )
 
     lines: list[str] = []

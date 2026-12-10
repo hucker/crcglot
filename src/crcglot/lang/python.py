@@ -289,7 +289,8 @@ def generate_python_from_entry(
     usage = UsageExample(
         streaming=(
             f"s = {names['init']}()",
-            f"s = {names['update']}(s, chunk)  # over each chunk of the message",
+            "for chunk in chunks:  # in message order, e.g. from a file or socket",
+            f"    s = {names['update']}(s, chunk)",
             f"crc = {names['finalize']}(s)",
         ),
         oneshot=f"{names['oneshot']}(data)",
@@ -299,12 +300,16 @@ def generate_python_from_entry(
     docs = standard_doc_blocks(
         names,
         state_type="int",
-        data_params=(DocParam("data", "the message bytes (a bytes-like object)."),),
+        data_params=(
+            DocParam("data", "the next chunk of message bytes (a bytes-like object)."),
+        ),
+        oneshot_params=(DocParam("data", "the message bytes (a bytes-like object)."),),
         selftest_returns="True",
         refin=refin,
         refout=refout,
         xorout=xorout,
         independent_refs=goldens is not None,
+        update_example=usage.streaming,
     )
 
     lines: list[str] = []

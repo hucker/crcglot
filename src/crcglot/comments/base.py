@@ -37,7 +37,20 @@ class _Syntax:
     #: (rustdoc would bind a ``///`` file banner to the first item, and a
     #: blank line after it would warn), so the header uses plain ``//``.
     header_prefix: str = ""
+    #: Opening / closing lines that wrap a code example in a per-item doc,
+    #: for doc tools that would otherwise *run* an indented example.
+    #: rustdoc compiles every untagged code block in a ``///`` doc as a
+    #: doctest, and the example's ``chunks`` is the caller's, so ``cargo
+    #: test`` would fail on it; ``ignore`` keeps it as documentation.
+    code_fence: tuple[str, str] | None = None
 
+
+#: The fence rustdoc renders as Rust but does not compile (see ``code_fence``).
+_RUST_IGNORE_FENCE = ("```ignore", "```")
+
+#: The sentence that introduces a reST literal-block example (``<lead>::``) in
+#: the Python doc styles, which need prose before the ``::`` marker.
+_EXAMPLE_LEAD = "Compute the CRC of a message that arrives in chunks"
 
 _PLAIN_SYNTAX: dict[str, _Syntax] = {
     "c": _Syntax("block"),
@@ -46,7 +59,9 @@ _PLAIN_SYNTAX: dict[str, _Syntax] = {
     "java": _Syntax("line", prefix="//"),
     "lua": _Syntax("line", prefix="--"),
     "python": _Syntax("docstring"),
-    "rust": _Syntax("line", prefix="///", header_prefix="//"),
+    "rust": _Syntax(
+        "line", prefix="///", header_prefix="//", code_fence=_RUST_IGNORE_FENCE
+    ),
     "typescript": _Syntax("line", prefix="//"),
     "verilog": _Syntax("line", prefix="//"),
     "vhdl": _Syntax("line", prefix="--"),
@@ -178,8 +193,21 @@ def _header_body(meta: AlgoMeta, usage: UsageExample) -> list[str]:
     return body
 
 
-def _block_body(block: DocBlock) -> list[str]:
-    """Assemble a function doc block's text (pre-render), plain style."""
+def _code_lines(
+    example: tuple[str, ...], fence: tuple[str, str] | None = None
+) -> list[str]:
+    """An example's code, fenced when given a fence, else indented 4 spaces."""
+    if fence is not None:
+        return [fence[0], *example, fence[1]]
+    return ["    " + ln if ln else "" for ln in example]
+
+
+def _block_body(block: DocBlock, fence: tuple[str, str] | None = None) -> list[str]:
+    """Assemble a function doc block's text (pre-render), plain style.
+
+    ``fence`` wraps the example for doc tools that run indented code (see
+    :attr:`_Syntax.code_fence`); without one the example is indented.
+    """
     body = [block.summary]
     if block.params:
         body.append("")
@@ -191,6 +219,8 @@ def _block_body(block: DocBlock) -> list[str]:
     for note in block.notes:
         body.append("")
         body.append(note)
+    if block.example:
+        body += ["", "Example:", "", *_code_lines(block.example, fence)]
     return body
 
 
@@ -199,6 +229,7 @@ def _tagged_block_body(
     *,
     param_sep: str,
     returns_tag: str,
+    pre_example: bool,
 ) -> list[str]:
     """A ``/** ... */`` doc body using ``@param`` / ``@return`` block tags.
 
@@ -206,10 +237,15 @@ def _tagged_block_body(
     space, TSDoc a `` - `` hyphen); ``returns_tag`` is ``return`` (JavaDoc) or
     ``returns`` (JSDoc).  Free-form notes precede the block tags, as the
     JavaDoc/JSDoc convention puts the description before the ``@`` tags.
+    ``pre_example`` puts the example in that description as JavaDoc's
+    ``<pre>{@code ...}</pre>``; JSDoc passes False and appends an
+    ``@example`` tag instead.
     """
     body = [block.summary]
     for note in block.notes:
         body += ["", note]
+    if pre_example and block.example:
+        body += ["", "<pre>{@code", *block.example, "}</pre>"]
     if block.params:
         body.append("")
         for p in block.params:
@@ -254,7 +290,7 @@ class CommentStyle:
 
     def doc_block(self, block: DocBlock, indent: int = 0) -> list[str]:
         """Render a function's doc comment at ``indent`` spaces."""
-        return _render(self.syntax, _block_body(block), indent)
+        return _render(self.syntax, _block_body(block, self.syntax.code_fence), indent)
 
 
 class PlainStyle(CommentStyle):
