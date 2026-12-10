@@ -396,7 +396,7 @@ class TestCallVerb:
 
     def test_exclusive_group_violation_uses_the_body_message(self):
         # Act / Assert -- the same message the MCP tool raises.
-        with pytest.raises(ValueError, match="exactly one of packet_hex"):
+        with pytest.raises(ValueError, match="supply 'packets'"):
             call_verb("detect")
 
 

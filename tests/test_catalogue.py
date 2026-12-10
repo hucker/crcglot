@@ -585,7 +585,7 @@ class TestVariantInfo:
         # Act / Assert
         from crcglot import variant_info
 
-        with pytest.raises(KeyError):
+        with pytest.raises(KeyError, match="valid: "):
             variant_info("nope")
 
 

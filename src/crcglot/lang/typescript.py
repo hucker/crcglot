@@ -52,7 +52,12 @@ from crcglot._helpers import (
     crc_function_names,
 )
 from crcglot._vectors import goldens_for
-from crcglot.catalogue import ALGORITHMS, AlgorithmInfo, _reflect
+from crcglot.catalogue import (
+    ALGORITHMS,
+    AlgorithmInfo,
+    _reflect,
+    unknown_algorithm_error,
+)
 from crcglot.comments import (
     AlgoMeta,
     DocParam,
@@ -425,15 +430,20 @@ def generate_typescript(
     variant: Literal["auto", "bitwise", "table", "slice8"] = "auto",
     comment_style: str = "plain",
     naming: str = "camel",
-) -> str | None:
+) -> str:
     """Look up a CRC algorithm by name and generate TypeScript source.
 
     Thin wrapper around :func:`generate_typescript_from_entry`; use
     the latter directly for custom (non-catalogue) algorithm specs.
+
+    Raises:
+        UnknownAlgorithmError: ``name`` is not in the catalogue (also a
+            ``ValueError``); the message suggests close names.
+        ValueError: ``variant`` is not available at this width.
     """
     algo = ALGORITHMS.get(name)
     if algo is None:
-        return None
+        raise unknown_algorithm_error(name)
     return generate_typescript_from_entry(
         name,
         algo,

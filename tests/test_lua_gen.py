@@ -25,6 +25,8 @@ from typing import Literal
 
 import pytest
 
+from crcglot import UnknownAlgorithmError
+
 from crcglot import (
     ALGORITHMS,
     LANGUAGES,
@@ -61,11 +63,12 @@ class TestGenerateLua:
         assert "0x4B37" in code, "check value embedded"
         assert f"function M.{names['self_test']}()" in code, "self-test emitted"
 
-    def test_unknown_algorithm(self):
-        # Assert
-        assert generate_lua("nonexistent") is None, (
-            "unknown algorithm should return None"
-        )
+    def test_unknown_algorithm_raises_with_a_suggestion(self):
+        """It returned None, so ``header, source = ...`` failed with a
+        TypeError far from the typo (Fable 2026-12-10, text Finding 11)."""
+        # Act + Assert
+        with pytest.raises(UnknownAlgorithmError, match="did you mean"):
+            generate_lua("crc99")
 
     def test_module_shape(self):
         # Act
@@ -194,8 +197,16 @@ class TestGeneratedLuaExecutes:
     matching the other targets' exhaustive runners.
     """
 
-    @pytest.mark.parametrize("variant", ["bitwise", "table"])
-    @pytest.mark.parametrize("name", sorted(ALGORITHMS.keys()))
+    @pytest.mark.parametrize(
+        ("name", "variant"),
+        [
+            pytest.param(n, v, id=f"{n}-{v}")
+            for n in sorted(ALGORITHMS)
+            for v in ("bitwise", "table")
+            # Table needs width >= 8; the generators refuse it below that.
+            if v == "bitwise" or ALGORITHMS[n].width >= 8
+        ],
+    )
     def test_oneshot_and_streaming(self, name, variant, tmp_path):
         # Arrange
         algo = ALGORITHMS[name]

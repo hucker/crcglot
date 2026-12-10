@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import pytest
 
+from crcglot import UnknownAlgorithmError
+
 from crcglot import ALGORITHMS, LANGUAGES, generate_python
 from crcglot.lang.python import generate_python_from_entry
 
@@ -51,11 +53,12 @@ class TestGeneratePython:
         # Assert
         assert actual == expected, f"{name}: {actual:#x} != {expected:#x}"
 
-    def test_unknown_algorithm(self):
-        # Assert
-        assert generate_python("nonexistent") is None, (
-            "unknown algorithm should return None"
-        )
+    def test_unknown_algorithm_raises_with_a_suggestion(self):
+        """It returned None, so ``header, source = ...`` failed with a
+        TypeError far from the typo (Fable 2026-12-10, text Finding 11)."""
+        # Act + Assert
+        with pytest.raises(UnknownAlgorithmError, match="did you mean"):
+            generate_python("crc99")
 
     def test_has_docstring(self):
         # Act

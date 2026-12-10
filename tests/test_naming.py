@@ -135,7 +135,7 @@ def test_naming_info_records(name: str) -> None:
 def test_naming_info_unknown_raises() -> None:
     """An unknown convention is a KeyError (mirrors ``variant_info``)."""
     # Act / Assert
-    with pytest.raises(KeyError):
+    with pytest.raises(KeyError, match="valid: "):
         naming_info("kebab")
 
 

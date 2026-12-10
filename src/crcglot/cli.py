@@ -275,9 +275,20 @@ def _read_binary_packets(inputs: list[str]) -> list[bytes]:
 
     Raises:
         FileNotFoundError: One of the named paths does not exist.
+        ValueError: No input was given at all: no paths, and stdin is a
+            terminal or empty.  Detect used to answer "No match." for that.
     """
     if not inputs:
-        inputs = ["-"]
+        if sys.stdin.isatty():
+            raise ValueError(
+                "no input: pass --hex, --text or file paths, or pipe bytes on stdin"
+            )
+        data = sys.stdin.buffer.read()
+        if not data:
+            raise ValueError(
+                "no input: stdin was empty; pass --hex, --text or file paths"
+            )
+        return [data]
     out: list[bytes] = []
     for spec in inputs:
         if spec == "-":
@@ -337,7 +348,7 @@ def _cmd_identify(args: argparse.Namespace) -> int:
         mode = "text"
     elif args.hex is not None:
         try:
-            packets = [_hex_to_bytes(args.hex)]
+            packets = [_hex_to_bytes(h) for h in args.hex]
         except ValueError as e:
             print(f"Error: {e}", file=sys.stderr)
             return 2
@@ -345,7 +356,7 @@ def _cmd_identify(args: argparse.Namespace) -> int:
     else:
         try:
             packets = _read_binary_packets(args.inputs)
-        except FileNotFoundError as e:
+        except (FileNotFoundError, ValueError) as e:
             print(f"Error: {e}", file=sys.stderr)
             return 2
         mode = "binary"
@@ -390,12 +401,12 @@ def _cmd_detect(args: argparse.Namespace) -> int:
         # Pass the hex string through as a hex packet (mode="hex") rather than
         # pre-decoding to bytes, so the result reports form="hex" (and accepts
         # 0x / separators).  detect() raises ValueError on malformed hex.
-        packets = [args.hex]
+        packets = list(args.hex)
         mode = "hex"
     else:
         try:
             packets = _read_binary_packets(args.inputs)
-        except FileNotFoundError as e:
+        except (FileNotFoundError, ValueError) as e:
             print(f"Error: {e}", file=sys.stderr)
             return 2
         mode = "binary"
@@ -492,27 +503,31 @@ def _cmd_reverse(args: argparse.Namespace) -> int:
     else:
         try:
             frames = _read_binary_packets(args.inputs)
-        except FileNotFoundError as e:
+        except (FileNotFoundError, ValueError) as e:
             print(f"Error: {e}", file=sys.stderr)
             return 2
 
     from crcglot import reverse_packets
 
-    result = reverse_packets(
-        frames,
-        crc_bytes=args.crc_bytes,
-        crc_byte_order=args.byte_order,
-        encoding=args.encoding,
-        std_algo_only=True,
-    )
-    if not result and not args.std_only:
+    try:
         result = reverse_packets(
             frames,
             crc_bytes=args.crc_bytes,
             crc_byte_order=args.byte_order,
             encoding=args.encoding,
-            std_algo_only=False,
+            std_algo_only=True,
         )
+        if not result and not args.std_only:
+            result = reverse_packets(
+                frames,
+                crc_bytes=args.crc_bytes,
+                crc_byte_order=args.byte_order,
+                encoding=args.encoding,
+                std_algo_only=False,
+            )
+    except ValueError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 2
 
     if not result:
         print(f"No recovery: {result.note}", file=sys.stderr)
@@ -554,14 +569,14 @@ def _cmd_verify(args: argparse.Namespace) -> int:
         packets: list[str] | list[bytes] = _read_text_packets(args.text)
     elif args.hex is not None:
         try:
-            packets = [_hex_to_bytes(args.hex)]
+            packets = [_hex_to_bytes(h) for h in args.hex]
         except ValueError as e:
             print(f"Error: {e}", file=sys.stderr)
             return 2
     else:
         try:
             packets = _read_binary_packets(args.inputs)
-        except FileNotFoundError as e:
+        except (FileNotFoundError, ValueError) as e:
             print(f"Error: {e}", file=sys.stderr)
             return 2
 
@@ -618,6 +633,7 @@ def _cmd_encode(args: argparse.Namespace) -> int:
         packet = encode(data, args.algorithm, endianness=endianness)
         sys.stdout.buffer.write(packet)
         return 0
+    # Everything below is text: --encoding and --fmt come from the user.
     if args.data is None:
         print(
             "Error: text-mode encode requires a data argument "
@@ -625,16 +641,20 @@ def _cmd_encode(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return 2
-    text = encode_text(
-        args.data,
-        args.algorithm,
-        sep=args.sep,
-        leader=args.leader,
-        uppercase=args.upper,
-        endianness=endianness,
-        encoding=args.encoding,
-        fmt=args.fmt,
-    )
+    try:
+        text = encode_text(
+            args.data,
+            args.algorithm,
+            sep=args.sep,
+            leader=args.leader,
+            uppercase=args.upper,
+            endianness=endianness,
+            encoding=args.encoding,
+            fmt=args.fmt,
+        )
+    except ValueError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 2
     print(text)
     return 0
 
@@ -673,7 +693,11 @@ def _cmd_compute(args: argparse.Namespace) -> int:
         return 2
     else:
         data = args.data
-    crc = encode_int(data, args.algorithm, encoding=args.encoding)
+    try:
+        crc = encode_int(data, args.algorithm, encoding=args.encoding)
+    except ValueError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 2
     width = ALGORITHMS[args.algorithm].width
     hex_w = (width + 3) // 4
     if args.hex:
@@ -1017,7 +1041,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_detect.add_argument(
         "--hex",
         metavar="HEX",
-        help="Binary packet supplied as a hex string",
+        action="append",
+        help="Binary packet supplied as a hex string; repeat the flag for several",
     )
     p_detect.add_argument(
         "--match",
@@ -1118,7 +1143,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_cksum.add_argument(
         "--hex",
         metavar="HEX",
-        help="Binary packet supplied as a hex string",
+        action="append",
+        help="Binary packet supplied as a hex string; repeat the flag for several",
     )
     p_cksum.add_argument(
         "--endian",
@@ -1203,7 +1229,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_ver.add_argument(
         "--hex",
         metavar="HEX",
-        help="Binary packet supplied as a hex string",
+        action="append",
+        help="Binary packet supplied as a hex string; repeat the flag for several",
     )
     p_ver.add_argument(
         "--little",

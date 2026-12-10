@@ -168,3 +168,356 @@ class TestWellKnownIntegrity:
         assert missing == [], (
             f"_WELL_KNOWN must reference catalogue entries; missing={missing}"
         )
+
+
+# ---------------------------------------------------------------------------
+# Error paths: every surface, one table (Fable 2026-12-10, text Finding 11)
+# ---------------------------------------------------------------------------
+
+#: Phrases from the stdlib or the interpreter that must never reach a user:
+#: each one names a mechanism ("byteorder", "fromhex()") instead of the
+#: parameter the caller actually passed.
+_RAW_STDLIB = (
+    "fromhex()",
+    "byteorder must be",
+    "Only base64 data",
+    "has no attribute",
+    "not supported between instances",
+    "string argument without an encoding",
+    "memoryview:",
+    "unknown encoding:",
+    "codec can't encode",
+    "Traceback",
+)
+
+
+def _py(fn, *args, **kwargs):
+    return lambda: fn(*args, **kwargs)
+
+
+def _python_cases():
+    import crcglot
+    from crcglot import comments
+
+    info = ALGORITHMS["crc32"]
+    return [
+        (
+            "generic_crc-name",
+            _py(crcglot.generic_crc, b"abc", "crc32"),
+            TypeError,
+            "ALGORITHMS['crc32']",
+        ),
+        (
+            "generic_crc_many-name",
+            _py(crcglot.generic_crc_many, [b"abc"], "crc32"),
+            TypeError,
+            "not an algorithm name",
+        ),
+        (
+            "generic_crc-str-data",
+            _py(crcglot.generic_crc, "abc", info),
+            TypeError,
+            "got str",
+        ),
+        ("compute-int-data", _py(crcglot.compute, 123, "crc32"), TypeError, "got int"),
+        (
+            "compute-bad-encoding",
+            _py(crcglot.compute, "x", "crc32", encoding="utf-99"),
+            ValueError,
+            "unknown text encoding 'utf-99'",
+        ),
+        (
+            "compute-unencodable",
+            _py(crcglot.compute, "é", "crc32", encoding="ascii"),
+            ValueError,
+            "position 0",
+        ),
+        ("encode-str", _py(crcglot.encode, "x", "crc32"), TypeError, "encode_text()"),
+        (
+            "encode_text-bytes",
+            _py(crcglot.encode_text, b"x", "crc32"),
+            TypeError,
+            "encode()",
+        ),
+        (
+            "encode-endianness",
+            _py(crcglot.encode, b"x", "crc32", endianness="middle"),
+            ValueError,
+            "endianness must be",
+        ),
+        (
+            "encode_text-fmt",
+            _py(crcglot.encode_text, "x", "crc32", fmt="{nope}"),
+            ValueError,
+            "unknown placeholder {nope}",
+        ),
+        (
+            "verify-endianness",
+            _py(crcglot.verify, b"abcde", "crc32", endianness="middle"),
+            ValueError,
+            "endianness must be",
+        ),
+        (
+            "detect-endian",
+            _py(crcglot.detect, b"abcd", endian="middle"),
+            ValueError,
+            "endian must be",
+        ),
+        (
+            "detect-mode",
+            _py(crcglot.detect, b"abc", mode="octal"),
+            ValueError,
+            "mode must be",
+        ),
+        (
+            "detect-non-hex",
+            _py(crcglot.detect, "zz11", mode="hex"),
+            ValueError,
+            "'zz11' is not a hex byte string",
+        ),
+        (
+            "identify_trailer-endian",
+            _py(crcglot.identify_trailer, b"abcd", endian="middle"),
+            ValueError,
+            "endian must be",
+        ),
+        (
+            "reverse_packets-order",
+            _py(crcglot.reverse_packets, [b"abcd"], crc_byte_order="middle"),
+            ValueError,
+            "crc_byte_order must be",
+        ),
+        (
+            "Crc-str-width",
+            _py(
+                crcglot.Crc,
+                width="8",
+                poly=7,
+                init=0,
+                refin=False,
+                refout=False,
+                xorout=0,
+            ),
+            TypeError,
+            "width must be an int",
+        ),
+        (
+            "custom_algorithm-str-poly",
+            _py(crcglot.custom_algorithm, width=8, poly="0x07"),
+            TypeError,
+            "without quotes",
+        ),
+        (
+            "custom_algorithm-str-refin",
+            _py(crcglot.custom_algorithm, width=8, poly=7, refin="false"),
+            TypeError,
+            "refin must be a bool",
+        ),
+        (
+            "variant_info",
+            _py(crcglot.variant_info, "fast"),
+            crcglot.UnknownNameError,
+            "valid: 'bitwise'",
+        ),
+        (
+            "naming_info",
+            _py(crcglot.naming_info, "kamel"),
+            crcglot.UnknownNameError,
+            "did you mean 'camel'",
+        ),
+        (
+            "format_info",
+            _py(crcglot.format_info, "x"),
+            crcglot.UnknownNameError,
+            "'crclink'",
+        ),
+        (
+            "trailer_info",
+            _py(crcglot.trailer_info, "crc32"),
+            crcglot.UnknownNameError,
+            "is a CRC",
+        ),
+        (
+            "style_info",
+            _py(comments.style_info, "x"),
+            crcglot.UnknownNameError,
+            "'plain'",
+        ),
+        (
+            "generate_c-unknown",
+            _py(crcglot.generate_c, "crc99"),
+            UnknownAlgorithmError,
+            "did you mean",
+        ),
+        (
+            "generator-sub-byte-table",
+            _py(crcglot.generate_rust, "crc5-usb", variant="table"),
+            ValueError,
+            "needs width 8 or more",
+        ),
+    ]
+
+
+_CLI_CASES = [
+    (
+        "encode-fmt",
+        ["encode", "crc32", "x", "--fmt", "{nope}"],
+        "unknown placeholder {nope}",
+    ),
+    (
+        "encode-encoding",
+        ["encode", "crc32", "x", "--encoding", "utf-99"],
+        "unknown text encoding",
+    ),
+    (
+        "compute-encoding",
+        ["compute", "crc32", "x", "--encoding", "utf-99"],
+        "unknown text encoding",
+    ),
+    (
+        "compute-unencodable",
+        ["compute", "crc32", "é", "--encoding", "ascii"],
+        "has no 'ascii' form",
+    ),
+    (
+        "detect-text-encoding",
+        ["detect", "--text", "abc 1234", "--encoding", "utf-99"],
+        "unknown text encoding",
+    ),
+    (
+        "reverse-crc-bytes",
+        ["reverse", "--hex", "0102", "--crc-bytes", "99"],
+        "too short for a 99-byte CRC",
+    ),
+    ("detect-non-hex", ["detect", "--hex", "zz11"], "'zz11' is not a hex byte string"),
+    ("verify-unknown", ["verify", "crc99", "--hex", "31"], "crcglot list"),
+    ("codegen-stray-custom-key", ["c", "crc32", "width=8"], "--custom parameter"),
+    (
+        "codegen-misspelled-key",
+        ["c", "--custom", "width=8", "poly=7", "xor_out=1"],
+        "did you mean xorout=",
+    ),
+]
+
+
+_MCP_CASES = [
+    (
+        "compute-encoding",
+        "crc_compute",
+        {"algorithm": "crc32", "data_text": "x", "encoding": "utf-99"},
+        "unknown text encoding",
+    ),
+    (
+        "encode-fmt",
+        "crc_encode",
+        {"algorithm": "crc32", "data_text": "x", "fmt": "{nope}"},
+        "unknown placeholder",
+    ),
+    (
+        "reverse-non-hex",
+        "crc_reverse",
+        {"packets": ["zz"]},
+        "packets[0] is not a hex string: got 'zz'",
+    ),
+    (
+        "compute-bad-b64",
+        "crc_compute",
+        {"algorithm": "crc32", "data_b64": "not base64!!"},
+        "got 'not base64!!'",
+    ),
+    (
+        "custom-refin-maybe",
+        "crc_compute",
+        {"custom_params": {"width": 8, "poly": 7, "refin": "maybe"}, "data_text": "x"},
+        "must be true or false",
+    ),
+    (
+        "custom-unknown-key",
+        "crc_compute",
+        {"custom_params": {"width": 8, "poly": 7, "xor_out": 1}, "data_text": "x"},
+        "did you mean 'xorout'",
+    ),
+    ("detect-nothing", "crc_detect", {}, "supply 'packets'"),
+]
+
+
+class TestErrorPathsSpeakTheCallersLanguage:
+    """Every bad input gets a message that names the parameter and echoes it.
+
+    The Fable 2026-12-10 text review (Finding 11) found tracebacks on the CLI,
+    empty MCP errors, raw stdlib text ("byteorder must be either 'little' or
+    'big'" for a parameter called ``endianness``) and bare ``KeyError`` /
+    ``None`` from lookups.  One table per surface: each row is a bad call, the
+    error it must raise, and a phrase the message must carry; ``_RAW_STDLIB``
+    lists phrases no message may carry.  A new public parameter gets a row here.
+    """
+
+    @pytest.mark.parametrize(
+        ("call", "exc", "needle"),
+        [pytest.param(c, e, n, id=i) for i, c, e, n in _python_cases()],
+    )
+    def test_python_api(self, call, exc, needle):
+        # Act
+        with pytest.raises(exc) as info:
+            call()
+        message = str(info.value)
+
+        # Assert
+        assert needle in message, f"message must say {needle!r}; got {message!r}"
+        leaked = [r for r in _RAW_STDLIB if r in message]
+        assert leaked == [], f"raw stdlib text {leaked} in {message!r}"
+
+    @pytest.mark.parametrize(
+        ("argv", "needle"), [pytest.param(a, n, id=i) for i, a, n in _CLI_CASES]
+    )
+    def test_cli_exits_2_with_a_message(self, capsys, argv, needle):
+        from crcglot.cli import main
+
+        # Act -- an uncaught exception here is the traceback the user saw.
+        rc = main(argv)
+        _out, err = capsys.readouterr()
+
+        # Assert
+        assert rc == 2, f"{argv} must exit 2 (input error); got {rc}, stderr {err!r}"
+        assert err.startswith("Error:"), f"CLI errors start with 'Error:': {err!r}"
+        assert needle in err, f"stderr must say {needle!r}; got {err!r}"
+        leaked = [r for r in _RAW_STDLIB if r in err]
+        assert leaked == [], f"raw stdlib text {leaked} in {err!r}"
+
+    def test_cli_detect_with_no_input_is_an_input_error(self, capsys, monkeypatch):
+        """``crcglot detect`` with nothing on stdin printed "No match." and
+        exited 1, the code for a real non-match."""
+        import io
+
+        from crcglot.cli import main
+
+        # Arrange -- an empty, non-terminal stdin.
+        monkeypatch.setattr("sys.stdin", io.TextIOWrapper(io.BytesIO(b"")))
+
+        # Act
+        rc = main(["detect"])
+        _out, err = capsys.readouterr()
+
+        # Assert
+        assert rc == 2, f"no input must exit 2; got {rc}"
+        assert "no input" in err, f"stderr must say there was no input: {err!r}"
+
+    @pytest.mark.parametrize(
+        ("tool", "args", "needle"),
+        [pytest.param(t, a, n, id=i) for i, t, a, n in _MCP_CASES],
+    )
+    def test_mcp_tool_error_carries_the_message(self, tool, args, needle):
+        pytest.importorskip("mcp")
+        import asyncio
+
+        from crcglot.mcp.server import build_server
+
+        # Act
+        with pytest.raises(Exception) as info:
+            asyncio.run(build_server().call_tool(tool, args))
+        message = str(info.value)
+
+        # Assert
+        assert needle in message, f"{tool} error must say {needle!r}; got {message!r}"
+        leaked = [r for r in _RAW_STDLIB if r in message]
+        assert leaked == [], f"raw stdlib text {leaked} in {message!r}"

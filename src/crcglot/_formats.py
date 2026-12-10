@@ -28,6 +28,7 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 
+from crcglot.exceptions import unknown_name_error
 from crcglot._detect import (
     DetectResult,
     Endianness,
@@ -114,14 +115,18 @@ def format_info(name: str) -> FormatInfo:
         The :class:`FormatInfo` record.
 
     Raises:
-        KeyError: ``name`` is not a known form.
+        UnknownNameError: ``name`` is not a known form (also a ``ValueError``
+            and a ``KeyError``).  The message lists the forms.
 
     Examples:
         >>> from crcglot import format_info
         >>> format_info("crclink").category
         'json'
     """
-    return FORMATS[name]
+    try:
+        return FORMATS[name]
+    except (KeyError, TypeError):
+        raise unknown_name_error("payload form", name, FORMATS) from None
 
 
 @dataclass(frozen=True)

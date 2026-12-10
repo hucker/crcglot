@@ -75,10 +75,33 @@ def parse_target_crc(
         ) from e
 
 
+def decode_b64(value: str, label: str) -> bytes:
+    """Decode standard base64, naming the field and echoing the input on failure.
+
+    The stdlib's own messages ("Only base64 data is allowed", "Incorrect
+    padding") say nothing about which argument or what was sent (Fable
+    2026-12-10, text Finding 11).
+    """
+    try:
+        return base64.b64decode(value, validate=True)
+    except (ValueError, TypeError):
+        shown = (
+            value
+            if not isinstance(value, str) or len(value) <= 40
+            else value[:37] + "..."
+        )
+        raise ValueError(
+            f"{label} is not valid base64: got {shown!r}; expected standard "
+            "base64 (A-Z, a-z, 0-9, + and /, padded with = to a multiple of 4)"
+        ) from None
+
+
 def parse_packet(
     packet_hex: str | None,
     packet_text: str | None,
     packet_b64: str | None,
+    *,
+    label: str | None = None,
 ) -> bytes | str:
     """Resolve the three packet-input forms to a single value for ``detect``.
 
@@ -94,7 +117,8 @@ def parse_packet(
 
     Raises:
         ValueError: None of the three were supplied, or more than one
-            was supplied, or the encoding is malformed.
+            was supplied, or the encoding is malformed.  ``label`` (e.g.
+            ``"packets[2]"``) replaces the field name in that message.
     """
     supplied = [p for p in (packet_hex, packet_text, packet_b64) if p]
     if not supplied:
@@ -104,20 +128,21 @@ def parse_packet(
     if len(supplied) > 1:
         raise ValueError("packet_hex / packet_text / packet_b64 are mutually exclusive")
     if packet_b64 is not None:
-        try:
-            return base64.b64decode(packet_b64, validate=True)
-        except Exception as e:
-            raise ValueError(f"packet_b64 is not valid base64: {e}") from e
+        return decode_b64(packet_b64, label or "packet_b64")
     if packet_hex is not None:
+        name = label or "packet_hex"
         cleaned = _HEX_CLEAN.sub("", packet_hex)
         if not cleaned or len(cleaned) % 2 != 0:
             raise ValueError(
-                f"packet_hex must be an even-length hex string; got {packet_hex!r}"
+                f"{name} must be an even-length hex string; got {packet_hex!r}"
             )
         try:
             return bytes.fromhex(cleaned)
-        except ValueError as e:
-            raise ValueError(f"packet_hex contains non-hex characters: {e}") from e
+        except ValueError:
+            raise ValueError(
+                f"{name} is not a hex string: got {packet_hex!r} (after spaces, "
+                "commas, colons and 0x prefixes, only 0-9 and a-f may remain)"
+            ) from None
     # packet_text -- always a str by the supplied check above.
     assert packet_text is not None
     return packet_text

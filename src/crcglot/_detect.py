@@ -30,6 +30,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field, fields, replace
 from typing import TYPE_CHECKING, Iterator, Literal, TypeVar, cast
 
+from crcglot._validate import check_choice, check_encoding, text_to_bytes
 from crcglot.catalogue import ALGORITHMS, AlgorithmInfo, generic_crc
 from crcglot._terminators import MIN_TRAIL_FRAMES, common_terminators
 
@@ -624,7 +625,7 @@ def _parse_text(text: str, encoding: str) -> _ParsedText | None:
     )
     uppercase = any(c.isupper() for c in hex_str) or leader == "0X"
     return (
-        data_str.encode(encoding),
+        text_to_bytes(data_str, encoding),
         TextFormat(separator=sep, prefix=leader, uppercase=uppercase),
         len(hex_str),
         hex_str,
@@ -854,6 +855,9 @@ def detect(
     Raises:
         TypeError: ``packet`` mixes bytes-like and ``str`` entries, or
             isn't a valid packet / iterable.
+        ValueError: ``mode``, ``endian`` or ``encoding`` is not one of its
+            valid values (the message lists them), or a text packet cannot be
+            encoded in ``encoding``.
 
     Examples:
         >>> result = detect(b"123456789\\xcb\\xf4\\x39\\x26")
@@ -874,6 +878,9 @@ def detect(
         >>> m.algorithm, m.padding.info.name
         ('crc16-xmodem', 'crclink')
     """
+    check_choice("mode", mode, ("auto", "binary", "text", "hex"))
+    check_choice("endian", endian, ("big", "little", "both"))
+    check_encoding(encoding)
     packets = _normalize_packets(packet)
     if not packets:
         return DetectResult(matched=False)
@@ -896,8 +903,8 @@ def detect(
     # Hex pre-step.  Two modes route through here:
     #
     # - ``"hex"`` (explicit):  *require* every str packet to decode as
-    #   hex bytes.  Mixed bytes/str is a caller error; an undecodable
-    #   str returns no-match instead of falling through to text.
+    #   hex bytes.  Mixed bytes/str is a caller error, and so is an
+    #   undecodable str (it raises; it never falls through to text).
     # - ``"auto"`` (default):  *try* hex decoding for str packets and
     #   use the result only if every packet decodes AND the binary scan
     #   finds a CRC.  Otherwise fall back to the original str packets
@@ -922,8 +929,12 @@ def detect(
                     "string needs an even count"
                 )
         parsed = [_looks_like_hex(p) for p in packets if isinstance(p, str)]
-        if any(p is None for p in parsed):
-            return DetectResult(matched=False)
+        for p, got in zip(packets, parsed, strict=True):
+            if got is None:
+                raise ValueError(
+                    f"hex mode: {p!r} is not a hex byte string (after spaces, "
+                    "commas, colons and 0x prefixes, only 0-9 and a-f may remain)"
+                )
         decoded_bytes_explicit: list[Packet] = [p[0] for p in parsed if p is not None]
         hex_formats = [p[1] for p in parsed if p is not None]
         hex_format = _merge_formats(hex_formats) if hex_formats else None
@@ -1152,7 +1163,7 @@ def _packet_to_data_bytes(
         if parsed is not None:
             return parsed[0]
     # text (explicit, or auto-without-hex-shape)
-    return packet.encode(encoding)
+    return text_to_bytes(packet, encoding)
 
 
 def _detect_with_target_crc(

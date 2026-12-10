@@ -33,7 +33,9 @@ from crcglot import (
     reverse_packets,
     verify,
 )
+from crcglot._validate import text_to_bytes
 from crcglot._wire import (
+    decode_b64,
     algorithm_to_dict,
     detect_match_to_dict,
     parse_packet,
@@ -78,6 +80,25 @@ def _as_int(value: Any, field: str) -> int:
     )
 
 
+_CUSTOM_KEYS = ("width", "poly", "init", "refin", "refout", "xorout", "name", "desc")
+
+
+def _as_bool(value: Any, field: str) -> bool:
+    """Coerce a ``custom_params`` boolean field, refusing anything ambiguous.
+
+    JSON ``true`` / ``false`` is the norm; the strings ``"true"`` / ``"false"``
+    (and 1 / 0) are accepted because clients quote them.  Anything else is an
+    error: ``bool("maybe")`` is True (Fable 2026-12-10, text Finding 11).
+    """
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int) and value in (0, 1):
+        return bool(value)
+    if isinstance(value, str) and value.strip().lower() in ("true", "false", "1", "0"):
+        return value.strip().lower() in ("true", "1")
+    raise ValueError(f"custom_params[{field!r}] must be true or false; got {value!r}")
+
+
 def _parse_custom_params(cp: dict[str, Any]) -> AlgorithmInfo:
     """Validate a ``custom_params`` dict into an :class:`AlgorithmInfo`.
 
@@ -88,9 +109,21 @@ def _parse_custom_params(cp: dict[str, Any]) -> AlgorithmInfo:
     invalid parameter sets with the same message.
 
     Raises:
-        ValueError: ``width`` or ``poly`` missing, a numeric field
-            unparseable, or the engine rejects the parameter set.
+        ValueError: an unknown field (a misspelled ``xor_out`` used to be
+            ignored, giving a confident wrong CRC), ``width`` or ``poly``
+            missing, a numeric field unparseable, ``refin`` / ``refout`` not a
+            boolean (``"maybe"`` used to count as True), or the engine rejects
+            the parameter set.
     """
+    unknown = [k for k in cp if k not in _CUSTOM_KEYS]
+    if unknown:
+        close = difflib.get_close_matches(str(unknown[0]), _CUSTOM_KEYS, n=1)
+        hint = f"; did you mean {close[0]!r}?" if close else ""
+        raise ValueError(
+            f"custom_params has unknown field {unknown[0]!r}{hint} (valid: "
+            + ", ".join(_CUSTOM_KEYS)
+            + ")"
+        )
     missing = [k for k in ("width", "poly") if k not in cp]
     if missing:
         raise ValueError(
@@ -102,8 +135,8 @@ def _parse_custom_params(cp: dict[str, Any]) -> AlgorithmInfo:
         width=_as_int(cp["width"], "width"),
         poly=_as_int(cp["poly"], "poly"),
         init=_as_int(cp.get("init", 0), "init"),
-        refin=bool(cp.get("refin", False)),
-        refout=bool(cp.get("refout", False)),
+        refin=_as_bool(cp.get("refin", False), "refin"),
+        refout=_as_bool(cp.get("refout", False), "refout"),
         xorout=_as_int(cp.get("xorout", 0), "xorout"),
         desc=str(cp.get("desc", "")),
     )
@@ -241,6 +274,11 @@ def _verb_detect(
     elif packet_hex is not None and packet_text is None and packet_b64 is None:
         packet = packet_hex
         detect_mode = "hex"
+    elif not (packet_hex or packet_text or packet_b64):
+        raise ValueError(
+            "supply 'packets' (a list of frames; preferred) or one of "
+            "packet_hex / packet_text / packet_b64"
+        )
     else:
         packet = parse_packet(packet_hex, packet_text, packet_b64)
         detect_mode = "auto"
@@ -283,14 +321,11 @@ def _verb_identify_trailer(
     else:
         frames_in = []
         for i, p in enumerate(packets):
-            try:
-                raw = (
-                    parse_packet(None, None, p)
-                    if packet_format == "base64"
-                    else parse_packet(p, None, None)
-                )
-            except ValueError as e:
-                raise ValueError(f"packets[{i}]: {e}") from e
+            raw = (
+                parse_packet(None, None, p, label=f"packets[{i}]")
+                if packet_format == "base64"
+                else parse_packet(p, None, None, label=f"packets[{i}]")
+            )
             assert isinstance(raw, bytes)
             frames_in.append(raw)
     mode = "text" if packet_format == "text" else "binary"
@@ -331,14 +366,11 @@ def _verb_reverse(
     else:
         frames_in = []
         for i, p in enumerate(packets):
-            try:
-                raw = (
-                    parse_packet(None, None, p)
-                    if packet_format == "base64"
-                    else parse_packet(p, None, None)
-                )
-            except ValueError as e:
-                raise ValueError(f"packets[{i}]: {e}") from e
+            raw = (
+                parse_packet(None, None, p, label=f"packets[{i}]")
+                if packet_format == "base64"
+                else parse_packet(p, None, None, label=f"packets[{i}]")
+            )
             assert isinstance(raw, bytes)  # hex / base64 forms decode to bytes
             frames_in.append(raw)
 
@@ -440,12 +472,7 @@ def _verb_compute(
     if (data_text is None) == (data_b64 is None):
         raise ValueError("supply exactly one of data_text or data_b64")
     if data_b64 is not None:
-        import base64 as _b64
-
-        try:
-            raw = _b64.b64decode(data_b64, validate=True)
-        except Exception as e:
-            raise ValueError(f"data_b64 not valid base64: {e}") from e
+        raw = decode_b64(data_b64, "data_b64")
         crc = encode_int(raw, info)
     else:
         assert data_text is not None
@@ -472,17 +499,12 @@ def _verb_compute_many(
         raise ValueError("supply exactly one of data_texts or data_b64s")
 
     if data_b64s is not None:
-        import base64 as _b64
-
         buffers: list[bytes] = []
         for i, item in enumerate(data_b64s):
-            try:
-                buffers.append(_b64.b64decode(item, validate=True))
-            except Exception as e:
-                raise ValueError(f"data_b64s[{i}] not valid base64: {e}") from e
+            buffers.append(decode_b64(item, f"data_b64s[{i}]"))
     else:
         assert data_texts is not None
-        buffers = [t.encode(encoding) for t in data_texts]
+        buffers = [text_to_bytes(t, encoding) for t in data_texts]
 
     results = generic_crc_many(buffers, a)
     hex_w = (a.width + 3) // 4
@@ -515,10 +537,7 @@ def _verb_encode(
     if data_b64 is not None:
         import base64 as _b64
 
-        try:
-            raw = _b64.b64decode(data_b64, validate=True)
-        except Exception as e:
-            raise ValueError(f"data_b64 not valid base64: {e}") from e
+        raw = decode_b64(data_b64, "data_b64")
         packet = encode(raw, info, endianness=crc_byte_order)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # encode validates the value
         crc_int = encode_int(raw, info)
         return {

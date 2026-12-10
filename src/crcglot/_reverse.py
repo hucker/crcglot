@@ -57,6 +57,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from typing import Literal, cast
 
+from crcglot._validate import check_choice, check_encoding
 from crcglot.catalogue import ALGORITHMS, AlgorithmInfo, Crc, _reflect, generic_crc
 from crcglot._trailers import TrailerResult, _identify_trailer_pairs
 from crcglot._detect import _looks_like_hex, _parse_text, _read_hex_crc
@@ -1122,7 +1123,8 @@ def reverse_packets(
     Raises:
         ValueError: ``packets`` is empty, mixes shapes, a pair is not
             ``(bytes, int)``, a binary packet is too short for the given
-            ``crc_bytes``, or a text frame isn't ``"data <sep> hexcrc"``.
+            ``crc_bytes``, a text frame isn't ``"data <sep> hexcrc"``, or
+            ``crc_byte_order`` / ``encoding`` is not a valid value.
 
     Examples:
         >>> from crcglot import Crc, generic_crc, reverse_packets
@@ -1139,6 +1141,8 @@ def reverse_packets(
         >>> reverse_packets(pairs, std_algo_only=False).info.poly
         4129
     """
+    check_choice("crc_byte_order", crc_byte_order, ("big", "little", "both"))
+    check_encoding(encoding)
     items = list(packets)
     if not items:
         raise ValueError("reverse_packets() needs at least one packet")

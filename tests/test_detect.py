@@ -326,14 +326,13 @@ class TestHexTextInput:
         )
 
     def test_explicit_hex_mode_rejects_non_hex(self) -> None:
-        # Arrange -- ``mode="hex"`` must NOT fall back to text mode
-        # when the input doesn't decode as hex bytes.
-        # Act
-        result = detect("hello world this is not hex", mode="hex")
-        # Assert
-        assert not result.matched, (
-            f"mode='hex' on non-hex input should not match: {result}"
-        )
+        """``mode="hex"`` must not fall back to text, and non-hex input is a
+        caller error, not a quiet no-match: ``crcglot detect --hex zz11``
+        answered "No match." where reverse said "invalid hex string"
+        (Fable 2026-12-10, text Finding 11)."""
+        # Act + Assert
+        with pytest.raises(ValueError, match="is not a hex byte string"):
+            detect("hello world this is not hex", mode="hex")
 
     def test_explicit_hex_mode_on_bytes_raises(self) -> None:
         # Act / Assert -- bytes input + mode="hex" is a caller error; the message

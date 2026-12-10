@@ -25,6 +25,8 @@ from typing import Literal
 
 import pytest
 
+from crcglot import UnknownAlgorithmError
+
 from crcglot import (
     ALGORITHMS,
     LANGUAGES,
@@ -151,9 +153,12 @@ class TestGenerateJava:
             with pytest.raises(ValueError, match="slice-by-8 needs width 32 or 64"):
                 generate_java(name, variant="slice8")
 
-    def test_unknown_algorithm(self):
-        # Assert
-        assert generate_java("nonexistent") is None, "unknown name returns None"
+    def test_unknown_algorithm_raises_with_a_suggestion(self):
+        """It returned None, so ``header, source = ...`` failed with a
+        TypeError far from the typo (Fable 2026-12-10, text Finding 11)."""
+        # Act + Assert
+        with pytest.raises(UnknownAlgorithmError, match="did you mean"):
+            generate_java("crc99")
 
     def test_refout_ne_refin_emits_reflection(self):
         # Arrange -- a synthetic algorithm where refout != refin (no
@@ -237,7 +242,10 @@ class TestCombineJava:
 def _java_batch_cases() -> list[tuple[str, _Variant]]:
     cases: list[tuple[str, _Variant]] = []
     for name in sorted(ALGORITHMS.keys()):
-        variants: list[_Variant] = ["bitwise", "table"]
+        variants: list[_Variant] = ["bitwise"]
+        # Table needs width >= 8; the generators refuse it below that.
+        if ALGORITHMS[name].width >= 8:
+            variants.append("table")
         if ALGORITHMS[name].width in (32, 64):
             variants.append("slice8")
         for v in variants:

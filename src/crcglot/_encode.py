@@ -12,6 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from crcglot._validate import check_choice, text_to_bytes
 from crcglot.catalogue import ALGORITHMS, Crc, generic_crc, unknown_algorithm_error
 from crcglot.exceptions import MixedFormatError
 
@@ -93,12 +94,21 @@ def encode(
         CRC encoded per ``endianness``.
 
     Raises:
-        ValueError: ``algorithm`` is not in the catalogue.
+        TypeError: ``data`` is not bytes-like (``str`` goes to
+            :func:`encode_text`).
+        ValueError: ``algorithm`` is not in the catalogue, or ``endianness``
+            is not ``"big"`` / ``"little"``.
 
     Examples:
         >>> encode(b"123456789", "crc32").hex()
         '313233343536373839cbf43926'
     """
+    if not isinstance(data, (bytes, bytearray, memoryview)):
+        hint = (
+            " -- use encode_text() for a text packet" if isinstance(data, str) else ""
+        )
+        raise TypeError(f"encode needs bytes; got {type(data).__name__}{hint}")
+    check_choice("endianness", endianness, ("big", "little"))
     algo = _lookup(algorithm)
     data_bytes = bytes(data)
     crc = generic_crc(data_bytes, algo)
@@ -143,7 +153,10 @@ def encode_text(
         The formatted text packet.
 
     Raises:
-        ValueError: ``algorithm`` is not in the catalogue.
+        TypeError: ``data`` is not a ``str`` (bytes go to :func:`encode`).
+        ValueError: ``algorithm`` is not in the catalogue, ``endianness`` is
+            not ``"big"`` / ``"little"``, ``encoding`` is unknown or cannot
+            hold ``data``, or ``fmt`` uses a placeholder other than the four.
 
     Examples:
         >>> encode_text("123456789", "crc32")
@@ -151,8 +164,16 @@ def encode_text(
         >>> encode_text("123456789", "crc32", leader="0X", uppercase=True)
         '123456789 0XCBF43926'
     """
+    if not isinstance(data, str):
+        hint = (
+            " -- use encode() for a binary packet"
+            if isinstance(data, (bytes, bytearray))
+            else ""
+        )
+        raise TypeError(f"encode_text needs str; got {type(data).__name__}{hint}")
+    check_choice("endianness", endianness, ("big", "little"))
     algo = _lookup(algorithm)
-    data_bytes = data.encode(encoding)
+    data_bytes = text_to_bytes(data, encoding)
     crc = generic_crc(data_bytes, algo)
     hex_chars = (algo.width + 3) // 4  # ceil: CRC-15 -> 4 nibbles
     if endianness == "big":
@@ -162,7 +183,20 @@ def encode_text(
         crc_hex = crc.to_bytes(w, "little").hex()
     if uppercase:
         crc_hex = crc_hex.upper()
-    return fmt.format(data=data, sep=sep, leader=leader, crc=crc_hex)
+    try:
+        return fmt.format(data=data, sep=sep, leader=leader, crc=crc_hex)
+    except (KeyError, IndexError, ValueError) as e:
+        what = (
+            f"unknown placeholder {{{e.args[0]}}}"
+            if isinstance(e, KeyError)
+            else "a positional placeholder"
+            if isinstance(e, IndexError)
+            else str(e)
+        )
+        raise ValueError(
+            f"fmt {fmt!r} is not a usable template ({what}); it may use "
+            "{data}, {sep}, {leader} and {crc}, and '{{' / '}}' for a literal brace"
+        ) from None
 
 
 def encode_match(
@@ -309,7 +343,9 @@ def encode_int(
         The CRC value as a non-negative ``int``.
 
     Raises:
-        ValueError: ``algorithm`` is not in the catalogue.
+        TypeError: ``data`` is neither ``str`` nor bytes-like.
+        ValueError: ``algorithm`` is not in the catalogue, or ``encoding`` is
+            unknown or cannot hold ``data``.
 
     Examples:
         >>> hex(encode_int(b"123456789", "crc32"))
@@ -317,8 +353,10 @@ def encode_int(
     """
     algo = _lookup(algorithm)
     if isinstance(data, str):
-        data = data.encode(encoding)
-    return generic_crc(bytes(data), algo)
+        data = text_to_bytes(data, encoding)
+    # generic_crc refuses a non-bytes value; bytes(123) would have silently
+    # meant 123 zero bytes (Fable 2026-12-10, text Finding 11).
+    return generic_crc(data, algo)
 
 
 def compute(
@@ -345,7 +383,9 @@ def compute(
         The CRC value as a non-negative ``int``.
 
     Raises:
-        ValueError: ``algorithm`` is a name not in the catalogue.
+        TypeError: ``data`` is neither ``str`` nor bytes-like.
+        ValueError: ``algorithm`` is a name not in the catalogue, or
+            ``encoding`` is unknown or cannot hold ``data``.
 
     Examples:
         >>> from crcglot import compute
@@ -408,9 +448,11 @@ def verify(
         field -- comparing them shows *how* a bad frame is wrong.
 
     Raises:
-        ValueError: ``algorithm`` is not in the catalogue, ``packet`` is too
-            short / not a ``"data <sep> hexcrc"`` text frame, or a little-endian
-            reading was asked of an odd-nibble hex field.
+        TypeError: ``packet`` is neither ``str`` nor bytes-like.
+        ValueError: ``algorithm`` is not in the catalogue, ``endianness`` is
+            not ``"big"`` / ``"little"``, ``packet`` is too short / not a
+            ``"data <sep> hexcrc"`` text frame, or a little-endian reading was
+            asked of an odd-nibble hex field.
 
     Examples:
         >>> from crcglot import encode, verify
@@ -422,6 +464,9 @@ def verify(
         >>> verify("123456789 cbf43926", "crc32").valid
         True
     """
+    check_choice("endianness", endianness, ("big", "little"))
+    if not isinstance(packet, (str, bytes, bytearray, memoryview)):
+        raise TypeError(f"verify needs bytes or str; got {type(packet).__name__}")
     algo = _lookup(algorithm)
     if isinstance(packet, str):
         from crcglot._detect import _parse_text, _read_hex_crc

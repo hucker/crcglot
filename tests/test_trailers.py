@@ -202,7 +202,7 @@ class TestRegistry:
         assert info.width == 8, f"lrc8 width should be 8, got {info.width}"
 
     def test_unknown_raises_keyerror(self):
-        with pytest.raises(KeyError):
+        with pytest.raises(KeyError, match="valid: "):
             trailer_info("not-a-checksum")
 
     def test_registry_widths_are_byte_aligned(self):

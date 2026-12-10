@@ -162,11 +162,15 @@ class Crc:
         xorout: XOR applied to the final CRC value.
 
     Raises:
-        ValueError: ``width`` is outside 1..64.  Validated here so every compute
+        TypeError: ``width`` / ``poly`` / ``init`` / ``xorout`` is not an
+            ``int``, or ``refin`` / ``refout`` is not a ``bool`` (a string such
+            as ``"0x07"`` or ``"false"`` would otherwise reach the engine).
+        ValueError: ``width`` is outside 1..64, or ``poly`` / ``init`` /
+            ``xorout`` does not fit the width.  Validated here so every compute
             entry point that speaks ``Crc`` (:func:`generic_crc`,
             :func:`generic_crc_many`, :func:`crcglot.encode_int`,
-            :meth:`crcglot.CrcStream.from_info`) rejects a bad width identically,
-            with the same message :func:`custom_algorithm` already raises.
+            :meth:`crcglot.CrcStream.from_info`) rejects bad parameters
+            identically, with the same messages :func:`custom_algorithm` raises.
 
     Examples:
         >>> from crcglot import Crc, generic_crc
@@ -184,6 +188,28 @@ class Crc:
     xorout: int
 
     def __post_init__(self) -> None:
+        # Types first: a str width or poly used to fail inside the range check
+        # as "'<=' not supported between 'int' and 'str'", and a str refin was
+        # truthy (Fable 2026-12-10, text Finding 11).
+        for field_name in ("width", "poly", "init", "xorout"):
+            value = getattr(self, field_name)
+            if isinstance(value, bool) or not isinstance(value, int):
+                hint = (
+                    f" (write {value} without quotes, or int({value!r}, 0))"
+                    if isinstance(value, str)
+                    else ""
+                )
+                raise TypeError(
+                    f"{field_name} must be an int; got {type(value).__name__} "
+                    f"{value!r}{hint}"
+                )
+        for field_name in ("refin", "refout"):
+            value = getattr(self, field_name)
+            if not isinstance(value, bool):
+                raise TypeError(
+                    f"{field_name} must be a bool (True / False); got "
+                    f"{type(value).__name__} {value!r}"
+                )
         # The value object's self-checks.  Without the width bound the direct
         # Crc-to-engine path is unguarded: a width above 64 overflows the
         # engine's uint64 state and returns a wrong value silently, and a width
@@ -206,6 +232,24 @@ class Crc:
                 )
 
 
+def _require_crc(crc: object, func: str) -> None:
+    """Refuse anything but a :class:`Crc`, naming the call to use for a name.
+
+    Passing a catalogue name is the likeliest mistake (the README introduces
+    ``generic_crc(data, crc)``), and it used to surface as an
+    ``AttributeError`` on ``.width`` (Fable 2026-12-10, text Finding 11).
+    """
+    if isinstance(crc, Crc):
+        return
+    if isinstance(crc, str):
+        raise TypeError(
+            f"{func} takes a Crc, not an algorithm name; got {crc!r} -- pass "
+            f"ALGORITHMS[{crc!r}], or use crcglot.compute(data, {crc!r}), which "
+            "takes a name"
+        )
+    raise TypeError(f"{func} takes a Crc (or AlgorithmInfo); got {type(crc).__name__}")
+
+
 def _as_byte_data(
     data: bytes | bytearray | memoryview,
 ) -> bytes | bytearray | memoryview:
@@ -218,12 +262,23 @@ def _as_byte_data(
     engine-dependent behavior (the C extension refuses it, the pure-Python loop
     would silently accept it, and neither would agree with the other on a
     multi-byte item format).  A non-buffer type gets ``memoryview()``'s own
-    "a bytes-like object is required" TypeError on every path, not just the C
-    one.
+    one friendly TypeError on every path, not just the C one; ``str`` gets a
+    pointer at the text-taking entry points.
     """
     if isinstance(data, (bytes, bytearray)):
         return data
-    view = data if isinstance(data, memoryview) else memoryview(data)
+    if isinstance(data, str):
+        raise TypeError(
+            "data must be bytes-like; got str -- encode it first "
+            "(text.encode('utf-8')), or use crcglot.compute(), which takes text"
+        )
+    try:
+        view = data if isinstance(data, memoryview) else memoryview(data)
+    except TypeError:
+        raise TypeError(
+            "data must be bytes-like (bytes, bytearray or memoryview); got "
+            f"{type(data).__name__}"
+        ) from None
     if not view.c_contiguous:
         raise ValueError(
             "data memoryview is not C-contiguous; pass a contiguous view "
@@ -282,6 +337,11 @@ def generic_crc(data: bytes | bytearray | memoryview, crc: Crc) -> int:
     Returns:
         Computed CRC value.
 
+    Raises:
+        TypeError: ``crc`` is not a :class:`Crc` (pass a catalogue name to
+            :func:`crcglot.compute` instead), or ``data`` is not bytes-like.
+        ValueError: ``data`` is a memoryview that is not C-contiguous.
+
     Examples:
         >>> from crcglot import Crc, generic_crc
         >>> spec = Crc(width=16, poly=0x8005, init=0xFFFF,
@@ -289,6 +349,7 @@ def generic_crc(data: bytes | bytearray | memoryview, crc: Crc) -> int:
         >>> hex(generic_crc(b"123456789", spec))
         '0x4b37'
     """
+    _require_crc(crc, "generic_crc")
     data = _as_byte_data(data)
     width, poly, init = crc.width, crc.poly, crc.init
     refin, refout, xorout = crc.refin, crc.refout, crc.xorout
@@ -325,6 +386,11 @@ def generic_crc_many(
     Returns:
         One CRC value per buffer, in the same order.
 
+    Raises:
+        TypeError: ``crc`` is not a :class:`Crc` (pass a catalogue name to
+            :func:`crcglot.compute` instead), or ``data`` is not bytes-like.
+        ValueError: ``data`` is a memoryview that is not C-contiguous.
+
     Examples:
         >>> from crcglot import Crc
         >>> crc32 = Crc(width=32, poly=0x04C11DB7, init=0xFFFFFFFF,
@@ -332,6 +398,7 @@ def generic_crc_many(
         >>> generic_crc_many([b"123456789", b""], crc32)
         [3421780262, 0]
     """
+    _require_crc(crc, "generic_crc_many")
     normalized = [_as_byte_data(b) for b in buffers]
     width, poly, init = crc.width, crc.poly, crc.init
     refin, refout, xorout = crc.refin, crc.refout, crc.xorout

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from crcglot.exceptions import unknown_name_error
 from .base import CommentStyle, PlainStyle
 from .docfx import DocfxStyle
 from .doxygen import DoxygenStyle
@@ -114,26 +115,31 @@ def languages_for_style(style: str) -> frozenset[str]:
     """The languages ``style`` renders correctly for.
 
     Raises:
-        KeyError: Unknown style.
+        UnknownNameError: Unknown style (also a ``ValueError`` and a
+            ``KeyError``).  The message lists the styles.
 
     Examples:
         >>> sorted(languages_for_style("doxygen"))
         ['c', 'csharp', 'java']
     """
-    return _BY_NAME[style].languages
+    return style_info(style).languages
 
 
 def style_info(style: str) -> StyleInfo:
     """Display metadata (name / label / description / languages) for one style.
 
     Raises:
-        KeyError: Unknown style.
+        UnknownNameError: Unknown style (also a ``ValueError`` and a
+            ``KeyError``).  The message lists the styles.
 
     Examples:
         >>> style_info("google").label
         'Google'
     """
-    return _info(_BY_NAME[style])
+    try:
+        return _info(_BY_NAME[style])
+    except (KeyError, TypeError):
+        raise unknown_name_error("comment style", style, _BY_NAME) from None
 
 
 def comment_styles_for_language(language: str) -> tuple[StyleInfo, ...]:

@@ -21,6 +21,8 @@ Examples:
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 
 class CrcglotError(Exception):
     """Base class for every error crcglot raises deliberately."""
@@ -71,3 +73,49 @@ class UnknownParamError(CrcglotError, TypeError):
     keyword argument.  The message suggests a close match when one exists and
     lists the verb's valid parameters.
     """
+
+
+class UnknownNameError(CrcglotError, ValueError, KeyError):
+    """A name is not in one of crcglot's small, closed vocabularies.
+
+    Raised by :func:`crcglot.variant_info`, :func:`crcglot.naming_info`,
+    :func:`crcglot.format_info`, :func:`crcglot.trailer_info` and
+    :func:`crcglot.comments.style_info`.  The message suggests a close match
+    when there is one and lists the vocabulary.  A ``ValueError`` like the
+    other lookup errors, and still a ``KeyError``, which these lookups raised
+    before, so an existing ``except KeyError`` keeps working.
+    """
+
+    # KeyError's own __str__ repr-quotes the message; show it as written.
+    __str__ = BaseException.__str__
+
+
+def unknown_name_error(
+    kind: str, name: object, vocabulary: Iterable[str], *, note: str = ""
+) -> UnknownNameError:
+    """Build the :class:`UnknownNameError` for a miss in a closed vocabulary.
+
+    Args:
+        kind: What the vocabulary holds, singular (``"variant"``).
+        name: The value the caller passed, echoed in the message.
+        vocabulary: Every valid name, in display order.
+        note: An optional extra sentence, e.g. for a name from a
+            neighbouring vocabulary.
+
+    Returns:
+        The error, for the caller to raise (``raise ... from None``).
+
+    Examples:
+        >>> str(unknown_name_error("variant", "fsat", ["bitwise", "table", "slice8"]))
+        "unknown variant 'fsat'; valid: 'bitwise', 'table', 'slice8'"
+        >>> str(unknown_name_error("naming convention", "kamel", ["snake", "camel"]))
+        "unknown naming convention 'kamel'; did you mean 'camel'?  valid: 'snake', 'camel'"
+    """
+    import difflib
+
+    vocab = list(vocabulary)
+    close = difflib.get_close_matches(name, vocab, n=1) if isinstance(name, str) else []
+    hint = f"; did you mean {close[0]!r}?  valid: " if close else "; valid: "
+    listed = ", ".join(repr(v) for v in vocab)
+    tail = f".  {note}" if note else ""
+    return UnknownNameError(f"unknown {kind} {name!r}{hint}{listed}{tail}")

@@ -27,6 +27,7 @@ from functools import cached_property
 from importlib import import_module
 from typing import TYPE_CHECKING, Callable, Literal, cast
 
+from crcglot.exceptions import unknown_name_error
 from crcglot._helpers import _func_name, _join_naming
 from crcglot.catalogue import (
     ALGORITHMS,
@@ -107,13 +108,18 @@ def variant_info(variant: str) -> VariantInfo:
     one canonical label/description instead of hardcoding their own.
 
     Raises:
-        KeyError: Unknown variant.
+        UnknownNameError: Unknown variant (also a ``ValueError`` and a
+            ``KeyError``).  The message lists the variants.
 
     Examples:
         >>> variant_info("bitwise").name
         'bitwise'
     """
-    return _VARIANT_INFO[variant]
+    try:
+        return _VARIANT_INFO[variant]
+    except (KeyError, TypeError):
+        note = "'auto' is a request, not a variant" if variant == "auto" else ""
+        raise unknown_name_error("variant", variant, VARIANT_ORDER, note=note) from None
 
 
 NAMING_ORDER: tuple[str, ...] = ("snake", "camel", "pascal")
@@ -172,13 +178,17 @@ def naming_info(naming: str) -> NamingInfo:
     so UIs read one canonical label/description instead of hardcoding their own.
 
     Raises:
-        KeyError: Unknown naming convention.
+        UnknownNameError: Unknown naming convention (also a ``ValueError``
+            and a ``KeyError``).  The message lists the conventions.
 
     Examples:
         >>> naming_info("camel").name
         'camel'
     """
-    return _NAMING_INFO[naming]
+    try:
+        return _NAMING_INFO[naming]
+    except (KeyError, TypeError):
+        raise unknown_name_error("naming convention", naming, NAMING_ORDER) from None
 
 
 def naming_convention_for(language: str, naming: str) -> str:

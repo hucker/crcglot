@@ -23,6 +23,8 @@ from typing import Literal
 
 import pytest
 
+from crcglot import UnknownAlgorithmError
+
 from crcglot import (
     ALGORITHMS,
     AlgorithmInfo,
@@ -77,11 +79,12 @@ class TestGenerateTypeScript:
         assert "0x4B37" in code, "check value embedded"
         assert f"{names['self_test']}(): boolean" in code, "self_test signature"
 
-    def test_unknown_algorithm(self):
-        # Assert
-        assert generate_typescript("nonexistent") is None, (
-            "unknown algorithm returns None"
-        )
+    def test_unknown_algorithm_raises_with_a_suggestion(self):
+        """It returned None, so ``header, source = ...`` failed with a
+        TypeError far from the typo (Fable 2026-12-10, text Finding 11)."""
+        # Act + Assert
+        with pytest.raises(UnknownAlgorithmError, match="did you mean"):
+            generate_typescript("crc99")
 
     def test_crc32_uses_number(self):
         # Act
@@ -360,8 +363,16 @@ class TestGeneratedTypeScriptStreaming:
     closes that gap to parity with C / Rust / Go / C# / VHDL.
     """
 
-    @pytest.mark.parametrize("variant", ["bitwise", "table"])
-    @pytest.mark.parametrize("name", sorted(ALGORITHMS.keys()))
+    @pytest.mark.parametrize(
+        ("name", "variant"),
+        [
+            pytest.param(n, v, id=f"{n}-{v}")
+            for n in sorted(ALGORITHMS)
+            for v in ("bitwise", "table")
+            # Table needs width >= 8; the generators refuse it below that.
+            if v == "bitwise" or ALGORITHMS[n].width >= 8
+        ],
+    )
     def test_split_streaming_matches_check(self, name, variant, tmp_path):
         # Arrange
         algo = ALGORITHMS[name]
@@ -442,7 +453,10 @@ def _ts_batch_cases() -> list[tuple[str, _Variant]]:
     cases: list[tuple[str, _Variant]] = []
     for name in sorted(ALGORITHMS.keys()):
         width = ALGORITHMS[name].width
-        variants: list[_Variant] = ["bitwise", "table"]
+        variants: list[_Variant] = ["bitwise"]
+        # Table needs width >= 8; the generators refuse it below that.
+        if ALGORITHMS[name].width >= 8:
+            variants.append("table")
         if width in (32, 64):
             variants.append("slice8")
         for v in variants:

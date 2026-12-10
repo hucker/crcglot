@@ -183,7 +183,7 @@ def test_query_api_round_trips_with_resolution() -> None:
 def test_languages_for_style_unknown_raises() -> None:
     """An unknown style name is a KeyError from languages_for_style."""
     # Act / Assert
-    with pytest.raises(KeyError):
+    with pytest.raises(KeyError, match="valid: "):
         languages_for_style("nope")
 
 

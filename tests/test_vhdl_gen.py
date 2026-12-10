@@ -21,6 +21,8 @@ import subprocess
 
 import pytest
 
+from crcglot import UnknownAlgorithmError
+
 from crcglot import ALGORITHMS, generate_vhdl
 
 
@@ -95,9 +97,12 @@ class TestGenerateVhdl:
             f"{name}: self_test no longer checks the check golden"
         )
 
-    def test_unknown_algorithm(self):
-        # Assert
-        assert generate_vhdl("nonexistent") is None, "unknown algorithm returns None"
+    def test_unknown_algorithm_raises_with_a_suggestion(self):
+        """It returned None, so ``header, source = ...`` failed with a
+        TypeError far from the typo (Fable 2026-12-10, text Finding 11)."""
+        # Act + Assert
+        with pytest.raises(UnknownAlgorithmError, match="did you mean"):
+            generate_vhdl("crc99")
 
     def test_table_variant_rejected(self):
         # Act / Assert -- VHDL ships bitwise only; variant='table' raises

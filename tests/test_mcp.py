@@ -429,7 +429,7 @@ class TestCrcDetect:
 
     def test_no_packet_form_supplied_rejected(self):
         # Assert
-        with pytest.raises(Exception, match="must supply exactly one"):
+        with pytest.raises(Exception, match="supply 'packets'"):
             _call("crc_detect", {})
 
     def test_text_packet_form(self):

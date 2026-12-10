@@ -46,6 +46,8 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Callable
 
+from crcglot._validate import check_choice, check_encoding
+from crcglot.exceptions import unknown_name_error
 from crcglot._detect import (
     Endianness,
     EndianSelector,
@@ -381,7 +383,9 @@ def trailer_info(name: str) -> TrailerInfo:
         The :class:`TrailerInfo` record.
 
     Raises:
-        KeyError: ``name`` is not a known trailer algorithm.
+        UnknownNameError: ``name`` is not a known trailer algorithm (also a
+            ``ValueError`` and a ``KeyError``).  The message lists them, and
+            says so when ``name`` is a CRC from the catalogue instead.
 
     Examples:
         >>> from crcglot import trailer_info
@@ -390,7 +394,19 @@ def trailer_info(name: str) -> TrailerInfo:
         >>> trailer_info("sha256").kind
         'digest'
     """
-    return TRAILERS[name]
+    try:
+        return TRAILERS[name]
+    except (KeyError, TypeError):
+        from crcglot.catalogue import ALGORITHMS
+
+        note = (
+            f"{name!r} is a CRC: see crcglot.ALGORITHMS"
+            if isinstance(name, str) and name in ALGORITHMS
+            else ""
+        )
+        raise unknown_name_error(
+            "trailer algorithm", name, TRAILERS, note=note
+        ) from None
 
 
 # ---------------------------------------------------------------------------
@@ -591,6 +607,10 @@ def identify_trailer(
         A :class:`TrailerResult`, truthy on match, with ``frames_agreed`` set
         to the number of packets that corroborated.
 
+    Raises:
+        ValueError: ``mode``, ``endian`` or ``encoding`` is not one of its
+            valid values; the message lists them.
+
     Examples:
         >>> from crcglot import identify_trailer
         >>> data = b"123456789"
@@ -602,6 +622,9 @@ def identify_trailer(
         >>> identify_trailer(frame).name
         'sha256'
     """
+    check_choice("mode", mode, ("auto", "binary", "text", "hex"))
+    check_choice("endian", endian, ("big", "little", "both"))
+    check_encoding(encoding)
     packets = _normalize_packets(packet)
     if not packets:
         return TrailerResult(matched=False)

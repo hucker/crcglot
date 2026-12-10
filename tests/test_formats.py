@@ -149,7 +149,7 @@ class TestFormRegistry:
 
     def test_unknown_form_raises_keyerror(self):
         # Act / Assert
-        with pytest.raises(KeyError):
+        with pytest.raises(KeyError, match="valid: "):
             format_info("nonesuch")
 
 

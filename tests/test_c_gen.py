@@ -26,6 +26,8 @@ from typing import Literal
 
 import pytest
 
+from crcglot import UnknownAlgorithmError
+
 from crcglot import (
     ALGORITHMS,
     LANGUAGES,
@@ -91,9 +93,12 @@ class TestGenerateC:
         assert "crc16_modbus_self_test" in source, "source defines self_test"
         assert "0x4B37" in source, "self_test asserts the canonical check value"
 
-    def test_unknown_algorithm(self):
-        # Assert
-        assert generate_c("nonexistent") is None, "unknown algorithm should return None"
+    def test_unknown_algorithm_raises_with_a_suggestion(self):
+        """It returned None, so ``header, source = ...`` failed with a
+        TypeError far from the typo (Fable 2026-12-10, text Finding 11)."""
+        # Act + Assert
+        with pytest.raises(UnknownAlgorithmError, match="did you mean"):
+            generate_c("crc99")
 
     def test_crc8_uses_uint8(self):
         # Act
@@ -567,8 +572,16 @@ class TestGeneratedCStreaming:
     """Verify the C streaming triple (init / update / finalize) satisfies
     the splittability invariant against the reveng check value."""
 
-    @pytest.mark.parametrize("variant", ["bitwise", "table"])
-    @pytest.mark.parametrize("name", sorted(ALGORITHMS.keys()))
+    @pytest.mark.parametrize(
+        ("name", "variant"),
+        [
+            pytest.param(n, v, id=f"{n}-{v}")
+            for n in sorted(ALGORITHMS)
+            for v in ("bitwise", "table")
+            # Table needs width >= 8; the generators refuse it below that.
+            if v == "bitwise" or ALGORITHMS[n].width >= 8
+        ],
+    )
     def test_split_streaming_matches_check(self, name, variant, tmp_path):
         # Arrange
         algo = ALGORITHMS[name]
@@ -761,7 +774,10 @@ def _c_batch_cases() -> list[tuple[str, _CVariant]]:
     """(name, variant) for every algorithm x supported C variant."""
     cases: list[tuple[str, _CVariant]] = []
     for name in sorted(ALGORITHMS.keys()):
-        variants: list[_CVariant] = ["bitwise", "table"]
+        variants: list[_CVariant] = ["bitwise"]
+        # Table needs width >= 8; the generators refuse it below that.
+        if ALGORITHMS[name].width >= 8:
+            variants.append("table")
         if ALGORITHMS[name].width in (32, 64):
             variants.append("slice8")
         for v in variants:
