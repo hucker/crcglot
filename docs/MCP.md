@@ -102,11 +102,11 @@ Every candidate reports `form` -- the input representation the CRC was found in:
 
 [det]: ../src/crcglot/_detect.py
 
-### `crc_reverse(packets, crc_bytes=None, crc_byte_order="big", packet_format="hex", ...)`
+### `crc_reverse(packets, crc_bytes=None, crc_byte_order="both", packet_format="hex", ...)`
 
 Recover the parameters of an **unknown / custom** CRC from captured packets: the recovery counterpart to `crc_detect`, which only identifies CRCs already in the catalogue.  Use it when a device's CRC isn't any known algorithm.  Takes the **same packet shape as `crc_detect`**: whole frames with the CRC as the trailing field.
 
-`packets` is a list of frames; `packet_format` selects the encoding: `hex` (default, any common formatting tolerated), `base64`, or `text` for a `data <sep> hexcrc` line (the trailing hex CRC is peeled structurally, the same way `crc_detect` reads it; handy for log lines / NMEA-style frames).  Supply several **varied** frames: varied in *content* (so the polynomial converges) and in *length* (to separate `init` from `xorout`); ~6+ is typical, more is better.  `crc_bytes` is the trailing field size for binary frames (null auto-detects it; largest consistent cut wins; ignored for text, where the hex field is already delimited); `crc_byte_order` is `big` / `little` / `both`.  Fix any known parameter (`width` / `refin` / `refout` / `poly` / `init` / `xorout`) to reduce how many frames are needed.
+`packets` is a list of frames; `packet_format` selects the encoding: `hex` (default, any common formatting tolerated), `base64`, or `text` for a `data <sep> hexcrc` line (the trailing hex CRC is peeled structurally, the same way `crc_detect` reads it; handy for log lines / NMEA-style frames).  Supply several **varied** frames: varied in *content* (so the polynomial converges) and in *length* (to separate `init` from `xorout`); ~6+ is typical, more is better.  `crc_bytes` is the trailing field size for binary frames (null auto-detects it; largest consistent cut wins; ignored for text, where the hex field is already delimited); `crc_byte_order` is `both` (the default: big-endian first, then little-endian at each size), `big`, or `little`.  Fix any known parameter (`width` / `refin` / `refout` / `poly` / `init` / `xorout`) to reduce how many frames are needed.
 
 Frames captured off a serial link usually keep the transport's delimiter, and those bytes land *after* the CRC, which moves the field being looked for.  You do not have to strip them: the frames are tried exactly as given first, and only if that finds nothing is a trailing delimiter reconsidered (from three frames up, and only for a delimiter that appears in the `TERMINATORS` registry **and** ends every frame).  Trying as-given first is what keeps the opposite layout working, the `STX payload ETX BCC` framings where the delimiter is covered by the CRC.  When a delimiter is set aside, `note` says which one and that it is not covered by the CRC, which is a fact about the frame layout you need to build the other end.  Below three frames `note` instead names the delimiter it saw and how many more frames (with **different** payloads) would let it test.
 
@@ -206,7 +206,7 @@ The case where the judgment/arithmetic split matters most: recovering *unknown* 
 
 > **You:** I captured these frames from a serial link.  Last two bytes look like a CRC but nothing standard matches: `5057523a31322e3430569771`, `544d503a34382e31433d4d`, `52504d3a303031343530da2e`, `5354413a4f4bea3b`
 >
-> **Claude** *(calls `crc_detect`)*: No catalogue algorithm matches, and it's not a common non-CRC trailer (checksum or digest) either; this is a custom CRC.  *(calls `crc_reverse`)*  Four frames aren't enough to pin the polynomial: I need a few more captures, ideally including two or more of the **same length** with different content.
+> **Claude** *(calls `crc_detect`)*: No catalogue algorithm matches, and it's not a common non-CRC trailer (checksum or digest) either; this is a custom CRC.  *(calls `crc_reverse`)*  Four frames aren't enough to pin it down.  The tool says the gap is length variety: frames that share a length can't separate `init` from `xorout`, so I need a few more captures of **different lengths**.
 >
 > **You:** Here are six more: `5057523a31322e333856b10d`, `544d503a34382e3343bde8`, `52504d3a303031343438eebc`, `5354413a52554e0492`, `5057523a31322e3431565723`, `4552523a4e4f4e458030`
 >

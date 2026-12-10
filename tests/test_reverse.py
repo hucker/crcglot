@@ -416,9 +416,29 @@ class TestReversePackets:
     def test_text_frames(self):
         # Custom poly recovered from 'data hexcrc' text lines (no size hint).
         pkts = _text_packets(16, 0x1009, 0xFFFF, True, True, 0)
-        r = reverse_packets(pkts, std_algo_only=False)
+        r = reverse_packets(pkts, std_algo_only=False, crc_byte_order="big")
         assert r.info is not None and r.info.poly == 0x1009, "poly recovered from text"
         assert "text hex" not in r.note, "single-order search shouldn't tag the note"
+
+    def test_default_byte_order_searches_both_and_names_the_winner(self):
+        """Regression for Finding 2 of the 2026-12-10 Fable review of crcglot's
+        own text: the default was "big", so a little-endian field went
+        unrecovered unless the caller knew to pass "both"."""
+        # Arrange -- crc16-modbus frames, CRC field little-endian on the wire.
+        algo = ALGORITHMS["crc16-modbus"]
+        msgs = [b"\x01\x03\x00\x00\x00\x0a", b"\x11\x03\x00\x6b", b"hello", b"x"]
+        pkts = [m + generic_crc(m, algo).to_bytes(2, "little") for m in msgs]
+
+        # Act
+        result = reverse_packets(pkts)
+
+        # Assert
+        assert result.catalogue_name == "crc16-modbus", (
+            f"default search should match crc16-modbus, got {result.catalogue_name!r}"
+        )
+        assert "2 byte(s), little-endian" in result.note, (
+            f"note should name the field it settled on; got {result.note!r}"
+        )
 
     def test_text_catalogue_passthrough(self):
         a = ALGORITHMS["crc16-xmodem"]

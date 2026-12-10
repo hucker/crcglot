@@ -995,7 +995,7 @@ def reverse_packets(
     packets: Sequence[bytes | str | Codeword],
     *,
     crc_bytes: int | None = None,
-    crc_byte_order: Literal["big", "little", "both"] = "big",
+    crc_byte_order: Literal["big", "little", "both"] = "both",
     encoding: str = "utf-8",
     std_algo_only: bool = True,
     width: int | None = None,
@@ -1026,9 +1026,11 @@ def reverse_packets(
     For binary frames, when ``crc_bytes`` is ``None`` the field size is unknown,
     so each plausible size (1-8 bytes) is tried -- largest first, since CRC
     register feedback can make a smaller cut look consistent too -- and the
-    first that yields a confident recovery wins.  ``crc_byte_order="both"``
-    additionally tries each field byte order.  Supplying ``crc_bytes`` (you
-    usually know "it's the last two bytes") is faster.  Text frames need no size
+    first that yields a confident recovery wins.  The default
+    ``crc_byte_order="both"`` also tries each byte order at each size,
+    big-endian first; pass ``"big"`` or ``"little"`` when you know it.
+    Supplying ``crc_bytes`` (you usually know "it's the last two bytes") is
+    faster.  Text frames need no size
     search: the hex field is already delimited; ``crc_bytes`` is ignored.
 
     Args:
@@ -1037,8 +1039,8 @@ def reverse_packets(
             for the algebraic tier (see :func:`reverse`).
         crc_bytes: Binary frames only -- size of the trailing CRC field in
             bytes, or ``None`` to search ``1..8``.
-        crc_byte_order: Byte order of the CRC field -- ``"big"`` (default),
-            ``"little"``, or ``"both"`` to try each.  For text frames this reads
+        crc_byte_order: Byte order of the CRC field -- ``"big"``,
+            ``"little"``, or ``"both"`` (default) to try each.  For text frames this reads
             the hex digits big-endian or byte-swapped.
         encoding: Text frames only -- encoding for the data portion.  Default
             ``"utf-8"``.

@@ -576,8 +576,8 @@ _register(
             "'crc_bytes' is the size of the trailing CRC field for binary frames "
             "(e.g. 2 for a 16-bit CRC); leave it null to auto-detect, and it's "
             "ignored for text frames (the hex field is already delimited).  "
-            "'crc_byte_order' is that field's byte order ('big' default, "
-            "'little', or 'both' to try each).  Fix any known parameter (width / "
+            "'crc_byte_order' is that field's byte order: 'both' (the default) "
+            "tries big-endian then little-endian, or pass 'big' / 'little'.  Fix any known parameter (width / "
             "refin / refout / poly / init / xorout) to reduce how many frames "
             "are needed.\n"
             "\n"
@@ -620,7 +620,7 @@ _register(
                 "string",
                 False,
                 "byte order of the trailing CRC field",
-                default="big",
+                default="both",
                 choices=_ENDIAN_CHOICES,
             ),
             ParamSpec(

@@ -14,6 +14,8 @@ MCP side of the contract (live tool schemas match the manifest) lives in
 from __future__ import annotations
 
 import dataclasses
+import importlib
+import inspect
 import json
 from pathlib import Path
 
@@ -278,6 +280,82 @@ class TestManifestSnapshot:
             assert actual[name] == expected[name], (
                 f"verb {name!r} no longer matches goldens/verbs_manifest.json"
             )
+
+
+def _signature_defaults(func) -> dict[str, object]:
+    """Map each parameter of ``func`` that has a default to that default."""
+    return {
+        name: p.default
+        for name, p in inspect.signature(func).parameters.items()
+        if p.default is not inspect.Parameter.empty
+    }
+
+
+def _python_api(path: str | None):
+    """Resolve ``VerbSpec.python_api`` to its object; ``None`` when unset."""
+    if path is None:
+        return None
+    module, _, attr = path.rpartition(".")
+    return getattr(importlib.import_module(module), attr)
+
+
+class TestDefaultsAgreeAcrossSurfaces:
+    """A parameter defaults the same way on every surface that takes it.
+
+    Regression for Finding 2 of the 2026-12-10 Fable review of crcglot's own
+    text (docs/verification/2026-12-10-fable-text.md): reverse's byte order
+    defaulted to "both" on the CLI but "big" in ``reverse_packets()`` and the
+    MCP tool, so the docs/MCP.md walkthrough only reproduced on the CLI.  The
+    manifest is the MCP surface; ``_verb_<name>`` is what the tool runs, and
+    ``python_api`` is the native function.  The CLI's flags are named
+    differently, so the CLI is checked per known case below.
+    """
+
+    #: Differences docs/api.md (the verb-manifest section) states and explains.
+    _DELIBERATE = {("reverse", "std_algo_only")}
+
+    @pytest.mark.parametrize("verb", sorted(VERBS))
+    def test_manifest_defaults_match_the_functions(self, verb):
+        # Arrange
+        from crcglot import _invoke
+
+        spec = VERBS[verb]
+        wrapper = _signature_defaults(getattr(_invoke, f"_verb_{verb}"))
+        api = _python_api(spec.python_api)
+        # credits / info name data (a str, the ALGORITHMS dict), not a function.
+        native = _signature_defaults(api) if callable(api) else {}
+
+        # Act -- every optional param whose default some function disagrees on.
+        actual = [
+            (where, p.name, p.default, defaults[p.name])
+            for p in spec.params
+            if not p.required and (verb, p.name) not in self._DELIBERATE
+            for where, defaults in (("_verb_", wrapper), (spec.python_api, native))
+            if p.name in defaults and defaults[p.name] != p.default
+        ]
+
+        # Assert
+        assert actual == [], (
+            f"{verb}: (surface, param, manifest default, surface default) "
+            f"disagree: {actual}"
+        )
+
+    def test_reverse_byte_order_default_matches_the_cli(self):
+        # Arrange
+        from crcglot.cli import build_parser
+
+        expected = next(
+            p.default for p in VERBS["reverse"].params if p.name == "crc_byte_order"
+        )
+
+        # Act
+        actual = build_parser().parse_args(["reverse", "00ff"]).byte_order
+
+        # Assert
+        assert actual == expected, (
+            f"crcglot reverse --byte-order defaults to {actual!r}; "
+            f"the manifest says {expected!r}"
+        )
 
 
 class TestCallVerb:

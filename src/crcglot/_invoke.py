@@ -307,7 +307,7 @@ def _verb_identify_trailer(
 def _verb_reverse(
     packets: list[str],
     crc_bytes: int | None = None,
-    crc_byte_order: str = "big",
+    crc_byte_order: str = "both",
     packet_format: str = "hex",
     encoding: str = "utf-8",
     std_algo_only: bool = False,
