@@ -57,6 +57,13 @@ from crcglot.comments import (
 )
 
 
+#: When to run the self-test on this target and what it catches; the
+#: header and the self-test's doc comment both print it.
+_SELFTEST_ADVICE = (
+    "run it once in your simulator to catch a tool or language-version mismatch."
+)
+
+
 def _sv_lit(value: int, width: int) -> str:
     """Format an integer constant as a SystemVerilog sized hex literal."""
     hex_w = (width + 3) // 4
@@ -230,6 +237,7 @@ def generate_verilog_from_entry(
         oneshot=f"{names['oneshot']}(data)",
         selftest=f"{names['self_test']}",
         selftest_returns="returns 1'b1 on success",
+        selftest_advice=_SELFTEST_ADVICE,
         caveats=(
             "update consumes ONE byte per call -- the one-shot wrapper "
             "loops over the array for you.",
@@ -249,6 +257,7 @@ def generate_verilog_from_entry(
             ),
         ),
         selftest_returns="1'b1",
+        selftest_advice=_SELFTEST_ADVICE,
         refin=refin,
         refout=refout,
         xorout=xorout,

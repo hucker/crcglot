@@ -54,8 +54,8 @@ def _google_header_body(meta: AlgoMeta, usage: UsageExample) -> list[str]:
     body += ["        " + ln for ln in usage.streaming]
     body += ["", f"    One-shot: {usage.oneshot}"]
     notes = [
-        f"Verify with {usage.selftest} ({usage.selftest_returns}); run it once "
-        "on your interpreter to catch a build / width mismatch.",
+        f"Verify with {usage.selftest} ({usage.selftest_returns}); "
+        f"{usage.selftest_advice}",
     ]
     notes += list(usage.caveats)
     notes.append(_generated_by_line(meta))

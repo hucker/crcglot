@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import textwrap
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -2302,3 +2303,109 @@ class TestDocToolsBuildCleanly:
         # Assert
         assert run.returncode == 0, f"javadoc failed: {actual}"
         assert actual == [], f"javadoc output: {actual}"
+
+
+# ── the self-test advice fits the target ─────────────────────────────────
+
+
+def _prose(text: str) -> str:
+    """``text`` with comment markers and line breaks removed, lowercased."""
+    marker = re.compile(r"^\s*(///?|//!|--|#|\*|/\*\*?|/\*!|\"\"\"|<p>)?\s*")
+    lines = (marker.sub("", ln) for ln in text.splitlines())
+    return " ".join(" ".join(lines).split()).lower()
+
+
+def _selftest_advice(lang: str) -> str:
+    from importlib import import_module
+
+    from crcglot.comments.model import DEFAULT_SELFTEST_ADVICE
+
+    module = import_module(f"crcglot.lang.{lang}")
+    return getattr(module, "_SELFTEST_ADVICE", DEFAULT_SELFTEST_ADVICE)
+
+
+_NOT_COMPILED = ("lua", "python", "typescript", "verilog", "vhdl")
+
+
+class TestSelfTestAdviceFitsTheTarget:
+    """Every header says when to run the self-test, and the self-test's own
+    doc comment says the same thing.
+
+    Regression for Fable 2026-12-10, generated Finding 11: the Python, Lua
+    and TypeScript headers said "run it once on your toolchain to catch a
+    compiler / endianness mismatch" while Python's google style said
+    "interpreter ... build / width", so the same file gave different advice
+    in different styles, and the docs say Python does not need the run at
+    all.  Verilog and VHDL had the compiler wording too.
+    """
+
+    @pytest.mark.parametrize(("lang", "style"), _STYLE_CASES)
+    def test_header_and_self_test_doc_give_the_same_advice(self, lang, style):
+        # Arrange
+        expected = _prose(_selftest_advice(lang)).rstrip(".")
+
+        # Act
+        files = LANGUAGES[lang].generate_files(algorithm="crc32", comment_style=style)
+        actual = _prose("\n".join(f.content for f in files)).count(expected)
+
+        # Assert -- once on the Verify line, once in the self-test's doc.
+        assert actual >= 2, (
+            f"{lang}/{style}: advice {expected!r} printed {actual} time(s)"
+        )
+
+    @pytest.mark.parametrize(
+        ("lang", "style"),
+        [(lang, s) for lang, s in _STYLE_CASES if lang in _NOT_COMPILED],
+    )
+    def test_no_compiler_wording_where_nothing_is_compiled(self, lang, style):
+        # Arrange
+        from crcglot.catalogue import custom_algorithm
+
+        requests: tuple[dict[str, Any], ...] = (
+            {"algorithm": "crc32"},
+            {"algorithm": ["crc32", "crc8"]},
+            {"custom": custom_algorithm(width=16, poly=0x1021)},
+        )
+
+        # Act
+        text = "\n".join(
+            f.content
+            for request in requests
+            for f in LANGUAGES[lang].generate_files(comment_style=style, **request)
+        )
+        actual = sorted(
+            {w for w in ("toolchain", "compiler", "endianness") if w in text.lower()}
+        )
+
+        # Assert
+        assert actual == [], f"{lang}/{style}: says {actual}"
+
+
+class TestCustomHeaderStatesParametersOnce:
+    """A custom's header names it, then gives its parameters on one line.
+
+    Regression for Fable 2026-12-10, generated Finding 11: the first line
+    repeated the parameters in Python's format (``refin=False``,
+    ``xorout=0x155``) above a Parameters line in crcglot's (``refin=false``,
+    ``xorout=0x0155``).
+    """
+
+    @pytest.mark.parametrize(("lang", "style"), _STYLE_CASES)
+    def test_only_the_parameters_line_states_the_parameters(self, lang, style):
+        # Arrange
+        from crcglot.catalogue import custom_algorithm
+
+        cust = custom_algorithm(width=13, poly=0x1CF5, init=0x1ABC, refout=True)
+
+        # Act
+        files = LANGUAGES[lang].generate_files(custom=cust, comment_style=style)
+        text = "\n".join(f.content for f in files)
+        actual = [
+            ln.strip()
+            for ln in text.splitlines()
+            if "init=0x1ABC" in ln and "crcglot " not in ln and "--custom" not in ln
+        ]
+
+        # Assert -- one Parameters line per file (C's .h and .c each have one).
+        assert len(actual) == len(files), f"{lang}/{style}: {actual}"
+        assert all("Parameters:" in ln for ln in actual), f"{lang}/{style}: {actual}"

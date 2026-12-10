@@ -68,6 +68,13 @@ from crcglot.comments import (
 )
 
 
+#: When to run the self-test on this target and what it catches; the
+#: header and the self-test's doc comment both print it.
+_SELFTEST_ADVICE = (
+    "run it once on your runtime to catch a compile-target or runtime mismatch."
+)
+
+
 def _ts_type(width: int) -> str:
     """Pick the TypeScript state type for a given CRC width."""
     return "bigint" if width == 64 else "number"
@@ -543,6 +550,7 @@ def generate_typescript_from_entry(
         oneshot=f"{names['oneshot']}(data)",
         selftest=f"{names['self_test']}()",
         selftest_returns="returns true on success",
+        selftest_advice=_SELFTEST_ADVICE,
     )
     docs = standard_doc_blocks(
         names,
@@ -550,6 +558,7 @@ def generate_typescript_from_entry(
         data_params=(DocParam("data", "the next chunk of message bytes."),),
         oneshot_params=(DocParam("data", "the message bytes."),),
         selftest_returns="true",
+        selftest_advice=_SELFTEST_ADVICE,
         refin=refin,
         refout=refout,
         xorout=xorout,

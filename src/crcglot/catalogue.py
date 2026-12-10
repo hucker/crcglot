@@ -541,8 +541,9 @@ def custom_algorithm(
         refin: Reflect each input byte.  Default False.
         refout: Reflect the final CRC value.  Default False.
         xorout: XOR applied to the final CRC value.  Default 0.
-        desc: Human-readable description; when empty, a parameter summary is
-            generated.
+        desc: Human-readable description; when empty, ``Custom CRC-<width>``.
+            The parameters are not repeated in it: a generated header prints
+            them on the line below.
 
     Returns:
         A frozen :class:`AlgorithmInfo` with ``check`` computed and
@@ -566,10 +567,10 @@ def custom_algorithm(
     # so this door and a hand-built Crc reject bad parameters identically.
     check = generic_crc(b"123456789", Crc(width, poly, init, refin, refout, xorout))
     if not desc:
-        desc = (
-            f"Custom CRC-{width} (poly=0x{poly:X}, init=0x{init:X}, "
-            f"refin={refin}, refout={refout}, xorout=0x{xorout:X})"
-        )
+        # Not a parameter summary: a generated header's next line prints the
+        # parameters, and in another format (Fable 2026-12-10
+        # generated-comments review, Finding 11).
+        desc = f"Custom CRC-{width}"
     return AlgorithmInfo(
         width=width,
         poly=poly,

@@ -287,6 +287,17 @@ class AlgoMeta:
     source: str = "reveng"
 
 
+#: When to run the self-test and what it catches, for a compiled target.  A
+#: generator for any other kind of target passes its own: the header's Verify
+#: line and the self-test's doc comment both print it, so the two cannot
+#: disagree (Fable 2026-12-10 generated-comments review, Finding 11, found
+#: "toolchain ... compiler / endianness" in the Python, Lua and TypeScript
+#: headers).
+DEFAULT_SELFTEST_ADVICE = (
+    "run it once on your toolchain to catch a compiler / endianness / width mismatch."
+)
+
+
 @dataclass(frozen=True)
 class UsageExample:
     """Language-specific usage snippets for the file header.
@@ -299,7 +310,9 @@ class UsageExample:
     ``selftest`` are the call expressions; ``caveats`` are extra notes
     (signed-int, one-byte update, ...).  ``per_byte`` marks a target whose
     ``update`` takes exactly one byte (Verilog), so the header describes
-    bytes, not chunks.
+    bytes, not chunks.  ``selftest_advice`` says when to run the self-test
+    and what that catches on this target (see
+    :data:`DEFAULT_SELFTEST_ADVICE`).
     """
 
     streaming: tuple[str, ...]
@@ -308,6 +321,11 @@ class UsageExample:
     selftest_returns: str
     caveats: tuple[str, ...] = ()
     per_byte: bool = False
+    selftest_advice: str = ""
+
+    def __post_init__(self) -> None:
+        if not self.selftest_advice:
+            object.__setattr__(self, "selftest_advice", DEFAULT_SELFTEST_ADVICE)
 
 
 @dataclass(frozen=True)
@@ -450,9 +468,8 @@ HDL_SELFTEST_INPUTS_NOTE = (
 CUSTOM_SELFTEST_INPUTS_NOTE = (
     "A custom polynomial has no independent reference, so this checks a "
     'single "123456789" value computed by crcglot itself.  That still '
-    "catches a compiler / endianness / width mismatch on your toolchain, but "
-    "unlike a catalogue algorithm it cannot catch an error shared by the "
-    "generator and this code."
+    "catches a mismatch on your platform, but unlike a catalogue algorithm "
+    "it cannot catch an error shared by the generator and this code."
 )
 
 
@@ -472,6 +489,7 @@ def standard_doc_blocks(
     update_example: tuple[str, ...] = (),
     per_byte: bool = False,
     return_types: dict[str, str] | None = None,
+    selftest_advice: str = DEFAULT_SELFTEST_ADVICE,
 ) -> dict[str, DocBlock]:
     """Build the five standard :class:`DocBlock`s for a generated algorithm.
 
@@ -509,6 +527,9 @@ def standard_doc_blocks(
         return_types: Each function's return type as the language spells it,
             keyed like the result, for styles that state it in prose
             (numpydoc's Returns entry).
+        selftest_advice: When to run the self-test and what it catches; pass
+            the generator's :attr:`UsageExample.selftest_advice` so the
+            self-test's doc and the file header agree.
 
     Returns:
         Dict keyed by ``init|update|finalize|oneshot|self_test``.
@@ -576,9 +597,7 @@ def standard_doc_blocks(
             f"{selftest_reproduces}.",
             notes=(
                 selftest_inputs_note,
-                "Run once on your target toolchain -- it is the cheapest way "
-                "to catch a compiler / endianness / width mismatch before "
-                "trusting the output.",
+                selftest_advice[0].upper() + selftest_advice[1:],
             )
             + notes.get("self_test", ()),
             symbol=names["self_test"],

@@ -1370,16 +1370,18 @@ class TestCustomAlgorithm:
         )
         assert algo.source == "custom", "provenance must say custom"
 
-    def test_default_desc_carries_the_parameters(self):
+    def test_default_desc_is_a_width_label(self):
+        """Regression for Fable 2026-12-10, generated Finding 11: the default
+        was a parameter summary in Python's format (``refin=False``,
+        ``xorout=0x0``), printed in every generated header directly above
+        the Parameters line that states the same values as ``refin=false``,
+        ``xorout=0x0000``."""
         # Act
         algo = custom_algorithm(
             width=16, poly=0xA097, init=0x1D0F, refin=True, refout=True
         )
-        # Assert -- the auto-description names the poly so generated comments
-        # are self-explanatory.
-        assert "0xA097" in algo.desc and "0x1D0F" in algo.desc, (
-            f"default desc should carry the parameters, got {algo.desc!r}"
-        )
+        # Assert
+        assert algo.desc == "Custom CRC-16", f"default desc: {algo.desc!r}"
 
     def test_explicit_desc_wins(self):
         # Act

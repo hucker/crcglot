@@ -9,6 +9,7 @@ by :func:`_render`, so styles share wording and diverge only on syntax.
 
 from __future__ import annotations
 
+import textwrap
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
@@ -134,6 +135,23 @@ def _prov_block_lines(prov: ProvInfo, *, literal: bool = False) -> list[str]:
     return [lead, f"    {prov.command}"]
 
 
+def _verify_lines(usage: UsageExample, lead: str, hang: str = "") -> list[str]:
+    """The header's Verify sentence, wrapped under ``lead`` at 72 columns.
+
+    Every style's header writes it from :attr:`UsageExample.selftest_advice`,
+    so the same file gives the same advice in each style.
+    """
+    text = f"{usage.selftest} {usage.selftest_returns}; {usage.selftest_advice}"
+    return textwrap.wrap(
+        text,
+        width=72,
+        initial_indent=lead,
+        subsequent_indent=hang,
+        break_long_words=False,
+        break_on_hyphens=False,
+    )
+
+
 def _generated_by_line(meta: AlgoMeta) -> str:
     """The header's one-line origin statement, scoped to what is true.
 
@@ -224,8 +242,7 @@ def _rst_header_body(meta: AlgoMeta, usage: UsageExample) -> list[str]:
         "",
         f"One-shot: {usage.oneshot}",
         "",
-        f"Verify: {usage.selftest} {usage.selftest_returns}; run it once on your",
-        "interpreter to catch a build / width mismatch.",
+        *_verify_lines(usage, "Verify: "),
         *(line for caveat in usage.caveats for line in ("", caveat)),
         "",
         _generated_by_line(meta),
@@ -279,8 +296,7 @@ def _header_body(meta: AlgoMeta, usage: UsageExample) -> list[str]:
     body += [
         "",
         f"One-shot: {usage.oneshot}",
-        f"Verify:   {usage.selftest} {usage.selftest_returns}; run it once on your",
-        "          toolchain to catch a compiler / endianness mismatch.",
+        *_verify_lines(usage, "Verify:   ", " " * 10),
     ]
     for caveat in usage.caveats:
         body += ["", caveat]

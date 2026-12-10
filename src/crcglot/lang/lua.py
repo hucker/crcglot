@@ -76,6 +76,13 @@ from crcglot.comments import (
 )
 
 
+#: When to run the self-test on this target and what it catches; the
+#: header and the self-test's doc comment both print it.
+_SELFTEST_ADVICE = (
+    "run it once on your Lua build to catch a Lua version or integer-width mismatch."
+)
+
+
 def _format_table_lua(table: list[int], width: int) -> str:
     """Format a lookup table as a Lua array with an explicit ``[0]`` entry."""
     hex_w = (width + 3) // 4
@@ -401,6 +408,7 @@ def generate_lua_from_entry(
         oneshot=f"crc.{names['oneshot']}(data)",
         selftest=f"crc.{names['self_test']}()",
         selftest_returns="returns true on success",
+        selftest_advice=_SELFTEST_ADVICE,
         caveats=(
             "Requires Lua 5.3+ (native 64-bit integers and bitwise "
             "operators); not Lua 5.1 / 5.2 / LuaJIT.",
@@ -417,6 +425,7 @@ def generate_lua_from_entry(
         ),
         oneshot_params=(DocParam("data", "the message bytes (a Lua string)."),),
         selftest_returns="true",
+        selftest_advice=_SELFTEST_ADVICE,
         refin=refin,
         refout=refout,
         xorout=xorout,

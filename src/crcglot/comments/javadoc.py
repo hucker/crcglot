@@ -20,6 +20,7 @@ from .base import (
     _param_summary,
     _render,
     _tagged_block_body,
+    _verify_lines,
     _xml_escape,
 )
 from .model import AlgoMeta, DocBlock, ProvInfo, UsageExample
@@ -58,8 +59,7 @@ def _javadoc_header_body(meta: AlgoMeta, usage: UsageExample) -> list[str]:
         "",
         f"<p>One-shot: {usage.oneshot}",
         "",
-        f"<p>Verify: {usage.selftest} {usage.selftest_returns}; run it once on",
-        "your toolchain to catch a compiler / endianness mismatch.",
+        *_verify_lines(usage, "<p>Verify: "),
     ]
     for caveat in usage.caveats:
         body += ["", f"<p>{_xml_escape(caveat)}"]

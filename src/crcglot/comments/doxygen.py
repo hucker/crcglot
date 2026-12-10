@@ -89,8 +89,8 @@ def _doxy_header_body(
         "@endcode",
         "",
         f"One-shot: {usage.oneshot}",
-        f"@note Verify with {usage.selftest} ({usage.selftest_returns}); run it "
-        "once on your toolchain to catch a compiler / endianness mismatch.",
+        f"@note Verify with {usage.selftest} ({usage.selftest_returns}); "
+        f"{usage.selftest_advice}",
     ]
     for caveat in usage.caveats:
         body += ["", f"@note {caveat}"]

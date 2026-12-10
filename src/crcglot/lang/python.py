@@ -57,6 +57,11 @@ from crcglot.comments import (
 )
 
 
+#: When to run the self-test on this target and what it catches; the
+#: header and the self-test's doc comment both print it.
+_SELFTEST_ADVICE = "optional on Python, whose integers behave the same on every interpreter, but it still catches a later edit to this file."
+
+
 def _format_table_python(table: list[int], width: int) -> str:
     """Format a lookup table as a Python tuple literal named ``_TABLE``.
 
@@ -307,6 +312,7 @@ def generate_python_from_entry(
         oneshot=f"{names['oneshot']}(data)",
         selftest=f"{names['self_test']}()",
         selftest_returns="returns True on success",
+        selftest_advice=_SELFTEST_ADVICE,
     )
     docs = standard_doc_blocks(
         names,
@@ -316,6 +322,7 @@ def generate_python_from_entry(
         ),
         oneshot_params=(DocParam("data", "the message bytes (a bytes-like object)."),),
         selftest_returns="True",
+        selftest_advice=_SELFTEST_ADVICE,
         refin=refin,
         refout=refout,
         xorout=xorout,
