@@ -38,7 +38,7 @@ Merge work branches into `main` with `git merge --ff-only`, and only once Chuck 
 
 ## Tooling: uv-first
 
-Favor `uv` over `pip` / `pipx` in infrastructure tooling (CI workflows, build / release scripts, dev commands) wherever uv can do the job: `uv build --sdist` over `pipx run build`; `uvx <tool>` (e.g. `uvx ruff`, `uvx cibuildwheel`) over `pipx run <tool>`; `uv run --with <pkg> ...` over a `pip install` for a one-off check.
+Favor `uv` over `pip` / `pipx` in infrastructure tooling (CI workflows, build / release scripts, dev commands) wherever uv can do the job: `uv build --sdist` over `pipx run build`; `uvx <tool>` (e.g. `uvx cibuildwheel`) over `pipx run <tool>`; `uv run --with <pkg> ...` over a `pip install` for a one-off check.  The gate tools are the exception to `uvx`: ruff and ty are pinned exactly in the dev group and run with `uv run`, so the hook, the release gate, and the editor all use the same versions (see "Quality gates").
 
 Two deliberate exceptions; do **not** "uv-ify" these:
 
@@ -47,15 +47,23 @@ Two deliberate exceptions; do **not** "uv-ify" these:
 
 ## Quality gates (must all pass before declaring work done)
 
-Run these three checks at the end of every coding task.  Any non-zero
+Run these four checks at the end of every coding task.  Any non-zero
 diagnostic blocks "done" — fix the underlying issue rather than
 silencing it, unless the suppression is justified and documented inline.
 
-| Check             | Command                    | Pass criterion       |
-| ----------------- | -------------------------- | -------------------- |
-| Lint              | `uvx ruff check src tests` | `All checks passed!` |
-| Type check        | `uvx ty check src tests`   | `All checks passed!` |
-| IDE Problems pane | (visual)                   | Zero entries         |
+| Check             | Command                      | Pass criterion              |
+| ----------------- | ---------------------------- | --------------------------- |
+| Format            | `uv run ruff format --check` | `N files already formatted` |
+| Lint              | `uv run ruff check`          | `All checks passed!`        |
+| Type check        | `uv run ty check`            | `All checks passed!`        |
+| IDE Problems pane | (visual)                     | Zero entries                |
+
+The commands take no paths: pyproject.toml's excludes are the gate's scope, so `scripts/` and `setup.py` are checked too.  ruff and ty are pinned exactly in the dev group (`ruff==…`, `ty==…`), because they decide what "clean" means and ruff's version also decides the formatter's layout.  Bump either one on a `chore/` branch, reviewing the new findings; when a ruff bump changes the layout, the reformat is its own formatter-only commit, added to `.git-blame-ignore-revs`.
+
+Formatting is `ruff format`, always, with no exceptions: never hand-format or align columns, and never add `# fmt: off` / `# fmt: skip` in this repo's code (the Python generator's `# fmt: off` around an emitted table is output for users' projects, not ours).  Before every commit run `uv run ruff check --fix`, then `uv run ruff format`.  The pre-commit hook in `.githooks/` refuses a commit that fails any of the three command checks; enable it once per clone with `git config core.hooksPath .githooks`.  The whole tree was formatted in one commit on 2026-12-09, tagged `pre-format` on its parent; two per-clone aliases keep history readable across it:
+
+- `git config alias.fblame 'blame --ignore-revs-file .git-blame-ignore-revs'`, then `git fblame <file>` (GitHub's blame applies the file on its own).
+- `git config alias.fdiff '!git -c diff.ruff-format.textconv="sh scripts/format_textconv.sh" diff'`, then `git fdiff <old> <new>` shows Python changes as ruff formats them, so a diff across the format commit shows real changes only.
 
 Type-checker suppressions: for tests that deliberately pass an invalid
 kwarg to assert `TypeError`, use both pragmas on the same line so the
@@ -170,8 +178,9 @@ refactor, the Go toolchain detection).
 
 - Update README.md (and the badge counts at the top if test count or coverage % changed)
 - Run `uv run pytest` (full suite) + coverage review
-- **`uvx ruff check src tests` must be 0**
-- **`uvx ty check src tests` must be 0** (the README badge tracks this and turns yellow/red on regression)
+- **`uv run ruff format --check` must be clean** (run `uv run ruff check --fix` and `uv run ruff format` first)
+- **`uv run ruff check` must be 0**
+- **`uv run ty check` must be 0** (the README badge tracks this and turns yellow/red on regression)
 - **Run `uv run python scripts/regenerate_examples.py`** if any generator changed, a new target landed, or the variant matrix changed.  EXAMPLES.md is auto-generated; never hand-edit it.  Always re-run the script before tagging a release so the published gallery matches the shipped generators.
 - **Run `/humanizer` over end-user-facing markdown (see below).**
 - **Run the cruft audit (below).**

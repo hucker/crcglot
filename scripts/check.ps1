@@ -31,8 +31,11 @@ function Invoke-Step {
     }
 }
 
-Invoke-Step "ruff check" { uvx ruff check src tests }
-Invoke-Step "ty check"   { uvx ty check src tests }
+# The pinned tools from .venv, with no paths: pyproject.toml's excludes are
+# the gate's scope, the same as the pre-commit hook (.githooks/pre-commit).
+Invoke-Step "ruff format --check" { uv run --no-sync ruff format --check --no-cache }
+Invoke-Step "ruff check" { uv run --no-sync ruff check }
+Invoke-Step "ty check" { uv run --no-sync ty check }
 
 # Override the project's verbose `-v --cov` addopts with a terse line so a
 # green run is a short summary, not 5000+ lines. Coverage review stays a

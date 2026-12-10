@@ -2,3 +2,10 @@
 # core.autocrlf=true (the dev box default), a checkout would otherwise
 # rewrite them to CRLF and bash would fail with "bad interpreter: ...^M".
 *.sh text eol=lf
+# Git hooks run under sh, which chokes on CRLF, for the same reason.
+.githooks/* text eol=lf
+
+# Python files can be diffed as ruff formats them (scripts/format_textconv.sh),
+# so a comparison across the 2026-12-09 formatting commit shows real changes
+# only.  Inert until a command opts in with -c diff.ruff-format.textconv=...
+*.py diff=ruff-format

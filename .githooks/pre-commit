@@ -1,0 +1,40 @@
+#!/bin/sh
+# Refuse a commit that is unformatted, or that ruff or ty would flag
+# (CLAUDE.md, "Quality gates").
+#
+# Enable once per clone:   git config core.hooksPath .githooks
+#
+# Checks the working tree, not just the staged snapshot: a partial stage is
+# judged by the files as they sit on disk.  The test suite is not run here;
+# run it before committing as usual (scripts/check.ps1).
+
+# uv warns on every run that VIRTUAL_ENV points somewhere other than the
+# project .venv; the warning is noise here, so drop the variable.
+unset VIRTUAL_ENV
+
+# --no-sync everywhere: the pinned tools are already in .venv, and a sync
+# that rebuilds the editable install fails while a crcglot-mcp server holds
+# its files.
+#
+# --no-cache: the cache records what `ruff format` wrote as formatted, and
+# ruff's layout can still move on a second pass, so a cached check can pass
+# a tree a fresh clone fails.
+echo "pre-commit: ruff format --check --no-cache"
+if ! uv run --no-sync ruff format --check --no-cache; then
+    echo "pre-commit: unformatted files; run: uv run ruff format.  Commit refused." >&2
+    exit 1
+fi
+
+# No paths, the same as the format check: the whole project is in scope,
+# and the excludes in pyproject.toml are the gate's scope.
+echo "pre-commit: ruff check"
+if ! uv run --no-sync ruff check; then
+    echo "pre-commit: ruff found issues.  Commit refused." >&2
+    exit 1
+fi
+
+echo "pre-commit: ty check"
+if ! uv run --no-sync ty check; then
+    echo "pre-commit: ty found issues.  Commit refused." >&2
+    exit 1
+fi

@@ -9,7 +9,7 @@ Usage:
     python scripts/release_prep.py 0.8.0
 
 What it does:
-    1. Sanity-check git state (on main, clean, synced) + lint gate (ruff, ty)
+    1. Sanity-check git state (on main, clean, synced) + lint gate (ruff format, ruff, ty)
     2. Cut rel/v<version> branch from main
     3. Bump version in src/crcglot/_version.py (pyproject declares it dynamic)
     4. Regenerate EXAMPLES.md (the generated gallery)
@@ -60,20 +60,34 @@ from release_common import (  # noqa: E402
 
 
 def assert_zero_lint() -> None:
-    """Hard-fail the release if ruff or ty reports anything.
+    """Hard-fail the release if the tree is unformatted or ruff or ty reports anything.
 
-    crcglot's CLAUDE.md treats both clean as a release precondition, not
-    a nice-to-have.  Both tools print ``All checks passed!`` when clean and
+    crcglot's CLAUDE.md treats all three clean as a release precondition, not
+    a nice-to-have.  They run the tools pinned in the dev group, with no
+    paths, the same as the pre-commit hook: pyproject.toml's excludes are the
+    gate's scope.  ruff and ty print ``All checks passed!`` when clean and
     exit nonzero otherwise, so we capture with ``check=False`` and look for
-    the success sentinel.
+    the success sentinel; ``ruff format --check`` has no sentinel, so its
+    exit code decides.  ``--no-cache`` because ruff's layout can still move
+    on a second pass, which a cached check would miss.
     """
-    ruff = run_out(["uvx", "ruff", "check", "src", "tests"], check=False)
+    fmt = run(
+        ["uv", "run", "ruff", "format", "--check", "--no-cache"],
+        check=False,
+        capture=True,
+    )
+    if fmt.returncode != 0:
+        die(
+            "the tree is not ruff-formatted. Run `uv run ruff format` on a "
+            "chore branch first:\n" + fmt.stdout + (fmt.stderr or "")
+        )
+    ruff = run_out(["uv", "run", "ruff", "check"], check=False)
     if "All checks passed!" not in ruff:
         die("ruff is not clean. Fix on a chore branch first:\n" + ruff)
-    ty = run_out(["uvx", "ty", "check", "src", "tests"], check=False)
+    ty = run_out(["uv", "run", "ty", "check"], check=False)
     if "All checks passed!" not in ty:
         die("ty is not clean. Fix on a chore branch first:\n" + ty)
-    ok("lint clean (ruff + ty: All checks passed!)")
+    ok("lint clean (ruff format, ruff check, ty: all clean)")
 
 
 # ── version bumping ──────────────────────────────────────────────────────────────
