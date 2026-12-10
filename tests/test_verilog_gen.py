@@ -32,9 +32,7 @@ import pytest
 from crcglot import ALGORITHMS, generate_verilog
 
 
-HAS_IVERILOG = (
-    shutil.which("iverilog") is not None and shutil.which("vvp") is not None
-)
+HAS_IVERILOG = shutil.which("iverilog") is not None and shutil.which("vvp") is not None
 
 
 def _func_name(algo: str) -> str:
@@ -59,14 +57,12 @@ class TestGenerateVerilog:
         assert "function automatic [15:0] crc16_modbus(" in code, (
             "compute function declared"
         )
-        assert (
-            "function automatic bit crc16_modbus_self_test();" in code
-        ), "self_test bit function declared"
+        assert "function automatic bit crc16_modbus_self_test();" in code, (
+            "self_test bit function declared"
+        )
         assert "16'h4B37" in code, "self_test checks against reveng value"
 
-    @pytest.mark.parametrize(
-        "name", ["crc16-modbus", "crc32", "crc8", "crc24-openpgp"]
-    )
+    @pytest.mark.parametrize("name", ["crc16-modbus", "crc32", "crc8", "crc24-openpgp"])
     def test_self_test_checks_empty_and_check(self, name):
         """The self_test checks the empty input as well as the check string.
 
@@ -79,11 +75,12 @@ class TestGenerateVerilog:
         # Arrange
         from crcglot._vectors import VECTORS
         from crcglot.lang.verilog import _sv_lit
+
         code = generate_verilog(name)
         assert code is not None, f"generate_verilog({name!r}) returned code"
         algo = ALGORITHMS[name]
         g = VECTORS[name]
-        body = code[code.index("function automatic bit"):]
+        body = code[code.index("function automatic bit") :]
         body = body[: body.index("endfunction")]
 
         # Assert
@@ -99,9 +96,7 @@ class TestGenerateVerilog:
 
     def test_unknown_algorithm(self):
         # Assert
-        assert generate_verilog("nonexistent") is None, (
-            "unknown algorithm returns None"
-        )
+        assert generate_verilog("nonexistent") is None, "unknown algorithm returns None"
 
     def test_crc8_width(self):
         # Act
@@ -133,9 +128,7 @@ class TestGenerateVerilog:
         # Assert
         assert code is not None, "generator returned code"
         assert "package my_crc_pkg" in code, "package name uses symbol"
-        assert "function automatic [31:0] my_crc(" in code, (
-            "one-shot uses symbol"
-        )
+        assert "function automatic [31:0] my_crc(" in code, "one-shot uses symbol"
         assert "my_crc_self_test()" in code, "self_test uses symbol"
 
 
@@ -151,10 +144,10 @@ def _build_testbench(fname: str, algo_name: str) -> str:
         f"    import {fname}_pkg::*;\n"
         "    initial begin\n"
         f"        if ({fname}_self_test()) begin\n"
-        '            $finish(0);\n'
+        "            $finish(0);\n"
         "        end else begin\n"
         f'            $display("{algo_name} self_test FAILED");\n'
-        '            $finish(1);\n'
+        "            $finish(1);\n"
         "        end\n"
         "    end\n"
         "endmodule\n"
@@ -163,9 +156,7 @@ def _build_testbench(fname: str, algo_name: str) -> str:
 
 @pytest.mark.exhaustive
 @pytest.mark.slow
-@pytest.mark.skipif(
-    not HAS_IVERILOG, reason="iverilog / vvp not in PATH"
-)
+@pytest.mark.skipif(not HAS_IVERILOG, reason="iverilog / vvp not in PATH")
 class TestGeneratedVerilogExecutes:
     """Compile each generated .sv through iverilog + a synthesized testbench.
 
@@ -198,7 +189,8 @@ class TestGeneratedVerilogExecutes:
             [
                 "iverilog",
                 "-g2012",
-                "-o", str(vvp_file),
+                "-o",
+                str(vvp_file),
                 f"{fname}.sv",
                 f"{fname}_tb.sv",
             ],
@@ -206,8 +198,7 @@ class TestGeneratedVerilogExecutes:
             cwd=tmp_path,
         )
         assert compile_result.returncode == 0, (
-            f"{name}: iverilog failed: "
-            f"{compile_result.stderr.decode(errors='replace')}"
+            f"{name}: iverilog failed: {compile_result.stderr.decode(errors='replace')}"
         )
 
         # Act -- simulate
@@ -274,7 +265,8 @@ def verilog_batch_results(tmp_path_factory) -> dict[str, str]:
     vvp_file = d / "batch.vvp"
     comp = subprocess.run(
         ["iverilog", "-g2012", "-o", str(vvp_file), *sv_files, "batch_tb.sv"],
-        capture_output=True, cwd=d,
+        capture_output=True,
+        cwd=d,
     )
     if comp.returncode != 0:
         pytest.fail(

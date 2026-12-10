@@ -69,7 +69,9 @@ def _format_table_rust(table: list[int], width: int, rtype: str) -> str:
 
 
 def _format_slice8_tables_rust(
-    tables: list[list[int]], width: int, rtype: str,
+    tables: list[list[int]],
+    width: int,
+    rtype: str,
 ) -> str:
     """Format the 8 slice-by-8 tables as a Rust 2D ``const`` array."""
     hex_w = (width + 3) // 4
@@ -79,8 +81,7 @@ def _format_slice8_tables_rust(
         lines.append(f"    [")
         for row in range(0, 256, 8):
             vals = ", ".join(
-                f"0x{table[i]:0{hex_w}X}"
-                for i in range(row, min(row + 8, 256))
+                f"0x{table[i]:0{hex_w}X}" for i in range(row, min(row + 8, 256))
             )
             lines.append(f"        {vals},")
         lines.append(f"    ],")
@@ -395,8 +396,12 @@ def generate_rust(
     if algo is None:
         return None
     return generate_rust_from_entry(
-        name, algo, symbol=symbol, variant=variant,
-        comment_style=comment_style, naming=naming,
+        name,
+        algo,
+        symbol=symbol,
+        variant=variant,
+        comment_style=comment_style,
+        naming=naming,
     )
 
 
@@ -470,13 +475,27 @@ def generate_rust_from_entry(
 
     style = comment_style_for("rust", comment_style)
     provenance = build_prov(
-        algo_source=algo.source, algorithm=name, target="rust",
-        variant=resolved, comment=comment_style, symbol=base, naming=naming,
+        algo_source=algo.source,
+        algorithm=name,
+        target="rust",
+        variant=resolved,
+        comment=comment_style,
+        symbol=base,
+        naming=naming,
     )
     meta = AlgoMeta(
-        name=name, desc=desc, width=w, poly=poly, init=init, refin=refin,
-        refout=refout, xorout=xorout, check=check, variant=variant,
-        provenance=provenance, custom=algo.source == "custom",
+        name=name,
+        desc=desc,
+        width=w,
+        poly=poly,
+        init=init,
+        refin=refin,
+        refout=refout,
+        xorout=xorout,
+        check=check,
+        variant=variant,
+        provenance=provenance,
+        custom=algo.source == "custom",
     )
     goldens = goldens_for(algo)
     usage = UsageExample(
@@ -489,16 +508,22 @@ def generate_rust_from_entry(
         selftest=f"{names['self_test']}()",
         selftest_returns="returns true on success",
         caveats=(
-            ("Variant: slice-by-8 (8 tables, ~10x throughput vs a plain "
-             "table for large buffers).",)
-            if slice8 else ()
+            (
+                "Variant: slice-by-8 (8 tables, ~10x throughput vs a plain "
+                "table for large buffers).",
+            )
+            if slice8
+            else ()
         ),
     )
     docs = standard_doc_blocks(
-        names, state_type=rtype,
+        names,
+        state_type=rtype,
         data_params=(DocParam("data", "the message bytes."),),
         selftest_returns="true",
-        refin=refin, refout=refout, xorout=xorout,
+        refin=refin,
+        refout=refout,
+        xorout=xorout,
         independent_refs=goldens is not None,
     )
 
@@ -529,9 +554,7 @@ def generate_rust_from_entry(
 
     # ----- <fname>_update(state, data) -----
     lines += style.doc_block(docs["update"])
-    lines.append(
-        f"pub fn {names['update']}(state: {rtype}, data: &[u8]) -> {rtype} {{"
-    )
+    lines.append(f"pub fn {names['update']}(state: {rtype}, data: &[u8]) -> {rtype} {{")
     lines.append(f"    let mut crc: {rtype} = state;")
     if slice8:
         lines.extend(_update_loop_rust_slice8(w, refin))
@@ -561,13 +584,9 @@ def generate_rust_from_entry(
     # ----- one-shot wrapper -----
     lines += style.doc_block(docs["oneshot"])
     lines.append(f"pub fn {names['oneshot']}(data: &[u8]) -> {rtype} {{")
-    lines.append(
-        f"    {names['finalize']}({names['update']}({names['init']}(), data))"
-    )
+    lines.append(f"    {names['finalize']}({names['update']}({names['init']}(), data))")
     lines.append(f"}}")
-    lines.append(
-        _self_test_rust(names, check, w, rtype, style, docs, goldens)
-    )
+    lines.append(_self_test_rust(names, check, w, rtype, style, docs, goldens))
 
     module = "\n".join(lines)
     # Namespace the lookup-table consts per symbol so several generated

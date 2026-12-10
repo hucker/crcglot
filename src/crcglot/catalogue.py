@@ -207,7 +207,9 @@ class Crc:
                 )
 
 
-def _as_byte_data(data: bytes | bytearray | memoryview) -> bytes | bytearray | memoryview:
+def _as_byte_data(
+    data: bytes | bytearray | memoryview,
+) -> bytes | bytearray | memoryview:
     """Normalize ``data`` to a C-contiguous view of byte-sized items.
 
     ``bytes`` / ``bytearray`` pass through untouched.  A ``memoryview`` (or any
@@ -339,9 +341,7 @@ def generic_crc_many(
     # C extension domain is width in [8, 64]; sub-byte CRCs fall back to the
     # reference loop (bit-identical).  See generic_crc.
     if _c_crc_many is not None and 8 <= width <= 64:
-        return _c_crc_many(
-            normalized, width, poly, init, refin, refout, xorout
-        )
+        return _c_crc_many(normalized, width, poly, init, refin, refout, xorout)
     return [
         _generic_crc_python(b, width, poly, init, refin, refout, xorout)
         for b in normalized
@@ -497,9 +497,7 @@ def custom_algorithm(
     """
     # Validation (width bound, field ranges) happens in Crc.__post_init__,
     # so this door and a hand-built Crc reject bad parameters identically.
-    check = generic_crc(
-        b"123456789", Crc(width, poly, init, refin, refout, xorout)
-    )
+    check = generic_crc(b"123456789", Crc(width, poly, init, refin, refout, xorout))
     if not desc:
         desc = (
             f"Custom CRC-{width} (poly=0x{poly:X}, init=0x{init:X}, "
@@ -1810,11 +1808,26 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
 #: the obscure alphabetical head (``crc16-cdma2000``).  Tested against ALGORITHMS
 #: so it cannot drift; obscure widths have no entry and fall back to alphabetical.
 _WELL_KNOWN: tuple[str, ...] = (
-    "crc32", "crc32-iscsi", "crc32-bzip2", "crc32-mpeg-2",
-    "crc16-modbus", "crc16-xmodem", "crc16-kermit", "crc16-ibm-3740",
-    "crc16-arc", "crc16-usb", "crc16-ibm-sdlc",
-    "crc8", "crc8-maxim", "crc8-bluetooth", "crc8-autosar", "crc8-sae-j1850",
-    "crc64-xz", "crc64-ecma-182", "crc64-go-iso", "crc64-nvme",
+    "crc32",
+    "crc32-iscsi",
+    "crc32-bzip2",
+    "crc32-mpeg-2",
+    "crc16-modbus",
+    "crc16-xmodem",
+    "crc16-kermit",
+    "crc16-ibm-3740",
+    "crc16-arc",
+    "crc16-usb",
+    "crc16-ibm-sdlc",
+    "crc8",
+    "crc8-maxim",
+    "crc8-bluetooth",
+    "crc8-autosar",
+    "crc8-sae-j1850",
+    "crc64-xz",
+    "crc64-ecma-182",
+    "crc64-go-iso",
+    "crc64-nvme",
 )
 
 #: Per-surface "where to look next" pointer.  The library cannot tell a user to

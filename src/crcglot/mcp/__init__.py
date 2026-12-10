@@ -54,8 +54,7 @@ def main() -> None:
         raise SystemExit(
             "crcglot-mcp needs the MCP SDK, which ships with the 'mcp' extra.\n"
             "  install:  pip install 'crcglot[mcp]'   (or  uv add 'crcglot[mcp]')\n"
-            "  or run without installing:  uvx --from 'crcglot[mcp]' crcglot-mcp"
-            + note
+            "  or run without installing:  uvx --from 'crcglot[mcp]' crcglot-mcp" + note
         ) from e
     _server_main()
 

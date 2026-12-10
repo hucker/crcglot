@@ -180,7 +180,9 @@ def _build_table(width: int, poly: int, refin: bool) -> list[int]:
 
 
 def _build_slice8_tables(
-    width: int, poly: int, refin: bool,
+    width: int,
+    poly: int,
+    refin: bool,
 ) -> list[list[int]]:
     """Pre-compute the 8 tables used by slice-by-8 CRC.
 

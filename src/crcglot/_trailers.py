@@ -186,10 +186,12 @@ _TRUNCATION_SIZES = (4, 8)
 # "matched nothing but smells cryptographic" note.
 _DIGEST_FIELD_SIZES = frozenset({16, 20, 28, 32, 48, 64})
 
+
 def _mac_note(sizes: set[int]) -> str:
     """Observation-first heads-up for an unmatched digest-sized field."""
     found = (
-        f"a {sizes.pop()}-byte trailing field" if len(sizes) == 1
+        f"a {sizes.pop()}-byte trailing field"
+        if len(sizes) == 1
         else "a digest-sized trailing field"
     )
     return (
@@ -232,80 +234,125 @@ class TrailerInfo:
 # by width.
 TRAILERS: dict[str, TrailerInfo] = {
     "sum8": TrailerInfo(
-        "sum8", "8-bit sum", "Modular sum of the bytes (mod 256).", 8,
-        "checksum"),
+        "sum8", "8-bit sum", "Modular sum of the bytes (mod 256).", 8, "checksum"
+    ),
     "lrc8": TrailerInfo(
-        "lrc8", "8-bit LRC (two's-complement sum)",
-        "Two's-complement of the byte sum; e.g. Modbus-ASCII LRC.", 8,
-        "checksum"),
+        "lrc8",
+        "8-bit LRC (two's-complement sum)",
+        "Two's-complement of the byte sum; e.g. Modbus-ASCII LRC.",
+        8,
+        "checksum",
+    ),
     "sum8-1c": TrailerInfo(
-        "sum8-1c", "8-bit one's-complement sum",
-        "One's-complement of the byte sum.", 8, "checksum"),
+        "sum8-1c",
+        "8-bit one's-complement sum",
+        "One's-complement of the byte sum.",
+        8,
+        "checksum",
+    ),
     "xor8": TrailerInfo(
-        "xor8", "8-bit XOR (BCC)",
-        "XOR of all bytes; e.g. NMEA 0183 block check character.", 8,
-        "checksum"),
+        "xor8",
+        "8-bit XOR (BCC)",
+        "XOR of all bytes; e.g. NMEA 0183 block check character.",
+        8,
+        "checksum",
+    ),
     "sum16": TrailerInfo(
-        "sum16", "16-bit sum", "Modular sum of the bytes (mod 65536).", 16,
-        "checksum"),
+        "sum16", "16-bit sum", "Modular sum of the bytes (mod 65536).", 16, "checksum"
+    ),
     "inet16": TrailerInfo(
-        "inet16", "Internet checksum (RFC 1071)",
-        "One's-complement 16-bit sum; IP / UDP / TCP / ICMP.", 16,
-        "checksum"),
+        "inet16",
+        "Internet checksum (RFC 1071)",
+        "One's-complement 16-bit sum; IP / UDP / TCP / ICMP.",
+        16,
+        "checksum",
+    ),
     "fletcher16": TrailerInfo(
-        "fletcher16", "Fletcher-16",
-        "Two running 8-bit sums mod 255; a cheaper-than-CRC alternative.", 16,
-        "checksum"),
+        "fletcher16",
+        "Fletcher-16",
+        "Two running 8-bit sums mod 255; a cheaper-than-CRC alternative.",
+        16,
+        "checksum",
+    ),
     "fletcher32": TrailerInfo(
-        "fletcher32", "Fletcher-32",
-        "Two running 16-bit sums mod 65535 over 16-bit words.", 32,
-        "checksum"),
+        "fletcher32",
+        "Fletcher-32",
+        "Two running 16-bit sums mod 65535 over 16-bit words.",
+        32,
+        "checksum",
+    ),
     "adler32": TrailerInfo(
-        "adler32", "Adler-32",
-        "zlib's two-sum checksum (mod 65521); used in PNG / zlib / rsync.", 32,
-        "checksum"),
+        "adler32",
+        "Adler-32",
+        "zlib's two-sum checksum (mod 65521); used in PNG / zlib / rsync.",
+        32,
+        "checksum",
+    ),
     "md5": TrailerInfo(
-        "md5", "MD5",
+        "md5",
+        "MD5",
         "128-bit digest; legacy file-transfer manifests and firmware images.",
-        128, "digest"),
+        128,
+        "digest",
+    ),
     "sha1": TrailerInfo(
-        "sha1", "SHA-1",
-        "160-bit digest; git packfiles end in one, legacy signing.", 160,
-        "digest"),
+        "sha1",
+        "SHA-1",
+        "160-bit digest; git packfiles end in one, legacy signing.",
+        160,
+        "digest",
+    ),
     "sha224": TrailerInfo(
-        "sha224", "SHA-224", "SHA-2 family, 224-bit digest.", 224, "digest"),
+        "sha224", "SHA-224", "SHA-2 family, 224-bit digest.", 224, "digest"
+    ),
     "sha256": TrailerInfo(
-        "sha256", "SHA-256",
+        "sha256",
+        "SHA-256",
         "SHA-2 family, 256-bit digest; firmware / OTA image trailers and "
-        "manifests -- the modern default.", 256, "digest"),
+        "manifests -- the modern default.",
+        256,
+        "digest",
+    ),
     "sha384": TrailerInfo(
-        "sha384", "SHA-384", "SHA-2 family, 384-bit digest.", 384, "digest"),
+        "sha384", "SHA-384", "SHA-2 family, 384-bit digest.", 384, "digest"
+    ),
     "sha512": TrailerInfo(
-        "sha512", "SHA-512", "SHA-2 family, 512-bit digest.", 512, "digest"),
+        "sha512", "SHA-512", "SHA-2 family, 512-bit digest.", 512, "digest"
+    ),
     "sha3-224": TrailerInfo(
-        "sha3-224", "SHA3-224", "SHA-3 (Keccak), 224-bit digest.", 224,
-        "digest"),
+        "sha3-224", "SHA3-224", "SHA-3 (Keccak), 224-bit digest.", 224, "digest"
+    ),
     "sha3-256": TrailerInfo(
-        "sha3-256", "SHA3-256", "SHA-3 (Keccak), 256-bit digest.", 256,
-        "digest"),
+        "sha3-256", "SHA3-256", "SHA-3 (Keccak), 256-bit digest.", 256, "digest"
+    ),
     "sha3-384": TrailerInfo(
-        "sha3-384", "SHA3-384", "SHA-3 (Keccak), 384-bit digest.", 384,
-        "digest"),
+        "sha3-384", "SHA3-384", "SHA-3 (Keccak), 384-bit digest.", 384, "digest"
+    ),
     "sha3-512": TrailerInfo(
-        "sha3-512", "SHA3-512", "SHA-3 (Keccak), 512-bit digest.", 512,
-        "digest"),
+        "sha3-512", "SHA3-512", "SHA-3 (Keccak), 512-bit digest.", 512, "digest"
+    ),
     "blake2s": TrailerInfo(
-        "blake2s", "BLAKE2s",
-        "BLAKE2s, 256-bit digest (unkeyed); b2sum-era tooling on 32-bit "
-        "targets.", 256, "digest"),
+        "blake2s",
+        "BLAKE2s",
+        "BLAKE2s, 256-bit digest (unkeyed); b2sum-era tooling on 32-bit targets.",
+        256,
+        "digest",
+    ),
     "blake2b": TrailerInfo(
-        "blake2b", "BLAKE2b",
-        "BLAKE2b, 512-bit digest (unkeyed); b2sum and modern archive "
-        "tooling.", 512, "digest"),
+        "blake2b",
+        "BLAKE2b",
+        "BLAKE2b, 512-bit digest (unkeyed); b2sum and modern archive tooling.",
+        512,
+        "digest",
+    ),
     "sha256d": TrailerInfo(
-        "sha256d", "double SHA-256",
+        "sha256d",
+        "double SHA-256",
         "sha256(sha256(data)); Bitcoin-style framing -- base58check uses the "
-        "first 4 bytes.", 256, "digest"),
+        "first 4 bytes.",
+        256,
+        "digest",
+    ),
 }
 
 _COMPUTE: dict[str, Callable[[bytes], int]] = {
@@ -411,7 +458,10 @@ _Survivor = tuple[str, Endianness, "int | None"]
 
 
 def _checksum_matches_for_bytes(
-    pkt: bytes, *, endian: EndianSelector, names: Sequence[str],
+    pkt: bytes,
+    *,
+    endian: EndianSelector,
+    names: Sequence[str],
 ) -> set[_Survivor]:
     """Checksum survivors for one binary frame."""
     out: set[_Survivor] = set()
@@ -429,7 +479,9 @@ def _checksum_matches_for_bytes(
 
 
 def _digest_matches_for_bytes(
-    pkt: bytes, *, names: Sequence[str],
+    pkt: bytes,
+    *,
+    names: Sequence[str],
 ) -> set[_Survivor]:
     """Digest survivors for one binary frame (full or leading-truncated)."""
     out: set[_Survivor] = set()
@@ -445,8 +497,10 @@ def _digest_matches_for_bytes(
 
 
 def _checksum_matches_for_text(
-    parsed: tuple[bytes, object, int, str], *,
-    endian: EndianSelector, names: Sequence[str],
+    parsed: tuple[bytes, object, int, str],
+    *,
+    endian: EndianSelector,
+    names: Sequence[str],
 ) -> set[_Survivor]:
     """Checksum survivors for a ``data <sep> hex`` frame.
 
@@ -468,7 +522,9 @@ def _checksum_matches_for_text(
 
 
 def _digest_matches_for_text(
-    parsed: tuple[bytes, object, int, str], *, names: Sequence[str],
+    parsed: tuple[bytes, object, int, str],
+    *,
+    names: Sequence[str],
 ) -> set[_Survivor]:
     """Digest survivors for a ``data <sep> hex`` frame.
 
@@ -550,12 +606,10 @@ def identify_trailer(
     if not packets:
         return TrailerResult(matched=False)
     cksum_names = [
-        n for n in _CHECKSUM_NAMES
-        if trailers is None or fnmatch.fnmatch(n, trailers)
+        n for n in _CHECKSUM_NAMES if trailers is None or fnmatch.fnmatch(n, trailers)
     ]
     digest_names = [
-        n for n in _DIGEST_NAMES
-        if trailers is None or fnmatch.fnmatch(n, trailers)
+        n for n in _DIGEST_NAMES if trailers is None or fnmatch.fnmatch(n, trailers)
     ]
 
     survivor_sets: list[set[_Survivor]] = []
@@ -564,22 +618,25 @@ def identify_trailer(
         if isinstance(p, (bytes, bytearray)):
             raw = bytes(p)
             survivor_sets.append(
-                _checksum_matches_for_bytes(
-                    raw, endian=endian, names=cksum_names)
-                | _digest_matches_for_bytes(raw, names=digest_names))
+                _checksum_matches_for_bytes(raw, endian=endian, names=cksum_names)
+                | _digest_matches_for_bytes(raw, names=digest_names)
+            )
             continue
         # A str packet: try hex-decoding first (auto/hex), else parse as text.
         decoded = _looks_like_hex(p) if mode in ("auto", "hex") else None
         if decoded is not None:
             survivor_sets.append(
                 _checksum_matches_for_bytes(
-                    decoded[0], endian=endian, names=cksum_names)
-                | _digest_matches_for_bytes(decoded[0], names=digest_names))
+                    decoded[0], endian=endian, names=cksum_names
+                )
+                | _digest_matches_for_bytes(decoded[0], names=digest_names)
+            )
         elif mode == "hex":
             if _is_odd_hex(p):
                 raise ValueError(
                     f"hex mode: odd number of hex digits in {p!r} -- a hex byte "
-                    "string needs an even count")
+                    "string needs an even count"
+                )
             survivor_sets.append(set())  # required hex but didn't decode
         else:
             parsed = _parse_text(p, encoding)
@@ -589,9 +646,9 @@ def identify_trailer(
             if len(parsed[3]) // 2 in _DIGEST_FIELD_SIZES:
                 digest_sized_fields.append(len(parsed[3]) // 2)
             survivor_sets.append(
-                _checksum_matches_for_text(
-                    parsed, endian=endian, names=cksum_names)
-                | _digest_matches_for_text(parsed, names=digest_names))
+                _checksum_matches_for_text(parsed, endian=endian, names=cksum_names)
+                | _digest_matches_for_text(parsed, names=digest_names)
+            )
 
     common = set.intersection(*survivor_sets) if survivor_sets else set()
     orders: tuple[Endianness, ...] = ("big", "little")
@@ -638,14 +695,18 @@ def _identify_trailer_pairs(
             expected = _COMPUTE[name](msg)
             if expected == value:
                 fits.add((name, "big", None))
-            elif (info.width > 8 and value < (1 << info.width)
-                    and expected == _byte_reversed(value, info.width)):
+            elif (
+                info.width > 8
+                and value < (1 << info.width)
+                and expected == _byte_reversed(value, info.width)
+            ):
                 fits.add((name, "little", None))
         survivor_sets.append(fits)
     common = set.intersection(*survivor_sets)
     candidates = tuple(
         TrailerMatch(n, TRAILERS[n], e)
-        for n in _CHECKSUM_NAMES for e in ("big", "little")
+        for n in _CHECKSUM_NAMES
+        for e in ("big", "little")
         if (n, e, None) in common
     )
     return TrailerResult(

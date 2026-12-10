@@ -61,9 +61,7 @@ _SLICE8_INPUT_LENGTHS = (0, 1, 7, 8, 9, 15, 16, 100)
 
 def _slice8_algos() -> list[str]:
     """Catalogue algorithms eligible for slice-by-8 (width 32 or 64)."""
-    return sorted(
-        n for n, a in ALGORITHMS.items() if a.width in (32, 64)
-    )
+    return sorted(n for n, a in ALGORITHMS.items() if a.width in (32, 64))
 
 
 class TestGenerateZig:
@@ -99,9 +97,7 @@ class TestGenerateZig:
         # Assert -- the Zig style guide's function convention
         assert code is not None, "generator returned code"
         assert "pub fn crc16ModbusUpdate(" in code, "camelCase update name"
-        assert "pub fn crc16ModbusSelfTest() bool" in code, (
-            "camelCase self-test name"
-        )
+        assert "pub fn crc16ModbusSelfTest() bool" in code, "camelCase self-test name"
 
     def test_snake_naming_available(self):
         # Act
@@ -202,9 +198,7 @@ class TestGenerateZig:
         # Assert -- ``zig test crc32.zig`` must verify with no harness;
         # the decl is stripped from normal builds so it costs nothing.
         assert code is not None, "generator returned code"
-        assert 'test "crc32 self-test" {' in code, (
-            "Zig-native test declaration present"
-        )
+        assert 'test "crc32 self-test" {' in code, "Zig-native test declaration present"
         assert "error.SelfTestFailed" in code, (
             "test declaration reports failure via an error"
         )
@@ -245,9 +239,14 @@ class TestGenerateZigFromEntryRefoutBranch:
     def test_refout_differs_from_refin_emits_bit_reverse(self):
         # Arrange -- synthetic entry with refout != refin, w < container
         algo = AlgorithmInfo(
-            width=12, poly=0x80F, init=0x000,
-            refin=False, refout=True, xorout=0x000,
-            check=0x000, desc="synthetic refout!=refin probe",
+            width=12,
+            poly=0x80F,
+            init=0x000,
+            refin=False,
+            refout=True,
+            xorout=0x000,
+            check=0x000,
+            desc="synthetic refout!=refin probe",
             source="custom",
         )
 
@@ -255,9 +254,7 @@ class TestGenerateZigFromEntryRefoutBranch:
         code = generate_zig_from_entry("synthetic_refout", algo)
 
         # Assert -- reversal over u16 then >> 4 re-aligns to 12 bits
-        assert "reflect output (refout != refin)" in code, (
-            "reflection comment present"
-        )
+        assert "reflect output (refout != refin)" in code, "reflection comment present"
         assert "@bitReverse(state) >> 4" in code, (
             "container reversal with the headroom shift"
         )
@@ -265,9 +262,14 @@ class TestGenerateZigFromEntryRefoutBranch:
     def test_full_width_reflection_needs_no_shift(self):
         # Arrange -- w == container width, so headroom is zero
         algo = AlgorithmInfo(
-            width=16, poly=0x1021, init=0x0000,
-            refin=False, refout=True, xorout=0x0000,
-            check=0x0000, desc="synthetic full-width probe",
+            width=16,
+            poly=0x1021,
+            init=0x0000,
+            refin=False,
+            refout=True,
+            xorout=0x0000,
+            check=0x0000,
+            desc="synthetic full-width probe",
             source="custom",
         )
 
@@ -325,19 +327,19 @@ class TestGeneratedZigExecutes:
             const std = @import("std");
 
             pub fn main() void {{
-                if (!{names['self_test']}()) std.process.exit(1);
-                var s = {names['init']}();
-                s = {names['update']}(s, "1234");
-                s = {names['update']}(s, "56789");
-                if ({names['finalize']}(s) != {expected}) std.process.exit(2);
-                s = {names['init']}();
-                s = {names['update']}(s, "");
-                s = {names['update']}(s, "123456789");
-                if ({names['finalize']}(s) != {expected}) std.process.exit(3);
-                s = {names['init']}();
-                s = {names['update']}(s, "123456789");
-                s = {names['update']}(s, "");
-                if ({names['finalize']}(s) != {expected}) std.process.exit(4);
+                if (!{names["self_test"]}()) std.process.exit(1);
+                var s = {names["init"]}();
+                s = {names["update"]}(s, "1234");
+                s = {names["update"]}(s, "56789");
+                if ({names["finalize"]}(s) != {expected}) std.process.exit(2);
+                s = {names["init"]}();
+                s = {names["update"]}(s, "");
+                s = {names["update"]}(s, "123456789");
+                if ({names["finalize"]}(s) != {expected}) std.process.exit(3);
+                s = {names["init"]}();
+                s = {names["update"]}(s, "123456789");
+                s = {names["update"]}(s, "");
+                if ({names["finalize"]}(s) != {expected}) std.process.exit(4);
             }}
         """)
         src_path = tmp_path / "main.zig"
@@ -346,13 +348,14 @@ class TestGeneratedZigExecutes:
         # Act
         result = subprocess.run(
             ["zig", "run", str(src_path)],
-            capture_output=True, text=True, timeout=120, cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            timeout=120,
+            cwd=tmp_path,
         )
 
         # Assert
-        label = _EXIT_CODE_LABEL.get(
-            result.returncode, "(compile or runtime error)"
-        )
+        label = _EXIT_CODE_LABEL.get(result.returncode, "(compile or runtime error)")
         assert result.returncode == 0, (
             f"{name} (variant={variant}): zig run exited "
             f"{result.returncode} {label}; stderr={result.stderr!r}"
@@ -403,14 +406,15 @@ class TestGeneratedZigSliceBy8Executes:
             }}
         """)
         src_path = tmp_path / "main.zig"
-        src_path.write_text(
-            bb_code + "\n\n" + s8_code + runner, encoding="utf-8"
-        )
+        src_path.write_text(bb_code + "\n\n" + s8_code + runner, encoding="utf-8")
 
         # Act
         result = subprocess.run(
             ["zig", "run", str(src_path)],
-            capture_output=True, text=True, timeout=180, cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            timeout=180,
+            cwd=tmp_path,
         )
 
         # Assert -- exit 0 means slice-by-8 == bit-by-bit at every length;
@@ -432,7 +436,11 @@ class TestGeneratedZigSliceBy8Executes:
 # ─────────────────────────────────────────────────────────────────────
 
 _ZigVariant = Literal["bitwise", "table", "slice8"]
-_ZIG_VARIANT_TAG: dict[_ZigVariant, str] = {"bitwise": "b", "table": "t", "slice8": "s8"}
+_ZIG_VARIANT_TAG: dict[_ZigVariant, str] = {
+    "bitwise": "b",
+    "table": "t",
+    "slice8": "s8",
+}
 
 
 def _zig_batch_cases() -> list[tuple[str, _ZigVariant]]:
@@ -516,7 +524,10 @@ def zig_batch_results(tmp_path_factory) -> dict[str, str]:
     main_zig.write_text(src, encoding="utf-8")
     proc = subprocess.run(
         ["zig", "run", str(main_zig)],
-        capture_output=True, text=True, timeout=600, cwd=d,
+        capture_output=True,
+        text=True,
+        timeout=600,
+        cwd=d,
     )
     if proc.returncode != 0:
         pytest.fail(
@@ -582,13 +593,15 @@ def test_zig_combined_multi_algorithm_compiles_and_runs(tmp_path):
     # Act
     result = subprocess.run(
         ["zig", "run", str(tmp_path / "main.zig")],
-        capture_output=True, text=True, timeout=120, cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        cwd=tmp_path,
     )
 
     # Assert -- 0 means every bundled algorithm's self-test passed.
     assert result.returncode == 0, (
-        f"combined file failed (rc {result.returncode}); "
-        f"stderr={result.stderr!r}"
+        f"combined file failed (rc {result.returncode}); stderr={result.stderr!r}"
     )
 
 
@@ -636,12 +649,13 @@ def zig_asymmetric_results(asymmetric_oracle_cases, tmp_path_factory) -> dict[st
     main_zig.write_text(src, encoding="utf-8")
     proc = subprocess.run(
         ["zig", "run", str(main_zig)],
-        capture_output=True, text=True, timeout=300, cwd=d,
+        capture_output=True,
+        text=True,
+        timeout=300,
+        cwd=d,
     )
     if proc.returncode != 0:
-        pytest.fail(
-            "asymmetric custom Zig failed to build/run:\n" + proc.stderr[:3000]
-        )
+        pytest.fail("asymmetric custom Zig failed to build/run:\n" + proc.stderr[:3000])
     results: dict[str, str] = {}
     for line in proc.stderr.splitlines():
         key, _, res = line.strip().rpartition(" ")

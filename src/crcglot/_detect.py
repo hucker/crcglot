@@ -91,7 +91,8 @@ EndianSelector = Literal["big", "little", "both"]
 
 
 def _endians_for(
-    selector: EndianSelector, dedup: bool,
+    selector: EndianSelector,
+    dedup: bool,
 ) -> tuple[Endianness, ...]:
     """Resolve the ``endian`` selector to a tuple of byte orderings.
 
@@ -415,7 +416,8 @@ def _with_trailer_hint(
 
 
 def _ordered_algorithm_names(
-    algorithms_filter: str | None, width: int | None = None,
+    algorithms_filter: str | None,
+    width: int | None = None,
 ) -> list[str]:
     """Build the scan order: priority head, then the rest of the catalogue.
 
@@ -614,7 +616,12 @@ def _parse_text(text: str, encoding: str) -> _ParsedText | None:
     m = _TEXT_RE.match(text)
     if m is None:
         return None
-    data_str, sep, leader, hex_str = m.group(1), m.group(2), m.group(3) or "", m.group(4)
+    data_str, sep, leader, hex_str = (
+        m.group(1),
+        m.group(2),
+        m.group(3) or "",
+        m.group(4),
+    )
     uppercase = any(c.isupper() for c in hex_str) or leader == "0X"
     return (
         data_str.encode(encoding),
@@ -639,7 +646,9 @@ def _read_hex_crc(hex_str: str, endian: Endianness) -> int | None:
     return int.from_bytes(bytes.fromhex(hex_str), "little")
 
 
-def _check_binary(packet: bytes, algo: AlgorithmInfo, w: int, endian: Endianness) -> bool:
+def _check_binary(
+    packet: bytes, algo: AlgorithmInfo, w: int, endian: Endianness
+) -> bool:
     """Recompute the CRC of ``packet[:-w]`` and compare to ``packet[-w:]``.
 
     Args:
@@ -684,7 +693,9 @@ def _check_text(parsed: _ParsedText, algo: AlgorithmInfo, endian: Endianness) ->
 
 
 def _matches_for_binary_packet(
-    pb: bytes, names: list[str], endian: EndianSelector = "both",
+    pb: bytes,
+    names: list[str],
+    endian: EndianSelector = "both",
 ) -> set[tuple[str, Endianness]]:
     """All ``(name, endian)`` pairs that fit one binary packet.
 
@@ -713,7 +724,9 @@ def _matches_for_binary_packet(
 
 
 def _matches_for_text_packet(
-    parsed: _ParsedText, names: list[str], endian: EndianSelector = "both",
+    parsed: _ParsedText,
+    names: list[str],
+    endian: EndianSelector = "both",
 ) -> set[tuple[str, Endianness]]:
     """All ``(name, endian)`` pairs that fit one text packet.
 
@@ -871,7 +884,13 @@ def detect(
     # to the caller-supplied integer for every candidate algorithm.
     if target_crc is not None:
         return _detect_with_target_crc(
-            packets, mode, encoding, names, match, target_crc, endian,
+            packets,
+            mode,
+            encoding,
+            names,
+            match,
+            target_crc,
+            endian,
         )
 
     # Hex pre-step.  Two modes route through here:
@@ -900,31 +919,35 @@ def detect(
             if isinstance(p, str) and _is_odd_hex(p):
                 raise ValueError(
                     f"hex mode: odd number of hex digits in {p!r} -- a hex byte "
-                    "string needs an even count")
+                    "string needs an even count"
+                )
         parsed = [_looks_like_hex(p) for p in packets if isinstance(p, str)]
         if any(p is None for p in parsed):
             return DetectResult(matched=False)
-        decoded_bytes_explicit: list[Packet] = [
-            p[0] for p in parsed if p is not None
-        ]
+        decoded_bytes_explicit: list[Packet] = [p[0] for p in parsed if p is not None]
         hex_formats = [p[1] for p in parsed if p is not None]
         hex_format = _merge_formats(hex_formats) if hex_formats else None
         result, trail = _run_detect_with_trail(
-            decoded_bytes_explicit, names, encoding, match, endian,
+            decoded_bytes_explicit,
+            names,
+            encoding,
+            match,
+            endian,
         )
         if trail and hex_format is not None:
             hex_format = replace(hex_format, trail=trail)
         return _with_trailer_hint(
-            _attach_padding(result, hex_format), packets,
-            mode=mode, encoding=encoding, endian=endian,
+            _attach_padding(result, hex_format),
+            packets,
+            mode=mode,
+            encoding=encoding,
+            endian=endian,
         )
     if mode == "auto" and str_count == len(packets) and str_count > 0:
         parsed = [_looks_like_hex(p) for p in packets if isinstance(p, str)]
         if all(p is not None for p in parsed):
             # Widen ``list[bytes]`` to ``list[Packet]`` for invariant-list typing.
-            decoded_bytes: list[Packet] = [
-                p[0] for p in parsed if p is not None
-            ]
+            decoded_bytes: list[Packet] = [p[0] for p in parsed if p is not None]
             hex_formats = [p[1] for p in parsed if p is not None]
             hex_format = _merge_formats(hex_formats) if hex_formats else None
             # Decide hex-vs-text on the input's SHAPE, not on the caller's
@@ -935,12 +958,21 @@ def detect(
             # them -- returning that result even when the filter excludes the
             # match, rather than silently re-reading the bytes as text.
             probe = _run_detect(
-                decoded_bytes, "binary", _ordered_algorithm_names(None),
-                encoding, "first", endian,
+                decoded_bytes,
+                "binary",
+                _ordered_algorithm_names(None),
+                encoding,
+                "first",
+                endian,
             )
             if probe.matched:
                 hex_result = _run_detect(
-                    decoded_bytes, "binary", names, encoding, match, endian,
+                    decoded_bytes,
+                    "binary",
+                    names,
+                    encoding,
+                    match,
+                    endian,
                 )
                 return _attach_padding(hex_result, hex_format)
             # The as-given probe found nothing.  Before falling through to a
@@ -948,12 +980,19 @@ def detect(
             # delimiter set aside -- a captured frame keeps the transport's
             # line ending, and those bytes sit after the CRC, not inside it.
             probe_trail, trail = _run_detect_with_trail(
-                decoded_bytes, _ordered_algorithm_names(None),
-                encoding, "first", endian,
+                decoded_bytes,
+                _ordered_algorithm_names(None),
+                encoding,
+                "first",
+                endian,
             )
             if probe_trail.matched and trail:
                 hex_result, _ = _run_detect_with_trail(
-                    decoded_bytes, names, encoding, match, endian,
+                    decoded_bytes,
+                    names,
+                    encoding,
+                    match,
+                    endian,
                 )
                 return _attach_padding(
                     hex_result,
@@ -978,14 +1017,22 @@ def detect(
     actual_mode = _resolve_mode(packets, mode)
     if actual_mode == "binary":
         result, trail = _run_detect_with_trail(
-            packets, names, encoding, match, endian,
+            packets,
+            names,
+            encoding,
+            match,
+            endian,
         )
         if trail:
             result = _attach_padding(result, BinaryFormat(trail=trail))
     else:
         result = _run_detect(packets, actual_mode, names, encoding, match, endian)
     return _with_trailer_hint(
-        result, packets, mode=mode, encoding=encoding, endian=endian,
+        result,
+        packets,
+        mode=mode,
+        encoding=encoding,
+        endian=endian,
     )
 
 
@@ -1001,7 +1048,10 @@ def _run_detect(
     if match == "first":
         return _detect_first(packets, mode, names, encoding, endian)
     return _detect_all_or_set(
-        packets, mode, names, encoding,
+        packets,
+        mode,
+        names,
+        encoding,
         strict_set=(match == "set"),
         endian=endian,
     )
@@ -1038,9 +1088,7 @@ def _run_detect_with_trail(
 
     raw = [bytes(cast("bytes | bytearray", p)) for p in packets]
     for term in common_terminators(raw):
-        stripped = cast(
-            "list[Packet]", [p[: -len(term.value)] for p in raw]
-        )
+        stripped = cast("list[Packet]", [p[: -len(term.value)] for p in raw])
         retried = _run_detect(stripped, "binary", names, encoding, match, endian)
         if retried.matched:
             return retried, term.value
@@ -1155,7 +1203,8 @@ def _detect_with_target_crc(
         targets: list[tuple[int, Endianness]] = []
         for byte_order in _endians_for(endian, dedup=(_crc_byte_len(w_bits) == 1)):
             tgt = (
-                target_crc if byte_order == "big"
+                target_crc
+                if byte_order == "big"
                 else _byte_reversed(target_crc, w_bits)
             )
             targets.append((tgt, byte_order))
@@ -1254,9 +1303,7 @@ def detect_iter(
     # No CRC-tail extraction, no text-mode parse.
     if target_crc is not None:
         if target_crc < 0:
-            raise ValueError(
-                f"target_crc must be non-negative (got {target_crc})"
-            )
+            raise ValueError(f"target_crc must be non-negative (got {target_crc})")
         data = _packet_to_data_bytes(packet, mode, encoding)
         if data is None:
             return  # mode="hex" on non-hex str -> nothing to try
@@ -1265,9 +1312,12 @@ def detect_iter(
             if target_crc >= (1 << algo.width):
                 continue
             computed = generic_crc(data, algo)
-            for byte_order in _endians_for(endian, dedup=(_crc_byte_len(algo.width) == 1)):
+            for byte_order in _endians_for(
+                endian, dedup=(_crc_byte_len(algo.width) == 1)
+            ):
                 tgt = (
-                    target_crc if byte_order == "big"
+                    target_crc
+                    if byte_order == "big"
                     else _byte_reversed(target_crc, algo.width)
                 )
                 yield Attempt(name, byte_order, computed == tgt)
@@ -1292,9 +1342,7 @@ def detect_iter(
         # either matches the "data <sep> hex" shape or it doesn't).
     elif mode == "hex":
         # bytes-like packet + mode="hex" is a caller error.
-        raise TypeError(
-            f"hex mode requires a str packet; got {type(packet).__name__}"
-        )
+        raise TypeError(f"hex mode requires a str packet; got {type(packet).__name__}")
     # ``mode`` is now ``Literal["auto", "binary", "text"]`` here (the
     # "hex" cases above either turned mode into "binary" or returned/
     # raised), so ty narrows it correctly without an explicit cast.
@@ -1328,8 +1376,8 @@ def detect_iter(
             if _crc_nibble_len(algo.width) != hex_len:
                 continue
             for byte_order in _endians_for(
-            endian, dedup=(hex_len <= 2 or hex_len % 2 == 1)
-        ):
+                endian, dedup=(hex_len <= 2 or hex_len % 2 == 1)
+            ):
                 yield Attempt(name, byte_order, _check_text(parsed, algo, byte_order))
 
 
@@ -1382,9 +1430,7 @@ def _detect_first(
     parsed_packets: list[_ParsedText] = []
     for p in packets:
         if not isinstance(p, str):
-            raise TypeError(
-                f"text mode requires str packets; got {type(p).__name__}"
-            )
+            raise TypeError(f"text mode requires str packets; got {type(p).__name__}")
         pp = _parse_text(p, encoding)
         if pp is None:
             return DetectResult(matched=False)
@@ -1443,9 +1489,7 @@ def _detect_all_or_set(
     if mode == "binary":
         bin_packets = cast(list[bytes | bytearray], packets)
         for p in bin_packets:
-            per_packet.append(
-                _matches_for_binary_packet(bytes(p), names, endian)
-            )
+            per_packet.append(_matches_for_binary_packet(bytes(p), names, endian))
     else:
         text_packets = cast(list[str], packets)
         per_format: list[TextFormat] = []
@@ -1454,9 +1498,7 @@ def _detect_all_or_set(
             if parsed is None:
                 return DetectResult(matched=False)
             per_format.append(parsed[1])
-            per_packet.append(
-                _matches_for_text_packet(parsed, names, endian)
-            )
+            per_packet.append(_matches_for_text_packet(parsed, names, endian))
         text_format = _merge_formats(per_format)
 
     intersection = per_packet[0].copy()

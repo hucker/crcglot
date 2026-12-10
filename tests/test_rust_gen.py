@@ -59,9 +59,7 @@ _SLICE8_INPUT_LENGTHS = (0, 1, 7, 8, 9, 15, 16, 100)
 
 def _slice8_algos() -> list[str]:
     """Catalogue algorithms eligible for slice-by-8 (width 32 or 64)."""
-    return sorted(
-        n for n, a in ALGORITHMS.items() if a.width in (32, 64)
-    )
+    return sorted(n for n, a in ALGORITHMS.items() if a.width in (32, 64))
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -97,7 +95,9 @@ class TestGenerateRust:
 
     def test_unknown_algorithm(self):
         # Assert
-        assert generate_rust("nonexistent") is None, "unknown algorithm should return None"
+        assert generate_rust("nonexistent") is None, (
+            "unknown algorithm should return None"
+        )
 
     def test_crc8_uses_u8(self):
         # Act
@@ -141,7 +141,7 @@ class TestGenerateRustTableVariants:
 
     def test_table_emits_const_array(self):
         # Act
-        code = generate_rust("crc16-modbus", variant='table')
+        code = generate_rust("crc16-modbus", variant="table")
 
         # Assert -- the table-format helper output (lines 41-51 in rust.py).
         assert code is not None
@@ -153,7 +153,7 @@ class TestGenerateRustTableVariants:
         """w=8 table loop has no shifts -- the table lookup IS the
         complete step."""
         # Act
-        code = generate_rust("crc8", variant='table')
+        code = generate_rust("crc8", variant="table")
 
         # Assert
         assert code is not None
@@ -162,15 +162,13 @@ class TestGenerateRustTableVariants:
         )
         # The generic refin=False shift form (`crc >> 0` is nonsense for
         # u8) must NOT appear -- if it did, rustc would reject u8 << 8.
-        assert "(crc << 8)" not in code, (
-            "w=8 must not emit the wider-CRC shift form"
-        )
+        assert "(crc << 8)" not in code, "w=8 must not emit the wider-CRC shift form"
 
     def test_table_reflected_uses_right_shift(self):
         """w>8 reflected: ``CRCGLOT_TABLE_<SYM>[(crc ^ byte as u16) as usize
         & 0xFF] ^ (crc >> 8)``."""
         # Act -- crc16-modbus is refin=True.
-        code = generate_rust("crc16-modbus", variant='table')
+        code = generate_rust("crc16-modbus", variant="table")
 
         # Assert
         assert code is not None
@@ -180,7 +178,7 @@ class TestGenerateRustTableVariants:
         """w>8 non-reflected: ``CRCGLOT_TABLE_<SYM>[((crc >> {w-8}) ^ byte
         as u16) as usize & 0xFF] ^ (crc << 8) & {mask}``."""
         # Act -- crc16-xmodem is refin=False.
-        code = generate_rust("crc16-xmodem", variant='table')
+        code = generate_rust("crc16-xmodem", variant="table")
 
         # Assert
         assert code is not None
@@ -204,7 +202,7 @@ class TestGenerateRustSliceBy8Variants:
 
     def test_slice8_w32_reflected(self):
         # Act -- crc32 is w=32 refin=True (the canonical reflected case).
-        code = generate_rust("crc32", variant='slice8')
+        code = generate_rust("crc32", variant="slice8")
 
         # Assert -- little-endian byte loading; LSB-first table indexing.
         assert code is not None
@@ -216,7 +214,7 @@ class TestGenerateRustSliceBy8Variants:
 
     def test_slice8_w32_normal(self):
         # Act -- crc32-bzip2 is w=32 refin=False (non-reflected).
-        code = generate_rust("crc32-bzip2", variant='slice8')
+        code = generate_rust("crc32-bzip2", variant="slice8")
 
         # Assert -- big-endian byte loading; top-byte-first xor.
         assert code is not None
@@ -230,7 +228,7 @@ class TestGenerateRustSliceBy8Variants:
 
     def test_slice8_w64_reflected(self):
         # Act -- crc64-xz is w=64 refin=True.
-        code = generate_rust("crc64-xz", variant='slice8')
+        code = generate_rust("crc64-xz", variant="slice8")
 
         # Assert -- 64-bit little-endian load + 8-byte table chain.
         assert code is not None
@@ -241,7 +239,7 @@ class TestGenerateRustSliceBy8Variants:
 
     def test_slice8_w64_normal(self):
         # Act -- crc64-ecma-182 is w=64 refin=False.
-        code = generate_rust("crc64-ecma-182", variant='slice8')
+        code = generate_rust("crc64-ecma-182", variant="slice8")
 
         # Assert -- 64-bit big-endian load + tail extracts top byte.
         assert code is not None
@@ -271,9 +269,14 @@ class TestGenerateRustFromEntryReflectionPaths:
     def test_refout_differs_from_refin_emits_reflection_block(self):
         # Arrange -- CRC-16 with refin=False, refout=True (synthetic).
         algo = AlgorithmInfo(
-            width=16, poly=0x1021, init=0xFFFF,
-            refin=False, refout=True, xorout=0x0000,
-            check=0xDEAD, desc="synthetic mixed-reflection",
+            width=16,
+            poly=0x1021,
+            init=0xFFFF,
+            refin=False,
+            refout=True,
+            xorout=0x0000,
+            check=0xDEAD,
+            desc="synthetic mixed-reflection",
             source="custom",
         )
 
@@ -332,29 +335,26 @@ class TestGeneratedRustExecutes:
 
         # Act -- compile + run (no --test; we have our own main())
         compile_result = subprocess.run(
-            ["rustc", "--edition=2021", "-A", "warnings",
-             "-o", str(binary), str(src)],
+            ["rustc", "--edition=2021", "-A", "warnings", "-o", str(binary), str(src)],
             capture_output=True,
             cwd=tmp_path,
         )
         assert compile_result.returncode == 0, (
-            f"{name}: rustc failed: "
-            f"{compile_result.stderr.decode(errors='replace')}"
+            f"{name}: rustc failed: {compile_result.stderr.decode(errors='replace')}"
         )
 
         run_result = subprocess.run([str(binary)], capture_output=True, cwd=tmp_path)
 
         # Assert
         assert run_result.returncode == 0, (
-            f"{name}: _self_test() returned false "
-            f"(binary exit {run_result.returncode})"
+            f"{name}: _self_test() returned false (binary exit {run_result.returncode})"
         )
 
     @pytest.mark.parametrize("name", sorted(ALGORITHMS.keys()))
     def test_table_driven_check_value_matches_reveng(self, name, tmp_path):
         """Same as above but with variant='table'."""
         # Arrange
-        code = generate_rust(name, variant='table')
+        code = generate_rust(name, variant="table")
         assert code is not None, (
             f"generate_rust({name!r}, variant='table') returned None"
         )
@@ -371,8 +371,7 @@ class TestGeneratedRustExecutes:
 
         # Act -- compile + run
         compile_result = subprocess.run(
-            ["rustc", "--edition=2021", "-A", "warnings",
-             "-o", str(binary), str(src)],
+            ["rustc", "--edition=2021", "-A", "warnings", "-o", str(binary), str(src)],
             capture_output=True,
             cwd=tmp_path,
         )
@@ -436,9 +435,9 @@ class TestGeneratedRustStreaming:
 
         # Act -- compile (NOT --test; we have our own main() now)
         compile_result = subprocess.run(
-            ["rustc", "--edition=2021", "-A", "warnings",
-             "-o", str(binary), str(src)],
-            capture_output=True, cwd=tmp_path,
+            ["rustc", "--edition=2021", "-A", "warnings", "-o", str(binary), str(src)],
+            capture_output=True,
+            cwd=tmp_path,
         )
         assert compile_result.returncode == 0, (
             f"{name} (variant={variant}): rustc failed: "
@@ -472,7 +471,7 @@ class TestGeneratedRustSliceBy8Executes:
         bb_sym = f"{_func_name(name)}_bb"
         s8_sym = f"{_func_name(name)}_s8"
         bb_code = generate_rust(name, symbol=bb_sym)
-        s8_code = generate_rust(name, variant='slice8', symbol=s8_sym)
+        s8_code = generate_rust(name, variant="slice8", symbol=s8_sym)
         rtype = _rust_state_type(ALGORITHMS[name].width)
 
         bb_path = tmp_path / f"{bb_sym}.rs"
@@ -513,16 +512,25 @@ class TestGeneratedRustSliceBy8Executes:
         # / unused-const warnings from the included bit-by-bit + slice-by-8
         # files (each contains a _self_test mod we don't invoke from main).
         compile_result = subprocess.run(
-            ["rustc", "--edition=2021", "-A", "warnings",
-             "-o", str(binary), str(runner_path)],
-            capture_output=True, cwd=tmp_path,
+            [
+                "rustc",
+                "--edition=2021",
+                "-A",
+                "warnings",
+                "-o",
+                str(binary),
+                str(runner_path),
+            ],
+            capture_output=True,
+            cwd=tmp_path,
         )
         assert compile_result.returncode == 0, (
-            f"{name}: rustc failed: "
-            f"{compile_result.stderr.decode(errors='replace')}"
+            f"{name}: rustc failed: {compile_result.stderr.decode(errors='replace')}"
         )
         run_result = subprocess.run(
-            [str(binary)], capture_output=True, cwd=tmp_path,
+            [str(binary)],
+            capture_output=True,
+            cwd=tmp_path,
         )
 
         # Assert -- exit 0 means slice-by-8 == bit-by-bit at every length.
@@ -569,7 +577,7 @@ def _rust_batch_driver_case(name: str, variant: _RsVariant) -> str:
     tag = f"{name}/{variant}"
     return (
         "    {\n"
-        f"        if !{sym}_self_test() {{ println!(\"{tag} FAIL:oneshot\"); }}\n"
+        f'        if !{sym}_self_test() {{ println!("{tag} FAIL:oneshot"); }}\n'
         "        else {\n"
         "            let full: [u8; 9] = [0x31,0x32,0x33,0x34,0x35,0x36,0x37,0x38,0x39];\n"
         f"            let mut s = {sym}_init();\n"
@@ -577,9 +585,9 @@ def _rust_batch_driver_case(name: str, variant: _RsVariant) -> str:
         f"            s = {sym}_update(s, &full[0..4]);\n"
         f"            s = {sym}_update(s, &full[4..9]);\n"
         f"            for i in 0..9 {{ s2 = {sym}_update(s2, &full[i..i + 1]); }}\n"
-        f"            if {sym}_finalize(s) != {lit} {{ println!(\"{tag} FAIL:streaming\"); }}\n"
-        f"            else if {sym}_finalize(s2) != {lit} {{ println!(\"{tag} FAIL:bytewise\"); }}\n"
-        f"            else {{ println!(\"{tag} PASS\"); }}\n"
+        f'            if {sym}_finalize(s) != {lit} {{ println!("{tag} FAIL:streaming"); }}\n'
+        f'            else if {sym}_finalize(s2) != {lit} {{ println!("{tag} FAIL:bytewise"); }}\n'
+        f'            else {{ println!("{tag} PASS"); }}\n'
         "        }\n"
         "    }"
     )
@@ -597,12 +605,7 @@ def rust_batch_results(tmp_path_factory) -> dict[str, str]:
         sym = f"{_func_name(name)}_{_RS_VARIANT_TAG[variant]}"
         bodies.append(generate_rust(name, symbol=sym, variant=variant))
         driver.append(_rust_batch_driver_case(name, variant))
-    src = (
-        "\n\n".join(bodies)
-        + "\n\nfn main() {\n"
-        + "\n".join(driver)
-        + "\n}\n"
-    )
+    src = "\n\n".join(bodies) + "\n\nfn main() {\n" + "\n".join(driver) + "\n}\n"
     d = tmp_path_factory.mktemp("rust_batch")
     main_rs = d / "main.rs"
     main_rs.write_text(src)
@@ -612,9 +615,9 @@ def rust_batch_results(tmp_path_factory) -> dict[str, str]:
     # seconds) than an unoptimized build.  The per-algorithm exhaustive
     # tests likewise compile without -O.
     comp = subprocess.run(
-        ["rustc", "--edition=2021", "-A", "warnings",
-         "-o", str(binary), str(main_rs)],
-        capture_output=True, cwd=d,
+        ["rustc", "--edition=2021", "-A", "warnings", "-o", str(binary), str(main_rs)],
+        capture_output=True,
+        cwd=d,
     )
     if comp.returncode != 0:
         pytest.fail(
@@ -662,22 +665,33 @@ def test_rust_combined_multi_algorithm_compiles_and_runs(tmp_path):
         assert out is not None, f"generate_rust({name!r}) returned None"
         outputs.append(out)
     combined = LANGUAGES["rust"].combiner(outputs, None)
-    driver = "\n\nfn main() {\n" + "\n".join(
-        f"    if !{_func_name(n)}_self_test() {{ std::process::exit({i + 1}); }}"
-        for i, n in enumerate(_MULTI_ALGOS)
-    ) + "\n}\n"
+    driver = (
+        "\n\nfn main() {\n"
+        + "\n".join(
+            f"    if !{_func_name(n)}_self_test() {{ std::process::exit({i + 1}); }}"
+            for i, n in enumerate(_MULTI_ALGOS)
+        )
+        + "\n}\n"
+    )
     (tmp_path / "main.rs").write_text(combined + driver)
     binary = tmp_path / "run.exe"
 
     # Act
     comp = subprocess.run(
-        ["rustc", "--edition=2021", "-A", "warnings", "-o", str(binary),
-         str(tmp_path / "main.rs")],
-        capture_output=True, cwd=tmp_path,
+        [
+            "rustc",
+            "--edition=2021",
+            "-A",
+            "warnings",
+            "-o",
+            str(binary),
+            str(tmp_path / "main.rs"),
+        ],
+        capture_output=True,
+        cwd=tmp_path,
     )
     assert comp.returncode == 0, (
-        f"combined crate failed to compile: "
-        f"{comp.stderr.decode(errors='replace')}"
+        f"combined crate failed to compile: {comp.stderr.decode(errors='replace')}"
     )
     run = subprocess.run([str(binary)], cwd=tmp_path)
 
@@ -698,7 +712,9 @@ _ASYM_IDS = ["refin-only", "refout-only-xor"]
 
 
 @pytest.fixture(scope="session")
-def rust_asymmetric_results(asymmetric_oracle_cases, tmp_path_factory) -> dict[str, str]:
+def rust_asymmetric_results(
+    asymmetric_oracle_cases, tmp_path_factory
+) -> dict[str, str]:
     """Compile both refin != refout customs plus an oracle-literal driver
     into one rustc binary, run once, return ``{label: "PASS"|"FAIL"}``."""
     if not HAS_RUSTC:
@@ -714,8 +730,8 @@ def rust_asymmetric_results(asymmetric_oracle_cases, tmp_path_factory) -> dict[s
             f"        let mut s = {sym}_init();\n"
             f"        s = {sym}_update(s, &full);\n"
             f"        if {sym}_finalize(s) != 0x{oracle:X}{rtype}"
-            f" {{ println!(\"{label} FAIL\"); }}\n"
-            f"        else {{ println!(\"{label} PASS\"); }}\n"
+            f' {{ println!("{label} FAIL"); }}\n'
+            f'        else {{ println!("{label} PASS"); }}\n'
             "    }"
         )
     src = "\n\n".join(bodies) + "\n\nfn main() {\n" + "\n".join(driver) + "\n}\n"
@@ -724,9 +740,9 @@ def rust_asymmetric_results(asymmetric_oracle_cases, tmp_path_factory) -> dict[s
     main_rs.write_text(src)
     binary = d / "run.exe"
     comp = subprocess.run(
-        ["rustc", "--edition=2021", "-A", "warnings",
-         "-o", str(binary), str(main_rs)],
-        capture_output=True, cwd=d,
+        ["rustc", "--edition=2021", "-A", "warnings", "-o", str(binary), str(main_rs)],
+        capture_output=True,
+        cwd=d,
     )
     if comp.returncode != 0:
         pytest.fail(

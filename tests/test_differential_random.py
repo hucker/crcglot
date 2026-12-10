@@ -58,9 +58,7 @@ _RANDOM_INPUTS: list[bytes] = [
 _CASES = [
     (name, idx) for name in sorted(ALGORITHMS) for idx in range(len(_RANDOM_INPUTS))
 ]
-_CASE_IDS = [
-    f"{name}-rnd{idx}-len{len(_RANDOM_INPUTS[idx])}" for name, idx in _CASES
-]
+_CASE_IDS = [f"{name}-rnd{idx}-len{len(_RANDOM_INPUTS[idx])}" for name, idx in _CASES]
 
 
 def _oracle_value(algo: AlgorithmInfo, data: bytes) -> int:
@@ -116,10 +114,16 @@ _ASYMMETRIC: dict[str, AlgorithmInfo] = {
         width=16, poly=0x1021, refin=False, refout=True, xorout=0xFFFF
     ),
     "w32-refin-only-xor": custom_algorithm(
-        width=32, poly=0x04C11DB7, init=0xFFFFFFFF, refin=True, refout=False,
+        width=32,
+        poly=0x04C11DB7,
+        init=0xFFFFFFFF,
+        refin=True,
+        refout=False,
         xorout=0xFFFFFFFF,
     ),
-    "w32-refout-only": custom_algorithm(width=32, poly=0x04C11DB7, refin=False, refout=True),
+    "w32-refout-only": custom_algorithm(
+        width=32, poly=0x04C11DB7, refin=False, refout=True
+    ),
 }
 
 # Empty (init/finalize path), the canonical check string, and one seeded

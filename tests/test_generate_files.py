@@ -211,9 +211,15 @@ class TestCustom:
 
     def test_custom_named(self):
         algo = AlgorithmInfo(
-            width=16, poly=0x8005, init=0, refin=False, refout=False,
-            xorout=0, check=ALGORITHMS["crc16-arc"].check,
-            desc="custom", source="custom",
+            width=16,
+            poly=0x8005,
+            init=0,
+            refin=False,
+            refout=False,
+            xorout=0,
+            check=ALGORITHMS["crc16-arc"].check,
+            desc="custom",
+            source="custom",
         )
         f = generate_files("rust", custom=algo, name="my-proto")[0]
         assert f.filename == "my_proto.rs", f.filename
@@ -239,10 +245,10 @@ class TestFormatFilename:
     @pytest.mark.parametrize(
         "language,stem,expected",
         [
-            ("rust", "crc_bundle", "crc_bundle"),        # snake: as-is
-            ("c", "my-crc.v2", "my_crc_v2"),             # snake: - / . -> _
+            ("rust", "crc_bundle", "crc_bundle"),  # snake: as-is
+            ("c", "my-crc.v2", "my_crc_v2"),  # snake: - / . -> _
             ("python", "crc32", "crc32"),
-            ("csharp", "crc-bundle", "CrcBundle"),       # pascal: cased
+            ("csharp", "crc-bundle", "CrcBundle"),  # pascal: cased
             ("java", "crc32", "Crc32"),
         ],
     )
@@ -261,9 +267,9 @@ class TestFormatFilename:
 
         # Act
         previewed = LANGUAGES[language].format_filename(stem)
-        generated_stem = generate_files(
-            language, "crc32", name=stem
-        )[0].filename.rsplit(".", 1)[0]
+        generated_stem = generate_files(language, "crc32", name=stem)[
+            0
+        ].filename.rsplit(".", 1)[0]
 
         # Assert
         assert previewed == generated_stem, (
@@ -294,12 +300,12 @@ class TestFormatNameIdentifier:
     @pytest.mark.parametrize(
         "language,expected",
         [
-            ("rust", "crc_bundle"),       # snake default
-            ("python", "crc_bundle"),     # snake
-            ("go", "CrcBundle"),          # pascal default
-            ("csharp", "CrcBundle"),      # pascal
+            ("rust", "crc_bundle"),  # snake default
+            ("python", "crc_bundle"),  # snake
+            ("go", "CrcBundle"),  # pascal default
+            ("csharp", "CrcBundle"),  # pascal
             ("typescript", "crcBundle"),  # camel default
-            ("java", "crcBundle"),        # camel
+            ("java", "crcBundle"),  # camel
         ],
     )
     def test_identifier_follows_language_naming(self, language, expected):

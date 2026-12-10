@@ -41,8 +41,7 @@ def _doxy_header_body(meta: AlgoMeta, usage: UsageExample) -> list[str]:
         f"@brief {meta.name} -- {meta.desc}",
         "",
         f"Parameters: {_param_summary(meta)}.",
-        f"check: {usage.oneshot} over \"123456789\" == "
-        f"{_hex(meta.check, meta.width)}",
+        f'check: {usage.oneshot} over "123456789" == {_hex(meta.check, meta.width)}',
         "",
         "Streaming -- call init, then update over each chunk, then finalize:",
         "@code",

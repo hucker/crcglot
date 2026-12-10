@@ -73,8 +73,7 @@ def _format_table_c(table: list[int], width: int, ctype: str) -> str:
     lines = [f"static const {ctype} crc_table[256] = {{"]
     for row in range(0, 256, 8):
         vals = ", ".join(
-            f"0x{table[i]:0{hex_w}X}{suf}"
-            for i in range(row, min(row + 8, 256))
+            f"0x{table[i]:0{hex_w}X}{suf}" for i in range(row, min(row + 8, 256))
         )
         comma = "," if row + 8 < 256 else ""
         lines.append(f"    {vals}{comma}")
@@ -83,7 +82,9 @@ def _format_table_c(table: list[int], width: int, ctype: str) -> str:
 
 
 def _format_slice8_tables_c(
-    tables: list[list[int]], width: int, ctype: str,
+    tables: list[list[int]],
+    width: int,
+    ctype: str,
 ) -> str:
     """Format the 8 slice-by-8 tables as a 2D C ``static const`` array."""
     hex_w = (width + 3) // 4
@@ -93,8 +94,7 @@ def _format_slice8_tables_c(
         lines.append(f"    {{ /* T{t_idx} */")
         for row in range(0, 256, 8):
             vals = ", ".join(
-                f"0x{table[i]:0{hex_w}X}{suf}"
-                for i in range(row, min(row + 8, 256))
+                f"0x{table[i]:0{hex_w}X}{suf}" for i in range(row, min(row + 8, 256))
             )
             comma = "," if row + 8 < 256 else ""
             lines.append(f"        {vals}{comma}")
@@ -179,8 +179,7 @@ def _update_loop_c_slice8(w: int, refin: bool, ctype: str) -> list[str]:
             "    }",
             "    while (len > 0U) {",
             "        uint32_t top = crc >> 24;",
-            "        crc = crc_slice_tables[0][(top ^ *data) & 0xFFU]"
-            " ^ (crc << 8);",
+            "        crc = crc_slice_tables[0][(top ^ *data) & 0xFFU] ^ (crc << 8);",
             "        data++;",
             "        len--;",
             "    }",
@@ -210,8 +209,7 @@ def _update_loop_c_slice8(w: int, refin: bool, ctype: str) -> list[str]:
             "        len -= 8U;",
             "    }",
             "    while (len > 0U) {",
-            "        crc = crc_slice_tables[0][(crc ^ *data) & 0xFFU]"
-            " ^ (crc >> 8);",
+            "        crc = crc_slice_tables[0][(crc ^ *data) & 0xFFU] ^ (crc >> 8);",
             "        data++;",
             "        len--;",
             "    }",
@@ -242,8 +240,7 @@ def _update_loop_c_slice8(w: int, refin: bool, ctype: str) -> list[str]:
         "    }",
         "    while (len > 0U) {",
         "        uint64_t top = crc >> 56;",
-        "        crc = crc_slice_tables[0][(top ^ *data) & 0xFFU]"
-        " ^ (crc << 8);",
+        "        crc = crc_slice_tables[0][(top ^ *data) & 0xFFU] ^ (crc << 8);",
         "        data++;",
         "        len--;",
         "    }",
@@ -399,7 +396,13 @@ _PROV_GUARD = "CRCGLOT_NO_PROVENANCE"
 
 #: Field order of the emitted ``crcglot_provenance_t`` (mirrors ProvInfo).
 _PROV_FIELDS = (
-    "version", "algorithm", "target", "variant", "comment", "symbol", "naming",
+    "version",
+    "algorithm",
+    "target",
+    "variant",
+    "comment",
+    "symbol",
+    "naming",
 )
 
 
@@ -484,7 +487,9 @@ def _header_c(base, names, ctype, style, meta, usage, docs) -> str:
     lines.append(f"{ctype} {names['init']}(void);")
     lines.append("")
     lines += style.doc_block(docs["update"])
-    lines.append(f"{ctype} {names['update']}({ctype} state, const uint8_t *data, size_t len);")
+    lines.append(
+        f"{ctype} {names['update']}({ctype} state, const uint8_t *data, size_t len);"
+    )
     lines.append("")
     lines += style.doc_block(docs["finalize"])
     lines.append(f"{ctype} {names['finalize']}({ctype} state);")
@@ -508,7 +513,8 @@ def _header_c(base, names, ctype, style, meta, usage, docs) -> str:
 
 
 def combine_c(
-    outputs: list[tuple[str, str]], stem: str | None = None,
+    outputs: list[tuple[str, str]],
+    stem: str | None = None,
 ) -> tuple[str, str]:
     """Combine several C ``(header, source)`` outputs into one .h + one .c.
 
@@ -548,7 +554,8 @@ def combine_c(
     bodies = []
     for _header, source in outputs:
         kept = [
-            ln for ln in source.split("\n")
+            ln
+            for ln in source.split("\n")
             if not (ln.startswith('#include "') and ln.endswith('.h"'))
         ]
         bodies.append("\n".join(kept).strip("\n"))
@@ -572,8 +579,12 @@ def generate_c(
     if algo is None:
         return None
     return generate_c_from_entry(
-        name, algo, symbol=symbol, variant=variant,
-        comment_style=comment_style, naming=naming,
+        name,
+        algo,
+        symbol=symbol,
+        variant=variant,
+        comment_style=comment_style,
+        naming=naming,
     )
 
 
@@ -659,13 +670,27 @@ def generate_c_from_entry(
 
     style = comment_style_for("c", comment_style)
     provenance = build_prov(
-        algo_source=algo.source, algorithm=name, target="c",
-        variant=resolved, comment=comment_style, symbol=base, naming=naming,
+        algo_source=algo.source,
+        algorithm=name,
+        target="c",
+        variant=resolved,
+        comment=comment_style,
+        symbol=base,
+        naming=naming,
     )
     meta = AlgoMeta(
-        name=name, desc=desc, width=w, poly=poly, init=init, refin=refin,
-        refout=refout, xorout=xorout, check=check, variant=variant,
-        provenance=provenance, custom=algo.source == "custom",
+        name=name,
+        desc=desc,
+        width=w,
+        poly=poly,
+        init=init,
+        refin=refin,
+        refout=refout,
+        xorout=xorout,
+        check=check,
+        variant=variant,
+        provenance=provenance,
+        custom=algo.source == "custom",
     )
     goldens = goldens_for(algo)
     usage = UsageExample(
@@ -679,20 +704,23 @@ def generate_c_from_entry(
         selftest_returns="returns 0 on success",
     )
     docs = standard_doc_blocks(
-        names, state_type=ctype,
+        names,
+        state_type=ctype,
         data_params=(
             DocParam("data", "pointer to the message bytes."),
             DocParam("len", "number of bytes available at data."),
         ),
         selftest_returns="0",
-        refin=refin, refout=refout, xorout=xorout,
+        refin=refin,
+        refout=refout,
+        xorout=xorout,
         independent_refs=goldens is not None,
     )
 
     lines: list[str] = []
     lines += style.file_header(meta, usage)
     lines.append(f'#include "{base}.h"')
-    lines.append(f'')
+    lines.append(f"")
     if slice8:
         slice_tables = _build_slice8_tables(w, poly, refin)
         lines.append(_format_slice8_tables_c(slice_tables, w, ctype))
@@ -727,9 +755,7 @@ def generate_c_from_entry(
         lines.append(f"    /* reflect output (refout != refin) */")
         lines.append(f"    {ctype} reflected = 0U;")
         lines.append(f"    for (int k = 0; k < {w}; k++) {{")
-        lines.append(
-            f"        reflected |= ((state >> k) & 1U) << ({w - 1} - k);"
-        )
+        lines.append(f"        reflected |= ((state >> k) & 1U) << ({w - 1} - k);")
         lines.append("    }")
         lines.append(f"    state = reflected;")
     if xorout:

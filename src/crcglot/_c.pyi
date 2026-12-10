@@ -15,7 +15,6 @@ from typing import Union
 
 _BytesLike = Union[bytes, bytearray, memoryview]
 
-
 def c_generic_crc(
     data: _BytesLike,
     width: int,
@@ -48,7 +47,6 @@ def c_generic_crc(
     """
     ...
 
-
 def c_crc_many(
     buffers: Sequence[_BytesLike],
     width: int,
@@ -71,7 +69,6 @@ def c_crc_many(
         MemoryError: if a lookup-table allocation fails.
     """
     ...
-
 
 class CrcStream:
     """Incremental CRC over chunked data (hashlib-style).

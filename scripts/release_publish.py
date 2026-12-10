@@ -169,7 +169,9 @@ def main() -> None:
     args = parser.parse_args()
 
     if not args.yes:
-        die("refusing to publish without --yes. Review the diff first, then re-run with --yes.")
+        die(
+            "refusing to publish without --yes. Review the diff first, then re-run with --yes."
+        )
 
     info("Checking environment...")
     assert_tool_available("git")
@@ -211,8 +213,12 @@ def main() -> None:
     info("CI is now building the wheel matrix and publishing to PyPI:")
     print("  - Watch it:   gh run watch  (or the Actions tab -> Wheels)")
     print(f"  - GH release: gh release view v{version} --web")
-    print(f"  - PyPI (populates when the matrix finishes): https://pypi.org/project/crcglot/{version}/")
-    print("  - You are now on main, at the merge commit; the release branch is preserved.")
+    print(
+        f"  - PyPI (populates when the matrix finishes): https://pypi.org/project/crcglot/{version}/"
+    )
+    print(
+        "  - You are now on main, at the merge commit; the release branch is preserved."
+    )
     print()
     info(
         "If the publish step fails with 'not a trusted publisher', the PyPI "

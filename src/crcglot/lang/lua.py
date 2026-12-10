@@ -266,8 +266,12 @@ def generate_lua(
     if algo is None:
         return None
     return generate_lua_from_entry(
-        name, algo, symbol=symbol, variant=variant,
-        comment_style=comment_style, naming=naming,
+        name,
+        algo,
+        symbol=symbol,
+        variant=variant,
+        comment_style=comment_style,
+        naming=naming,
     )
 
 
@@ -333,13 +337,27 @@ def generate_lua_from_entry(
 
     style = comment_style_for("lua", comment_style)
     provenance = build_prov(
-        algo_source=algo.source, algorithm=name, target="lua",
-        variant=resolved, comment=comment_style, symbol=base, naming=naming,
+        algo_source=algo.source,
+        algorithm=name,
+        target="lua",
+        variant=resolved,
+        comment=comment_style,
+        symbol=base,
+        naming=naming,
     )
     meta = AlgoMeta(
-        name=name, desc=desc, width=w, poly=poly, init=init, refin=refin,
-        refout=refout, xorout=xorout, check=check, variant=variant,
-        provenance=provenance, custom=algo.source == "custom",
+        name=name,
+        desc=desc,
+        width=w,
+        poly=poly,
+        init=init,
+        refin=refin,
+        refout=refout,
+        xorout=xorout,
+        check=check,
+        variant=variant,
+        provenance=provenance,
+        custom=algo.source == "custom",
     )
     goldens = goldens_for(algo)
     usage = UsageExample(
@@ -352,17 +370,20 @@ def generate_lua_from_entry(
         selftest=f"crc.{names['self_test']}()",
         selftest_returns="returns true on success",
         caveats=(
-            'Requires Lua 5.3+ (native 64-bit integers and bitwise '
-            'operators); not Lua 5.1 / 5.2 / LuaJIT.',
+            "Requires Lua 5.3+ (native 64-bit integers and bitwise "
+            "operators); not Lua 5.1 / 5.2 / LuaJIT.",
             'Load with: local crc = dofile("<file>.lua")  '
-            '(or require, minus the extension).',
+            "(or require, minus the extension).",
         ),
     )
     docs = standard_doc_blocks(
-        names, state_type="integer",
+        names,
+        state_type="integer",
         data_params=(DocParam("data", "the message bytes (a Lua string)."),),
         selftest_returns="true",
-        refin=refin, refout=refout, xorout=xorout,
+        refin=refin,
+        refout=refout,
+        xorout=xorout,
         independent_refs=goldens is not None,
     )
 
@@ -421,9 +442,7 @@ def generate_lua_from_entry(
         f"    return M.{names['finalize']}(M.{names['update']}(M.{names['init']}(), data))"
     )
     lines.append(f"end")
-    lines.append(
-        _self_test_lua(names, check, w, style, docs, goldens)
-    )
+    lines.append(_self_test_lua(names, check, w, style, docs, goldens))
     lines.append("")
     lines.append("return M")
 

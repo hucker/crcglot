@@ -47,7 +47,9 @@ def _has_dotnet_sdk() -> bool:
     try:
         result = subprocess.run(
             ["dotnet", "--list-sdks"],
-            capture_output=True, text=True, timeout=10,
+            capture_output=True,
+            text=True,
+            timeout=10,
         )
     except (subprocess.TimeoutExpired, OSError):
         return False
@@ -70,9 +72,7 @@ _SLICE8_INPUT_LENGTHS = (0, 1, 7, 8, 9, 15, 16, 100)
 
 def _slice8_algos() -> list[str]:
     """Catalogue algorithms eligible for slice-by-8 (width 32 or 64)."""
-    return sorted(
-        n for n, a in ALGORITHMS.items() if a.width in (32, 64)
-    )
+    return sorted(n for n, a in ALGORITHMS.items() if a.width in (32, 64))
 
 
 def _cs_state_type(width: int) -> str:
@@ -165,9 +165,7 @@ class TestGenerateCSharp:
             "role-only one-shot method present (class namespaces it)"
         )
         assert "0x4B37" in code, "check value embedded"
-        assert "public static bool SelfTest()" in code, (
-            "self-test method present"
-        )
+        assert "public static bool SelfTest()" in code, "self-test method present"
 
     def test_unknown_algorithm(self):
         # Assert
@@ -190,9 +188,7 @@ class TestGenerateCSharp:
         # Assert
         assert code is not None, "generator returned code"
         assert "public static uint Compute(" in code, "CRC-32 uses uint"
-        assert "0xFFFFFFFFu" in code, (
-            "width-32 hex literals carry the u suffix"
-        )
+        assert "0xFFFFFFFFu" in code, "width-32 hex literals carry the u suffix"
 
     def test_crc64_uses_ulong_with_suffix(self):
         # Act
@@ -221,7 +217,7 @@ class TestGenerateCSharp:
 
     def test_table_emits_table_constant(self):
         # Act
-        code = generate_csharp("crc32", variant='table')
+        code = generate_csharp("crc32", variant="table")
 
         # Assert
         assert code is not None, "generator returned code"
@@ -231,7 +227,7 @@ class TestGenerateCSharp:
 
     def test_slice8_emits_eight_tables(self):
         # Act
-        code = generate_csharp("crc32", variant='slice8')
+        code = generate_csharp("crc32", variant="slice8")
 
         # Assert
         assert code is not None, "generator returned code"
@@ -245,7 +241,7 @@ class TestGenerateCSharp:
     def test_slice8_rejects_narrow_widths(self, algo):
         # Act + Assert
         with pytest.raises(ValueError, match="variant=.slice8. requires width"):
-            generate_csharp(algo, variant='slice8')
+            generate_csharp(algo, variant="slice8")
 
     @pytest.mark.parametrize("name", sorted(ALGORITHMS.keys()))
     def test_all_catalogue_entries_compile_shape(self, name):
@@ -257,9 +253,7 @@ class TestGenerateCSharp:
         fname = _func_name(name)
         cls = _pascal(fname)
         names = _cs_method_names("pascal")
-        assert f"public static class {cls}" in code, (
-            f"{name}: class declaration"
-        )
+        assert f"public static class {cls}" in code, f"{name}: class declaration"
         assert f"public static bool {names['self_test']}()" in code, (
             f"{name}: self_test present"
         )
@@ -274,9 +268,14 @@ class TestGenerateCSharpFromEntryRefoutBranch:
     def test_refout_differs_from_refin_emits_reflection(self):
         # Arrange
         algo = AlgorithmInfo(
-            width=16, poly=0x1021, init=0x0000,
-            refin=False, refout=True, xorout=0x0000,
-            check=0x0000, desc="synthetic refout!=refin probe",
+            width=16,
+            poly=0x1021,
+            init=0x0000,
+            refin=False,
+            refout=True,
+            xorout=0x0000,
+            check=0x0000,
+            desc="synthetic refout!=refin probe",
             source="custom",
         )
 
@@ -284,12 +283,8 @@ class TestGenerateCSharpFromEntryRefoutBranch:
         code = generate_csharp_from_entry("synthetic_refout", algo)
 
         # Assert
-        assert "reflect output (refout != refin)" in code, (
-            "reflection comment present"
-        )
-        assert "ushort reflected = 0;" in code, (
-            "reflection variable declared"
-        )
+        assert "reflect output (refout != refin)" in code, "reflection comment present"
+        assert "ushort reflected = 0;" in code, "reflection variable declared"
 
 
 _CSHARP_EXIT_CODE_LABEL = {
@@ -324,16 +319,15 @@ class TestGeneratedCSharpExecutes:
         algo = ALGORITHMS[name]
         expected = algo.check
         cstype = _cs_state_type(algo.width)
-        suffix = "u" if 16 < algo.width <= 32 else (
-            "UL" if algo.width > 32 else ""
-        )
+        suffix = "u" if 16 < algo.width <= 32 else ("UL" if algo.width > 32 else "")
         code = generate_csharp(name, variant=variant)
         assert code is not None, f"generate_csharp({name!r}) returned code"
         fname = _func_name(name)
         cls = _pascal(fname)
         names = _cs_method_names("pascal")
         proj = tmp_path / "Probe.csproj"
-        proj.write_text(textwrap.dedent("""
+        proj.write_text(
+            textwrap.dedent("""
             <Project Sdk="Microsoft.NET.Sdk">
               <PropertyGroup>
                 <OutputType>Exe</OutputType>
@@ -342,7 +336,9 @@ class TestGeneratedCSharpExecutes:
                 <RootNamespace>Probe</RootNamespace>
             </PropertyGroup>
             </Project>
-        """).strip(), encoding="utf-8")
+        """).strip(),
+            encoding="utf-8",
+        )
         gen_path = tmp_path / "Gen.cs"
         gen_path.write_text(code, encoding="utf-8")
         ascii_one_to_nine = (
@@ -358,23 +354,23 @@ class TestGeneratedCSharpExecutes:
                 public static int Main(string[] args)
                 {{
                     {cstype} expected = {hex(expected)}{suffix};
-                    if (!{cls}.{names['self_test']}()) return 1;
+                    if (!{cls}.{names["self_test"]}()) return 1;
                     {cstype} s;
                     // split-at-4
-                    s = {cls}.{names['init']}();
-                    s = {cls}.{names['update']}(s, {ascii_one_to_four});
-                    s = {cls}.{names['update']}(s, {ascii_five_to_nine});
-                    if ({cls}.{names['finalize']}(s) != expected) return 2;
+                    s = {cls}.{names["init"]}();
+                    s = {cls}.{names["update"]}(s, {ascii_one_to_four});
+                    s = {cls}.{names["update"]}(s, {ascii_five_to_nine});
+                    if ({cls}.{names["finalize"]}(s) != expected) return 2;
                     // empty-chunk-first
-                    s = {cls}.{names['init']}();
-                    s = {cls}.{names['update']}(s, {ascii_empty});
-                    s = {cls}.{names['update']}(s, {ascii_one_to_nine});
-                    if ({cls}.{names['finalize']}(s) != expected) return 3;
+                    s = {cls}.{names["init"]}();
+                    s = {cls}.{names["update"]}(s, {ascii_empty});
+                    s = {cls}.{names["update"]}(s, {ascii_one_to_nine});
+                    if ({cls}.{names["finalize"]}(s) != expected) return 3;
                     // empty-chunk-last
-                    s = {cls}.{names['init']}();
-                    s = {cls}.{names['update']}(s, {ascii_one_to_nine});
-                    s = {cls}.{names['update']}(s, {ascii_empty});
-                    if ({cls}.{names['finalize']}(s) != expected) return 4;
+                    s = {cls}.{names["init"]}();
+                    s = {cls}.{names["update"]}(s, {ascii_one_to_nine});
+                    s = {cls}.{names["update"]}(s, {ascii_empty});
+                    if ({cls}.{names["finalize"]}(s) != expected) return 4;
                     return 0;
                 }}
             }}
@@ -384,7 +380,9 @@ class TestGeneratedCSharpExecutes:
         # Act
         result = subprocess.run(
             ["dotnet", "run", "--project", str(proj), "-c", "Release"],
-            capture_output=True, text=True, timeout=120,
+            capture_output=True,
+            text=True,
+            timeout=120,
             cwd=tmp_path,
         )
 
@@ -421,7 +419,7 @@ class TestGeneratedCSharpSliceBy8Executes:
         bb_sym = f"{_func_name(name)}_bb"
         s8_sym = f"{_func_name(name)}_s8"
         bb_code = generate_csharp(name, symbol=bb_sym)
-        s8_code = generate_csharp(name, variant='slice8', symbol=s8_sym)
+        s8_code = generate_csharp(name, variant="slice8", symbol=s8_sym)
         assert bb_code is not None, f"generate_csharp({name!r}) returned None"
         assert s8_code is not None, (
             f"generate_csharp({name!r}, variant='slice8') returned None"
@@ -432,7 +430,8 @@ class TestGeneratedCSharpSliceBy8Executes:
         cstype = _cs_state_type(ALGORITHMS[name].width)
 
         proj = tmp_path / "Probe.csproj"
-        proj.write_text(textwrap.dedent("""
+        proj.write_text(
+            textwrap.dedent("""
             <Project Sdk="Microsoft.NET.Sdk">
               <PropertyGroup>
                 <OutputType>Exe</OutputType>
@@ -441,7 +440,9 @@ class TestGeneratedCSharpSliceBy8Executes:
                 <RootNamespace>Probe</RootNamespace>
             </PropertyGroup>
             </Project>
-        """).strip(), encoding="utf-8")
+        """).strip(),
+            encoding="utf-8",
+        )
         (tmp_path / "Bb.cs").write_text(bb_code, encoding="utf-8")
         (tmp_path / "S8.cs").write_text(s8_code, encoding="utf-8")
 
@@ -473,7 +474,9 @@ class TestGeneratedCSharpSliceBy8Executes:
         # Act
         result = subprocess.run(
             ["dotnet", "run", "--project", str(proj), "-c", "Release"],
-            capture_output=True, text=True, timeout=120,
+            capture_output=True,
+            text=True,
+            timeout=120,
             cwd=tmp_path,
         )
 
@@ -537,7 +540,7 @@ def _csharp_batch_driver_case(name: str, variant: _CsVariant) -> str:
         "            try {\n"
         f"                {cstype} expected = {lit};\n"
         "                string r;\n"
-        f"                if (!{cls}.{n['self_test']}()) {{ r = \"FAIL:oneshot\"; }}\n"
+        f'                if (!{cls}.{n["self_test"]}()) {{ r = "FAIL:oneshot"; }}\n'
         "                else {\n"
         f"                    {cstype} s = {cls}.{n['init']}();\n"
         f"                    {cstype} s2 = {cls}.{n['init']}();\n"
@@ -546,12 +549,12 @@ def _csharp_batch_driver_case(name: str, variant: _CsVariant) -> str:
         "                    for (int i = 0; i < FULL.Length; i++) {\n"
         f"                        s2 = {cls}.{n['update']}(s2, new byte[] {{ FULL[i] }});\n"
         "                    }\n"
-        f"                    if ({cls}.{n['finalize']}(s) != expected) {{ r = \"FAIL:streaming\"; }}\n"
-        f"                    else if ({cls}.{n['finalize']}(s2) != expected) {{ r = \"FAIL:bytewise\"; }}\n"
-        "                    else { r = \"PASS\"; }\n"
+        f'                    if ({cls}.{n["finalize"]}(s) != expected) {{ r = "FAIL:streaming"; }}\n'
+        f'                    else if ({cls}.{n["finalize"]}(s2) != expected) {{ r = "FAIL:bytewise"; }}\n'
+        '                    else { r = "PASS"; }\n'
         "                }\n"
-        f"                Console.WriteLine(\"{tag} \" + r);\n"
-        f"            }} catch {{ Console.WriteLine(\"{tag} FAIL:exception\"); }}"
+        f'                Console.WriteLine("{tag} " + r);\n'
+        f'            }} catch {{ Console.WriteLine("{tag} FAIL:exception"); }}'
     )
 
 
@@ -563,7 +566,8 @@ def csharp_batch_results(tmp_path_factory) -> dict[str, str]:
         return {}
     cases = _csharp_batch_cases()
     d = tmp_path_factory.mktemp("cs_batch")
-    (d / "Probe.csproj").write_text(textwrap.dedent("""
+    (d / "Probe.csproj").write_text(
+        textwrap.dedent("""
         <Project Sdk="Microsoft.NET.Sdk">
           <PropertyGroup>
             <OutputType>Exe</OutputType>
@@ -572,7 +576,9 @@ def csharp_batch_results(tmp_path_factory) -> dict[str, str]:
             <RootNamespace>Probe</RootNamespace>
           </PropertyGroup>
         </Project>
-    """).strip(), encoding="utf-8")
+    """).strip(),
+        encoding="utf-8",
+    )
     driver = []
     for i, (name, variant) in enumerate(cases):
         sym = f"{_func_name(name)}_{_CS_VARIANT_TAG[variant]}"
@@ -592,12 +598,16 @@ def csharp_batch_results(tmp_path_factory) -> dict[str, str]:
     (d / "Program.cs").write_text(program, encoding="utf-8")
     proc = subprocess.run(
         ["dotnet", "run", "--project", str(d / "Probe.csproj")],
-        capture_output=True, text=True, timeout=600, cwd=d,
+        capture_output=True,
+        text=True,
+        timeout=600,
+        cwd=d,
     )
     if proc.returncode != 0:
         pytest.fail(
             "C# batch failed to build/run (a collision or codegen error):\n"
-            + proc.stderr[:3000] + proc.stdout[:1500]
+            + proc.stderr[:3000]
+            + proc.stdout[:1500]
         )
     results: dict[str, str] = {}
     for line in proc.stdout.splitlines():
@@ -633,13 +643,16 @@ _ASYM_IDS = ["refin-only", "refout-only-xor"]
 
 
 @pytest.fixture(scope="session")
-def csharp_asymmetric_results(asymmetric_oracle_cases, tmp_path_factory) -> dict[str, str]:
+def csharp_asymmetric_results(
+    asymmetric_oracle_cases, tmp_path_factory
+) -> dict[str, str]:
     """Build both refin != refout customs plus an oracle-literal driver as
     one dotnet project, run once, return ``{label: "PASS"|"FAIL"}``."""
     if not HAS_DOTNET_SDK:
         return {}
     d = tmp_path_factory.mktemp("cs_asym")
-    (d / "ProbeAsym.csproj").write_text(textwrap.dedent("""
+    (d / "ProbeAsym.csproj").write_text(
+        textwrap.dedent("""
         <Project Sdk="Microsoft.NET.Sdk">
           <PropertyGroup>
             <OutputType>Exe</OutputType>
@@ -648,7 +661,9 @@ def csharp_asymmetric_results(asymmetric_oracle_cases, tmp_path_factory) -> dict
             <RootNamespace>ProbeAsym</RootNamespace>
           </PropertyGroup>
         </Project>
-    """).strip(), encoding="utf-8")
+    """).strip(),
+        encoding="utf-8",
+    )
     n = _cs_method_names("pascal")
     driver = []
     for i, (label, algo, oracle) in enumerate(asymmetric_oracle_cases):
@@ -663,9 +678,9 @@ def csharp_asymmetric_results(asymmetric_oracle_cases, tmp_path_factory) -> dict
             "            try {\n"
             f"                {cstype} s = {cls}.{n['init']}();\n"
             f"                s = {cls}.{n['update']}(s, FULL);\n"
-            f"                Console.WriteLine(\"{label} \" + "
-            f"(({cls}.{n['finalize']}(s) == {lit}) ? \"PASS\" : \"FAIL\"));\n"
-            f"            }} catch {{ Console.WriteLine(\"{label} FAIL:exception\"); }}"
+            f'                Console.WriteLine("{label} " + '
+            f'(({cls}.{n["finalize"]}(s) == {lit}) ? "PASS" : "FAIL"));\n'
+            f'            }} catch {{ Console.WriteLine("{label} FAIL:exception"); }}'
         )
     program = (
         "using System;\npublic static class ProbeAsym {\n"
@@ -677,12 +692,16 @@ def csharp_asymmetric_results(asymmetric_oracle_cases, tmp_path_factory) -> dict
     (d / "Program.cs").write_text(program, encoding="utf-8")
     proc = subprocess.run(
         ["dotnet", "run", "--project", str(d / "ProbeAsym.csproj")],
-        capture_output=True, text=True, timeout=600, cwd=d,
+        capture_output=True,
+        text=True,
+        timeout=600,
+        cwd=d,
     )
     if proc.returncode != 0:
         pytest.fail(
             "asymmetric custom C# failed to build/run:\n"
-            + proc.stderr[:3000] + proc.stdout[:1500]
+            + proc.stderr[:3000]
+            + proc.stdout[:1500]
         )
     results: dict[str, str] = {}
     for line in proc.stdout.splitlines():

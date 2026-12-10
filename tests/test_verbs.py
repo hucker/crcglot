@@ -134,8 +134,12 @@ class TestVerbManifest:
     @pytest.mark.parametrize("verb", _VERB_IDS)
     def test_param_types_use_the_closed_vocabulary(self, verb):
         allowed = {
-            "string", "integer", "boolean", "object",
-            "array[string]", "string | array[string]",
+            "string",
+            "integer",
+            "boolean",
+            "object",
+            "array[string]",
+            "string | array[string]",
         }
         for p in VERBS[verb].params:
             assert p.type in allowed, (
@@ -157,7 +161,9 @@ class TestChoicesDerivation:
         return next(p for p in VERBS[verb].params if p.name == name)
 
     def test_language_choices_match_languages_registry(self):
-        actual = [(c.name, c.description) for c in self._param("generate", "language").choices]
+        actual = [
+            (c.name, c.description) for c in self._param("generate", "language").choices
+        ]
         expected = [(code, info.display_name) for code, info in LANGUAGES.items()]
         assert actual == expected, "language choices must mirror LANGUAGES"
 
@@ -172,12 +178,17 @@ class TestChoicesDerivation:
             )
 
     def test_naming_choices_match_naming_order(self):
-        actual = [(c.name, c.description) for c in self._param("generate", "naming").choices]
+        actual = [
+            (c.name, c.description) for c in self._param("generate", "naming").choices
+        ]
         expected = [(n, naming_info(n).description) for n in NAMING_ORDER]
         assert actual == expected, "naming choices must mirror NAMING_ORDER"
 
     def test_comment_style_choices_match_comment_styles_registry(self):
-        actual = [(c.name, c.description) for c in self._param("generate", "comment_style").choices]
+        actual = [
+            (c.name, c.description)
+            for c in self._param("generate", "comment_style").choices
+        ]
         expected = [(s, style_info(s).description) for s in COMMENT_STYLES]
         assert actual == expected, "comment_style choices must mirror COMMENT_STYLES"
 
@@ -185,8 +196,12 @@ class TestChoicesDerivation:
         """The reverse tool accepts 'both' for its CRC field byte order while
         encode/verify accept only big/little; the manifest must model that
         surface difference, not normalize it away."""
-        actual_reverse = [c.name for c in self._param("reverse", "crc_byte_order").choices]
-        actual_verify = [c.name for c in self._param("verify", "crc_byte_order").choices]
+        actual_reverse = [
+            c.name for c in self._param("reverse", "crc_byte_order").choices
+        ]
+        actual_verify = [
+            c.name for c in self._param("verify", "crc_byte_order").choices
+        ]
         assert actual_reverse == ["big", "little", "both"], (
             f"reverse.crc_byte_order choices: {actual_reverse}"
         )
@@ -233,9 +248,7 @@ class TestJsonSerializable:
         assert reloaded["name"] == verb, f"{verb}: name lost in round trip"
         actual_params = [p["name"] for p in reloaded["params"]]
         expected_params = [p.name for p in spec.params]
-        assert actual_params == expected_params, (
-            f"{verb}: params lost in round trip"
-        )
+        assert actual_params == expected_params, f"{verb}: params lost in round trip"
 
 
 class TestManifestSnapshot:
@@ -293,9 +306,7 @@ class TestCallVerb:
         # Act
         actual = call_verb("credits")
         # Assert
-        assert "reveng" in actual["attribution"].lower(), (
-            "credits must mention reveng"
-        )
+        assert "reveng" in actual["attribution"].lower(), "credits must mention reveng"
 
     def test_omitted_optionals_take_manifest_defaults(self):
         # Arrange -- generate with only the required-ish params; variant,

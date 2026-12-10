@@ -196,6 +196,7 @@ if TYPE_CHECKING:
     # resolve ``crcglot.__version__`` as ``str`` without executing the lookup.
     __version__: str
 
+
 def _lazy_map() -> dict[str, str]:
     """Build the name -> defining-module map for the lazy layers."""
     by_module = {
@@ -291,9 +292,7 @@ _LAZY: dict[str, str] = _lazy_map()
 # Submodules the eager __init__ used to bind onto the package; keep them
 # reachable as attributes (``crcglot.targets`` etc.) without a separate
 # ``import crcglot.targets`` statement.
-_LAZY_SUBMODULES = frozenset(
-    {"attribution", "comments", "lang", "targets", "verbs"}
-)
+_LAZY_SUBMODULES = frozenset({"attribution", "comments", "lang", "targets", "verbs"})
 
 
 def __getattr__(name: str) -> object:

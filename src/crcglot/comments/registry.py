@@ -83,9 +83,7 @@ def comment_style_for(language: str, style: str) -> CommentStyle:
     """
     cls = _BY_NAME.get(style)
     if cls is None:
-        raise ValueError(
-            f"unknown comment style {style!r}; valid: {sorted(_BY_NAME)}"
-        )
+        raise ValueError(f"unknown comment style {style!r}; valid: {sorted(_BY_NAME)}")
     if language not in cls.languages:
         raise ValueError(
             f"comment style {style!r} is not valid for language {language!r}; "
@@ -109,9 +107,7 @@ def styles_for_language(language: str) -> tuple[str, ...]:
         >>> styles_for_language("python")
         ('plain', 'google')
     """
-    return tuple(
-        name for name, cls in _BY_NAME.items() if language in cls.languages
-    )
+    return tuple(name for name, cls in _BY_NAME.items() if language in cls.languages)
 
 
 def languages_for_style(style: str) -> frozenset[str]:

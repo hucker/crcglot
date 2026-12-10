@@ -141,7 +141,9 @@ def run_full_suite_and_measure() -> tuple[int, int]:
     the overall coverage percent for the README badges -- no redundant
     second run of the ~3-minute suite.
     """
-    info("Running the full pytest suite (this compiles + runs generated code; ~3 min)...")
+    info(
+        "Running the full pytest suite (this compiles + runs generated code; ~3 min)..."
+    )
     proc = run(["uv", "run", "pytest"], check=False, capture=True)
     out = proc.stdout + (proc.stderr or "")
     if proc.returncode != 0:
@@ -409,7 +411,9 @@ def main() -> None:
     info("Next steps (see scripts/RELEASE.md):")
     print("  1. Review the diff:        git log -p main..HEAD")
     print("  2. Rewrite CHANGELOG.md    (the stub has a TODO marker + raw bullets)")
-    print("  3. Amend the commit:       git add CHANGELOG.md && git commit --amend --no-edit")
+    print(
+        "  3. Amend the commit:       git add CHANGELOG.md && git commit --amend --no-edit"
+    )
     print("  4. Publish:                python scripts/release_publish.py --yes")
     print()
 

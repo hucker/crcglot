@@ -26,12 +26,14 @@ _INPUTS: dict[str, bytes] = {
 
 _CASES = [
     (name, inp, _INPUTS[inp], VECTORS[name][inp])
-    for name in sorted(VECTORS) for inp in _INPUTS
+    for name in sorted(VECTORS)
+    for inp in _INPUTS
 ]
 _LARGE = ("all_bytes", "binary_1k")
 _STREAM_CASES = [
     (name, inp, _INPUTS[inp], VECTORS[name][inp])
-    for name in sorted(VECTORS) for inp in _LARGE
+    for name in sorted(VECTORS)
+    for inp in _LARGE
 ]
 
 # The same 120-byte message (values 1..120), framed three ways that each probe a
@@ -46,9 +48,9 @@ def _chunk_framings(data: bytes) -> dict[str, list[bytes]]:
     """Three write sequences for ``data``, keyed by the hazard each one probes."""
     return {
         # 8 divides 120: every write lands on a clean boundary.
-        "fixed8-divisor": [data[i:i + 8] for i in range(0, len(data), 8)],
+        "fixed8-divisor": [data[i : i + 8] for i in range(0, len(data), 8)],
         # 7 does not: the last write is 120 % 7 == 1 byte (the tail path).
-        "fixed7-remainder": [data[i:i + 7] for i in range(0, len(data), 7)],
+        "fixed7-remainder": [data[i : i + 7] for i in range(0, len(data), 7)],
         # A zero-length write mid-stream must not disturb the carried state.
         "empty-midstream": [data[:50], b"", data[50:]],
     }
@@ -79,7 +81,11 @@ class TestEngineMatchesGoldens:
         "name,inp,data,expected", _CASES, ids=[f"{c[0]}-{c[1]}" for c in _CASES]
     )
     def test_one_shot(
-        self, name: str, inp: str, data: bytes, expected: int,
+        self,
+        name: str,
+        inp: str,
+        data: bytes,
+        expected: int,
     ) -> None:
         actual = generic_crc(data, ALGORITHMS[name])
         hexw = (ALGORITHMS[name].width + 3) // 4
@@ -94,15 +100,20 @@ class TestStreamingMatchesGoldens:
     must also equal the golden -- the realistic embedded path."""
 
     @pytest.mark.parametrize(
-        "name,inp,data,expected", _STREAM_CASES,
+        "name,inp,data,expected",
+        _STREAM_CASES,
         ids=[f"{c[0]}-{c[1]}" for c in _STREAM_CASES],
     )
     def test_streamed_in_chunks(
-        self, name: str, inp: str, data: bytes, expected: int,
+        self,
+        name: str,
+        inp: str,
+        data: bytes,
+        expected: int,
     ) -> None:
         stream = CrcStream.from_info(ALGORITHMS[name])
         for i in range(0, len(data), 64):
-            stream.update(data[i:i + 64])
+            stream.update(data[i : i + 64])
         actual = stream.digest()
         hexw = (ALGORITHMS[name].width + 3) // 4
         assert actual == expected, (
@@ -119,7 +130,8 @@ class TestChunkingInvariance:
     assertion, so no external oracle is needed."""
 
     @pytest.mark.parametrize(
-        "name,framing", _CHUNK_CASES,
+        "name,framing",
+        _CHUNK_CASES,
         ids=[f"{c[0]}-{c[1]}" for c in _CHUNK_CASES],
     )
     def test_chunked_equals_one_shot(self, name: str, framing: str) -> None:

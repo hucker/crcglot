@@ -428,8 +428,7 @@ class TestReversePackets:
         """`(message, crc-value)` pairs for a CRC -- the out-of-band shape."""
         algo = Crc(width, poly, init, refin, refout, xorout)
         msgs = [
-            bytes((i * 37 + j * 53 + 17) & 0xFF for j in range(8))
-            for i in range(8)
+            bytes((i * 37 + j * 53 + 17) & 0xFF for j in range(8)) for i in range(8)
         ] + [b"a longer frame", b"and one more!!!"]
         return [(m, generic_crc(m, algo)) for m in msgs]
 
@@ -550,8 +549,10 @@ class TestNeverConfidentlyWrong:
         crc = Crc(16, 0x1021, 0x1234, False, False, 0x5678)
         cw = [
             (m, generic_crc(m, crc))
-            for m in (bytes((i, i * 7 & 0xFF, i * 13 & 0xFF, 0x5A, 0xA5, i ^ 0x33,
-                             0xC3, i)) for i in range(10))
+            for m in (
+                bytes((i, i * 7 & 0xFF, i * 13 & 0xFF, 0x5A, 0xA5, i ^ 0x33, 0xC3, i))
+                for i in range(10)
+            )
         ]
         r = reverse(cw, std_algo_only=False)
         assert r.status == "underdetermined", (
@@ -564,6 +565,7 @@ class TestNeverConfidentlyWrong:
         # via _solve_dials to exercise the algebraic tier regardless of whether
         # a (poly, init) pair happens to be a catalogue entry.
         from crcglot._reverse import _deg, _polygcd
+
         for poly in (0x1021, 0x8005, 0xA097, 0x8BB7, 0x3D65):
             cws = _codewords(16, poly, 0xFFFF, False, False, 0)
             solved = _solve_dials(cws, 16, None, None, None, None, None)
@@ -578,22 +580,35 @@ class TestNeverConfidentlyWrong:
         # The docs capture: six frames admit more than one width (a smaller-width
         # model also fits), so they must NOT yield a confident answer; the full
         # ten pin CRC-16 poly 0xA097.
-        six = [bytes.fromhex(h) for h in (
-            "5057523a31322e3430569771", "544d503a34382e31433d4d",
-            "52504d3a303031343530da2e", "5354413a4f4bea3b",
-            "5057523a31322e333856b10d", "544d503a34382e3343bde8",
-        )]
-        extra = [bytes.fromhex(h) for h in (
-            "52504d3a303031343438eebc", "5354413a52554e0492",
-            "5057523a31322e3431565723", "4552523a4e4f4e458030",
-        )]
-        r6 = reverse_packets(six, crc_bytes=2, crc_byte_order="both",
-                             std_algo_only=False)
+        six = [
+            bytes.fromhex(h)
+            for h in (
+                "5057523a31322e3430569771",
+                "544d503a34382e31433d4d",
+                "52504d3a303031343530da2e",
+                "5354413a4f4bea3b",
+                "5057523a31322e333856b10d",
+                "544d503a34382e3343bde8",
+            )
+        ]
+        extra = [
+            bytes.fromhex(h)
+            for h in (
+                "52504d3a303031343438eebc",
+                "5354413a52554e0492",
+                "5057523a31322e3431565723",
+                "4552523a4e4f4e458030",
+            )
+        ]
+        r6 = reverse_packets(
+            six, crc_bytes=2, crc_byte_order="both", std_algo_only=False
+        )
         assert r6.status == "underdetermined", (
             f"six frames do not pin the width, got {r6.status}"
         )
-        r10 = reverse_packets(six + extra, crc_bytes=2, crc_byte_order="both",
-                              std_algo_only=False)
+        r10 = reverse_packets(
+            six + extra, crc_bytes=2, crc_byte_order="both", std_algo_only=False
+        )
         assert r10.status in ("unique", "equivalent"), (
             f"ten frames should recover, got {r10.status}"
         )
@@ -701,8 +716,7 @@ class TestReversePacketsTrailingDelimiter:
     def test_a_delimiter_on_only_some_frames_is_not_recovered(self):
         # Arrange -- frames that disagree describe no single layout.
         frames = [
-            f + (b"\r\n" if i % 2 else b"\x00")
-            for i, f in enumerate(_modbus_frames())
+            f + (b"\r\n" if i % 2 else b"\x00") for i, f in enumerate(_modbus_frames())
         ]
 
         # Act
@@ -768,8 +782,7 @@ class TestReversePacketsTrailingDelimiter:
         # Arrange -- deterministic noise, CRLF-terminated, no CRC anywhere.
         rng = random.Random(20260814)
         frames = [
-            bytes(rng.randrange(256) for _ in range(12)) + b"\r\n"
-            for _ in range(6)
+            bytes(rng.randrange(256) for _ in range(12)) + b"\r\n" for _ in range(6)
         ]
 
         # Act

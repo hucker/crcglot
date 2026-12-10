@@ -43,8 +43,11 @@ class TestStdioAgentConversation:
         # Arrange -- spawn the real entry point and a stdout reader.
         proc = subprocess.Popen(
             ["uv", "run", "crcglot-mcp"],
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE, text=True, encoding="utf-8",
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
         )
         responses: queue.Queue[dict] = queue.Queue()
 
@@ -74,34 +77,50 @@ class TestStdioAgentConversation:
 
         try:
             # Act -- the conversation an agent has on connect.
-            init = rpc({
-                "jsonrpc": "2.0", "id": 1, "method": "initialize",
-                "params": {
-                    "protocolVersion": _OLD_PROTOCOL,
-                    "capabilities": {},
-                    "clientInfo": {"name": "crcglot-stdio-test", "version": "0"},
-                },
-            })
+            init = rpc(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "initialize",
+                    "params": {
+                        "protocolVersion": _OLD_PROTOCOL,
+                        "capabilities": {},
+                        "clientInfo": {"name": "crcglot-stdio-test", "version": "0"},
+                    },
+                }
+            )
             send({"jsonrpc": "2.0", "method": "notifications/initialized"})
             tools = rpc({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})["tools"]
-            call = rpc({
-                "jsonrpc": "2.0", "id": 3, "method": "tools/call",
-                "params": {
-                    "name": "crc_compute",
-                    "arguments": {"algorithm": "crc32", "data_text": "123456789"},
-                },
-            })
-            resource = rpc({
-                "jsonrpc": "2.0", "id": 4, "method": "resources/read",
-                "params": {"uri": "crcglot://languages.json"},
-            })
-            prompt = rpc({
-                "jsonrpc": "2.0", "id": 5, "method": "prompts/get",
-                "params": {
-                    "name": "design-a-crc",
-                    "arguments": {"use_case": "a new serial link"},
-                },
-            })
+            call = rpc(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 3,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "crc_compute",
+                        "arguments": {"algorithm": "crc32", "data_text": "123456789"},
+                    },
+                }
+            )
+            resource = rpc(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 4,
+                    "method": "resources/read",
+                    "params": {"uri": "crcglot://languages.json"},
+                }
+            )
+            prompt = rpc(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 5,
+                    "method": "prompts/get",
+                    "params": {
+                        "name": "design-a-crc",
+                        "arguments": {"use_case": "a new serial link"},
+                    },
+                }
+            )
         finally:
             if proc.stdin is not None:
                 proc.stdin.close()

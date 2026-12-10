@@ -1117,8 +1117,7 @@ def reverse_packets(
                 or isinstance(p[1], bool)
             ):
                 raise ValueError(
-                    f"packets[{i}] must be a (message: bytes, crc: int) pair; "
-                    f"got {p!r}"
+                    f"packets[{i}] must be a (message: bytes, crc: int) pair; got {p!r}"
                 )
             pairs.append((bytes(p[0]), int(p[1])))
         return solve(pairs)
@@ -1138,8 +1137,11 @@ def reverse_packets(
         strs = cast("list[str]", items)
 
         text_result = _reverse_text_frames(
-            strs, encoding=encoding, orders=orders,
-            searching_order=searching_order, solve=solve,
+            strs,
+            encoding=encoding,
+            orders=orders,
+            searching_order=searching_order,
+            solve=solve,
         )
         if text_result is not None and text_result.status in _CONFIDENT_RANK:
             return text_result
@@ -1159,7 +1161,8 @@ def reverse_packets(
         if text_result is not None:
             return text_result
         bad = next(
-            i for i, d in enumerate(decoded)
+            i
+            for i, d in enumerate(decoded)
             if d is None and _parse_text(strs[i], encoding) is None
         )
         raise ValueError(

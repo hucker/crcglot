@@ -78,17 +78,20 @@ class VariantInfo:
 
 _VARIANT_INFO: dict[str, VariantInfo] = {
     "bitwise": VariantInfo(
-        "bitwise", "Bit-by-bit",
+        "bitwise",
+        "Bit-by-bit",
         "Smallest code, no lookup table.  Works for any width.",
         None,
     ),
     "table": VariantInfo(
-        "table", "Table-driven",
+        "table",
+        "Table-driven",
         "One 256-entry lookup table; ~10x faster than bit-by-bit.",
         None,
     ),
     "slice8": VariantInfo(
-        "slice8", "Slice-by-8",
+        "slice8",
+        "Slice-by-8",
         "Eight tables; fastest, for width 32 / 64 on compiled targets.",
         frozenset({32, 64}),
     ),
@@ -143,15 +146,18 @@ class NamingInfo:
 
 _NAMING_INFO: dict[str, NamingInfo] = {
     "snake": NamingInfo(
-        "snake", "snake_case",
+        "snake",
+        "snake_case",
         "lower_snake_case identifiers (crc16_modbus_update).",
     ),
     "camel": NamingInfo(
-        "camel", "camelCase",
+        "camel",
+        "camelCase",
         "camelCase identifiers (crc16ModbusUpdate).",
     ),
     "pascal": NamingInfo(
-        "pascal", "PascalCase",
+        "pascal",
+        "PascalCase",
         "PascalCase identifiers (Crc16ModbusUpdate).",
     ),
 }
@@ -250,15 +256,63 @@ class GeneratedFile:
 
 # Java reserves these; a container class can't be named one of them.  Used by
 # :meth:`LanguageInfo.validate_symbol` for the strict (filename == class) targets.
-_JAVA_KEYWORDS: frozenset[str] = frozenset({
-    "abstract", "assert", "boolean", "break", "byte", "case", "catch", "char",
-    "class", "const", "continue", "default", "do", "double", "else", "enum",
-    "extends", "final", "finally", "float", "for", "goto", "if", "implements",
-    "import", "instanceof", "int", "interface", "long", "native", "new",
-    "package", "private", "protected", "public", "return", "short", "static",
-    "strictfp", "super", "switch", "synchronized", "this", "throw", "throws",
-    "transient", "try", "void", "volatile", "while", "true", "false", "null",
-})
+_JAVA_KEYWORDS: frozenset[str] = frozenset(
+    {
+        "abstract",
+        "assert",
+        "boolean",
+        "break",
+        "byte",
+        "case",
+        "catch",
+        "char",
+        "class",
+        "const",
+        "continue",
+        "default",
+        "do",
+        "double",
+        "else",
+        "enum",
+        "extends",
+        "final",
+        "finally",
+        "float",
+        "for",
+        "goto",
+        "if",
+        "implements",
+        "import",
+        "instanceof",
+        "int",
+        "interface",
+        "long",
+        "native",
+        "new",
+        "package",
+        "private",
+        "protected",
+        "public",
+        "return",
+        "short",
+        "static",
+        "strictfp",
+        "super",
+        "switch",
+        "synchronized",
+        "this",
+        "throw",
+        "throws",
+        "transient",
+        "try",
+        "void",
+        "volatile",
+        "while",
+        "true",
+        "false",
+        "null",
+    }
+)
 
 
 def _is_legal_class_identifier(s: str) -> bool:
@@ -366,7 +420,7 @@ class LanguageInfo:
             make the merged unit collision-free.  C takes/returns
             ``(header, source)`` pairs; others take/return strings.
         emoji: Short pictographic identifier for terminals / docs
-            (e.g. "\U0001F980" for Rust).  One grapheme cluster.
+            (e.g. "\U0001f980" for Rust).  One grapheme cluster.
         display_name: Human-readable name for documentation and CLI
             output (e.g. "C / C++", "Rust", "TypeScript").  Distinct
             from ``code`` -- the latter is the dispatch key, this is
@@ -406,9 +460,7 @@ class LanguageInfo:
     @cached_property
     def generator_from_entry(self) -> Callable:
         """The entry-dispatch generator; reading it imports the language module."""
-        return getattr(
-            import_module(self.module), f"generate_{self.code}_from_entry"
-        )
+        return getattr(import_module(self.module), f"generate_{self.code}_from_entry")
 
     @cached_property
     def combiner(self) -> Callable:
@@ -451,7 +503,8 @@ class LanguageInfo:
             ('bitwise',)
         """
         return tuple(
-            v for v in VARIANT_ORDER
+            v
+            for v in VARIANT_ORDER
             if v in self.variants
             and not (v == "slice8" and width not in (32, 64))
             and not (v == "table" and width < 8)
@@ -729,8 +782,13 @@ class LanguageInfo:
             # ``name=`` / ``file=``) only retargets the in-code identifier, via
             # ``stem``; it must not relabel the algorithm.
             return self.generator_from_entry(
-                disp, algo, symbol=sym, stem=nm,
-                variant=variant, comment_style=comment_style, naming=naming_resolved,
+                disp,
+                algo,
+                symbol=sym,
+                stem=nm,
+                variant=variant,
+                comment_style=comment_style,
+                naming=naming_resolved,
             )
 
         if multi:
@@ -772,7 +830,8 @@ class LanguageInfo:
         return (GeneratedFile(f"{stem}{exts[0]}", result),)
 
     def advisories_for(
-        self, algorithms: Sequence[str | AlgorithmInfo],
+        self,
+        algorithms: Sequence[str | AlgorithmInfo],
     ) -> tuple[Advisory, ...]:
         """Informational notes about faster alternatives for a generation.
 
@@ -827,8 +886,8 @@ class LanguageInfo:
             speed = (
                 "it dispatches to `zlib.crc32` (CPU CRC instructions), far faster "
                 "than the emitted pure-Python code"
-                if eligible else
-                "it uses the fastest available implementation (a C extension), "
+                if eligible
+                else "it uses the fastest available implementation (a C extension), "
                 "close to C speed for any catalogue algorithm"
             )
             message = (
@@ -842,7 +901,8 @@ class LanguageInfo:
         if eligible and self.stdlib_crc32 is not None:
             extra = (
                 "  (crc32-jamcrc is that value XOR 0xFFFFFFFF.)"
-                if any(i.xorout == 0 for i in eligible) else ""
+                if any(i.xorout == 0 for i in eligible)
+                else ""
             )
             message = (
                 f"Faster CRC-32 path on {self.display_name}: {self.stdlib_crc32}.  "
@@ -904,9 +964,7 @@ class LanguageInfo:
             >>> [n.name for n in LANGUAGES["python"].naming_infos]
             ['snake']
         """
-        return tuple(
-            naming_info(n) for n in NAMING_ORDER if n in self.naming
-        )
+        return tuple(naming_info(n) for n in NAMING_ORDER if n in self.naming)
 
 
 _BITWISE_TABLE = frozenset({"bitwise", "table"})
@@ -931,7 +989,7 @@ LANGUAGES: dict[str, LanguageInfo] = {
         naming=_ALL_CASES,
         default_naming="snake",
         module="crcglot.lang.c",
-        emoji="\u2699\uFE0F",  # ⚙️ gear (U+2699 + VS16)
+        emoji="\u2699\ufe0f",  # ⚙️ gear (U+2699 + VS16)
         display_name="C / C++",
         stdlib_crc32="zlib's `crc32()` (`<zlib.h>`)",
     ),
@@ -942,7 +1000,7 @@ LANGUAGES: dict[str, LanguageInfo] = {
         naming=_PASCAL_CAMEL,
         default_naming="pascal",
         module="crcglot.lang.csharp",
-        emoji="#\uFE0F\u20E3",  # #️⃣ keycap number sign (was 💠 -- confusable with TypeScript's 🔷)
+        emoji="#\ufe0f\u20e3",  # #️⃣ keycap number sign (was 💠 -- confusable with TypeScript's 🔷)
         display_name="C#",
         stdlib_crc32="`System.IO.Hashing.Crc32` (.NET 6+)",
         filename_case="pascal",  # file is named after the public class
@@ -954,7 +1012,7 @@ LANGUAGES: dict[str, LanguageInfo] = {
         naming=_PASCAL_CAMEL,
         default_naming="pascal",
         module="crcglot.lang.go",
-        emoji="\U0001F6A6",  # 🚦 vertical traffic light
+        emoji="\U0001f6a6",  # 🚦 vertical traffic light
         display_name="Go",
         stdlib_crc32="the `hash/crc32` stdlib (`crc32.ChecksumIEEE`)",
     ),
@@ -977,7 +1035,7 @@ LANGUAGES: dict[str, LanguageInfo] = {
         naming=_SNAKE_CAMEL,
         default_naming="snake",  # the stdlib's own style (string.byte, ...)
         module="crcglot.lang.lua",
-        emoji="\U0001F319",  # 🌙 crescent moon ("lua" is Portuguese for moon)
+        emoji="\U0001f319",  # 🌙 crescent moon ("lua" is Portuguese for moon)
         display_name="Lua",
         # No stdlib_crc32: Lua ships no CRC in its standard library at all --
         # that absence is a large part of why this target exists.
@@ -989,7 +1047,7 @@ LANGUAGES: dict[str, LanguageInfo] = {
         naming=_SNAKE_ONLY,
         default_naming="snake",
         module="crcglot.lang.python",
-        emoji="\U0001F40D",  # 🐍 snake
+        emoji="\U0001f40d",  # 🐍 snake
         display_name="Python",
         stdlib_crc32="`zlib.crc32`",
     ),
@@ -1000,7 +1058,7 @@ LANGUAGES: dict[str, LanguageInfo] = {
         naming=_SNAKE_ONLY,
         default_naming="snake",
         module="crcglot.lang.rust",
-        emoji="\U0001F980",  # 🦀 crab
+        emoji="\U0001f980",  # 🦀 crab
         display_name="Rust",
         stdlib_crc32="the `crc32fast` crate (`crc32fast::hash`)",
     ),
@@ -1011,7 +1069,7 @@ LANGUAGES: dict[str, LanguageInfo] = {
         naming=_CAMEL_PASCAL,  # snake_case is non-idiomatic in TS (ESLint flags it)
         default_naming="camel",
         module="crcglot.lang.typescript",
-        emoji="\U0001F537",  # 🔷 large blue diamond
+        emoji="\U0001f537",  # 🔷 large blue diamond
         display_name="TypeScript",
         stdlib_crc32="the `crc-32` npm package (`CRC32.buf`)",
     ),
@@ -1022,7 +1080,7 @@ LANGUAGES: dict[str, LanguageInfo] = {
         naming=_SNAKE_ONLY,
         default_naming="snake",
         module="crcglot.lang.verilog",
-        emoji="\U0001F527",  # 🔧 wrench
+        emoji="\U0001f527",  # 🔧 wrench
         display_name="Verilog",
     ),
     "vhdl": LanguageInfo(
@@ -1032,7 +1090,7 @@ LANGUAGES: dict[str, LanguageInfo] = {
         naming=_SNAKE_ONLY,
         default_naming="snake",
         module="crcglot.lang.vhdl",
-        emoji="\U0001F50C",  # 🔌 electric plug
+        emoji="\U0001f50c",  # 🔌 electric plug
         display_name="VHDL",
     ),
     "zig": LanguageInfo(
@@ -1042,7 +1100,7 @@ LANGUAGES: dict[str, LanguageInfo] = {
         naming=_CAMEL_SNAKE,
         default_naming="camel",  # Zig style guide: functions are camelCase
         module="crcglot.lang.zig",
-        emoji="\u26A1",  # ⚡ high voltage (the Zig logo's lightning bolt)
+        emoji="\u26a1",  # ⚡ high voltage (the Zig logo's lightning bolt)
         display_name="Zig",
         # No stdlib_crc32: std.hash.Crc32 exists but is portable software
         # (slicing-by-16), and the shared advisory text claims CPU CRC
@@ -1091,10 +1149,13 @@ def generate_files(
         'MyWidget.java'
     """
     if language not in LANGUAGES:
-        raise ValueError(
-            f"unknown language {language!r}; one of {sorted(LANGUAGES)}"
-        )
+        raise ValueError(f"unknown language {language!r}; one of {sorted(LANGUAGES)}")
     return LANGUAGES[language].generate_files(
-        algorithm, custom=custom, variant=variant, comment_style=comment_style,
-        naming=naming, name=name, symbol=symbol,
+        algorithm,
+        custom=custom,
+        variant=variant,
+        comment_style=comment_style,
+        naming=naming,
+        name=name,
+        symbol=symbol,
     )

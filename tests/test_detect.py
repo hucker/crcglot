@@ -33,7 +33,8 @@ CHECK_INPUT_BYTES = b"123456789"
 
 
 def _binary_packet(
-    name: str, endianness: Literal["big", "little"] = "big",
+    name: str,
+    endianness: Literal["big", "little"] = "big",
 ) -> bytes:
     """Build a known-good binary packet for the given algorithm."""
     algo = ALGORITHMS[name]
@@ -43,7 +44,9 @@ def _binary_packet(
     return CHECK_INPUT_BYTES + algo.check.to_bytes(w, endianness)
 
 
-def _text_packet(name: str, sep: str = " ", leader: str = "", upper: bool = False) -> str:
+def _text_packet(
+    name: str, sep: str = " ", leader: str = "", upper: bool = False
+) -> str:
     """Build a canonical text packet for the given algorithm."""
     algo = ALGORITHMS[name]
     hex_chars = (algo.width + 3) // 4  # ceil: CRC-15 -> 4 nibbles ("059e")
@@ -136,9 +139,7 @@ class TestSubByteDetect:
 
         # Assert
         assert result.matched, f"target_crc detect failed for {name}: {result}"
-        assert result.algorithm == name, (
-            f"expected {name!r}, got {result.algorithm!r}"
-        )
+        assert result.algorithm == name, f"expected {name!r}, got {result.algorithm!r}"
 
     def test_full_catalogue_target_crc_no_overflow(self) -> None:
         # Arrange / Act -- a full-catalogue target_crc scan (default both
@@ -148,7 +149,9 @@ class TestSubByteDetect:
         result = detect(CHECK_INPUT_BYTES, target_crc=target)
 
         # Assert
-        assert result.matched, "full-catalogue target_crc scan should match crc16-modbus"
+        assert result.matched, (
+            "full-catalogue target_crc scan should match crc16-modbus"
+        )
 
     def test_odd_nibble_text_matches_big_only(self) -> None:
         # Arrange -- crc11-flexray is 3 hex nibbles; LE across 1.5 bytes is
@@ -208,7 +211,9 @@ class TestTextRoundTrip:
         actual = result.candidates[0].padding
         expected = TextFormat(separator=sep, prefix=leader, uppercase=upper)
         assert result.matched, f"text variant detect failed: result={result}"
-        assert actual == expected, f"padding mismatch: actual={actual} expected={expected}"
+        assert actual == expected, (
+            f"padding mismatch: actual={actual} expected={expected}"
+        )
 
 
 class TestHexTextInput:
@@ -222,13 +227,13 @@ class TestHexTextInput:
     @pytest.mark.parametrize(
         "raw",
         [
-            "313233343536373839cbf43926",                                # no separators
-            "31 32 33 34 35 36 37 38 39 cb f4 39 26",                    # spaces (wireshark)
+            "313233343536373839cbf43926",  # no separators
+            "31 32 33 34 35 36 37 38 39 cb f4 39 26",  # spaces (wireshark)
             "0x31 0x32 0x33 0x34 0x35 0x36 0x37 0x38 0x39 0xcb 0xf4 0x39 0x26",  # 0x prefix per byte
             "0x31,0x32,0x33,0x34,0x35,0x36,0x37,0x38,0x39,0xcb,0xf4,0x39,0x26",  # comma-separated (C array style)
-            "31:32:33:34:35:36:37:38:39:CB:F4:39:26",                    # xxd / MAC-address style (colon + upper)
-            "31 32 33 34 35\n36 37 38 39\ncb f4 39 26",                  # multi-line
-            "  0X313233343536373839CBF43926  ",                          # one big 0X-prefixed token, outer whitespace
+            "31:32:33:34:35:36:37:38:39:CB:F4:39:26",  # xxd / MAC-address style (colon + upper)
+            "31 32 33 34 35\n36 37 38 39\ncb f4 39 26",  # multi-line
+            "  0X313233343536373839CBF43926  ",  # one big 0X-prefixed token, outer whitespace
         ],
         ids=[
             "no-separator",
@@ -257,27 +262,39 @@ class TestHexTextInput:
         [
             (
                 "313233343536373839cbf43926",
-                HexFormat(separator="", prefix="", prefix_per_byte=False, uppercase=False),
+                HexFormat(
+                    separator="", prefix="", prefix_per_byte=False, uppercase=False
+                ),
             ),
             (
                 "31 32 33 34 35 36 37 38 39 cb f4 39 26",
-                HexFormat(separator=" ", prefix="", prefix_per_byte=False, uppercase=False),
+                HexFormat(
+                    separator=" ", prefix="", prefix_per_byte=False, uppercase=False
+                ),
             ),
             (
                 "0x31 0x32 0x33 0x34 0x35 0x36 0x37 0x38 0x39 0xcb 0xf4 0x39 0x26",
-                HexFormat(separator=" ", prefix="0x", prefix_per_byte=True, uppercase=False),
+                HexFormat(
+                    separator=" ", prefix="0x", prefix_per_byte=True, uppercase=False
+                ),
             ),
             (
                 "0x31,0x32,0x33,0x34,0x35,0x36,0x37,0x38,0x39,0xcb,0xf4,0x39,0x26",
-                HexFormat(separator=",", prefix="0x", prefix_per_byte=True, uppercase=False),
+                HexFormat(
+                    separator=",", prefix="0x", prefix_per_byte=True, uppercase=False
+                ),
             ),
             (
                 "31:32:33:34:35:36:37:38:39:CB:F4:39:26",
-                HexFormat(separator=":", prefix="", prefix_per_byte=False, uppercase=True),
+                HexFormat(
+                    separator=":", prefix="", prefix_per_byte=False, uppercase=True
+                ),
             ),
             (
                 "0X313233343536373839CBF43926",
-                HexFormat(separator="", prefix="0X", prefix_per_byte=False, uppercase=True),
+                HexFormat(
+                    separator="", prefix="0X", prefix_per_byte=False, uppercase=True
+                ),
             ),
         ],
         ids=[
@@ -321,13 +338,18 @@ class TestHexTextInput:
     def test_explicit_hex_mode_on_bytes_raises(self) -> None:
         # Act / Assert -- bytes input + mode="hex" is a caller error; the message
         # echoes the offending type and position.
-        with pytest.raises(TypeError, match=r"hex mode requires all str packets; got bytes at index 0"):
+        with pytest.raises(
+            TypeError, match=r"hex mode requires all str packets; got bytes at index 0"
+        ):
             detect(b"abc", mode="hex")
 
     def test_explicit_hex_mode_iter_on_bytes_raises(self) -> None:
         # Act / Assert -- same for the iter API, with the offending type echoed.
         from crcglot import detect_iter
-        with pytest.raises(TypeError, match=r"hex mode requires a str packet; got bytes"):
+
+        with pytest.raises(
+            TypeError, match=r"hex mode requires a str packet; got bytes"
+        ):
             list(detect_iter(b"abc", mode="hex"))
 
 
@@ -340,12 +362,12 @@ class TestTextOuterWhitespace:
     @pytest.mark.parametrize(
         "wrapper",
         [
-            "  {p}",            # leading spaces
-            "\t{p}",            # leading tab
-            "{p}\n",            # trailing newline (already worked; regression guard)
-            "{p}\r\n",          # CRLF line ending
-            "\n\n{p}\n\n",      # both ends, newlines
-            "  \t{p}\r\n",      # mixed leading + CRLF trailing
+            "  {p}",  # leading spaces
+            "\t{p}",  # leading tab
+            "{p}\n",  # trailing newline (already worked; regression guard)
+            "{p}\r\n",  # CRLF line ending
+            "\n\n{p}\n\n",  # both ends, newlines
+            "  \t{p}\r\n",  # mixed leading + CRLF trailing
         ],
         ids=[
             "leading-spaces",
@@ -388,6 +410,7 @@ class TestMultiPacketIntersection:
     def test_three_packets_same_algorithm(self) -> None:
         # Arrange -- three real CRC-32 packets over different data.
         from crcglot import generic_crc
+
         algo = ALGORITHMS["crc32"]
         datas = [b"123456789", b"hello world", b"the quick brown fox"]
         packets: list[bytes] = []
@@ -440,7 +463,9 @@ class TestWidth8Dedup:
         result = detect(packet, match="all")
 
         # Assert
-        endianness_for_name = [m.endianness for m in result.candidates if m.algorithm == name]
+        endianness_for_name = [
+            m.endianness for m in result.candidates if m.algorithm == name
+        ]
         assert len(endianness_for_name) == 1, (
             f"width-8 {name} should appear once, got {len(endianness_for_name)}: {endianness_for_name}"
         )
@@ -507,9 +532,9 @@ class TestPriorityOrder:
         actual_names_first_three = [a.algorithm for a in attempts[:3]]
         # The first attempt is crc32 big, then crc32 little, then jamcrc big, ...
         # We assert priority NAMES appear before any non-priority name.
-        assert all(
-            n in _PRIORITY for n in actual_names_first_three
-        ), f"first three attempts not all priority: {actual_names_first_three}"
+        assert all(n in _PRIORITY for n in actual_names_first_three), (
+            f"first three attempts not all priority: {actual_names_first_three}"
+        )
 
 
 class TestMatchModes:
@@ -592,12 +617,10 @@ class TestAlgorithmsFilter:
         # Assert
         actual_names = {m.algorithm for m in actual.candidates}
         assert actual.matched, f"filter missed crc16-arc: {actual}"
-        assert all(
-            n.startswith("crc16-") for n in actual_names
-        ), f"non-crc16 in filtered result: {actual_names}"
-        assert "crc16-arc" in actual_names, (
-            f"crc16-arc missing from {actual_names}"
+        assert all(n.startswith("crc16-") for n in actual_names), (
+            f"non-crc16 in filtered result: {actual_names}"
         )
+        assert "crc16-arc" in actual_names, f"crc16-arc missing from {actual_names}"
 
     def test_filter_excludes_others(self) -> None:
         # Arrange -- a crc32 packet with the filter set to crc16-*.
@@ -629,6 +652,7 @@ class TestMultiPacketSet:
         # Arrange -- a CRC-32 packet built over data X, and another over data Y.
         # crc32 should match both; the intersection collapses incidental hits.
         from crcglot import generic_crc
+
         algo = ALGORITHMS["crc32"]
         data1, data2 = b"123456789", b"the quick brown fox"
         crc1 = generic_crc(data1, algo)
@@ -644,9 +668,7 @@ class TestMultiPacketSet:
         # Assert -- two real CRC-32 packets must collapse to a single algorithm.
         assert actual.matched, f"two crc32 packets should agree: {actual}"
         actual_names = {m.algorithm for m in actual.candidates}
-        assert actual_names == {"crc32"}, (
-            f"expected only crc32, got {actual_names}"
-        )
+        assert actual_names == {"crc32"}, f"expected only crc32, got {actual_names}"
 
 
 class TestModeAndEncoding:
@@ -683,11 +705,19 @@ class TestDetectCli:
     def test_text_inline_round_trip(self) -> None:
         import subprocess
         import sys
+
         # Act
         proc = subprocess.run(
-            [sys.executable, "-m", "crcglot.cli",
-             "detect", "--text", "123456789 cbf43926"],
-            capture_output=True, text=True,
+            [
+                sys.executable,
+                "-m",
+                "crcglot.cli",
+                "detect",
+                "--text",
+                "123456789 cbf43926",
+            ],
+            capture_output=True,
+            text=True,
         )
         # Assert
         assert proc.returncode == 0, f"exit={proc.returncode} stderr={proc.stderr}"
@@ -696,12 +726,14 @@ class TestDetectCli:
     def test_hex_binary_round_trip(self) -> None:
         import subprocess
         import sys
+
         # Arrange -- canonical crc32 of '123456789' is cbf43926.
         hex_packet = "313233343536373839cbf43926"
         # Act
         proc = subprocess.run(
             [sys.executable, "-m", "crcglot.cli", "detect", "--hex", hex_packet],
-            capture_output=True, text=True,
+            capture_output=True,
+            text=True,
         )
         # Assert
         assert proc.returncode == 0, f"exit={proc.returncode} stderr={proc.stderr}"
@@ -710,11 +742,19 @@ class TestDetectCli:
     def test_no_match_exits_one(self) -> None:
         import subprocess
         import sys
+
         # Act
         proc = subprocess.run(
-            [sys.executable, "-m", "crcglot.cli",
-             "detect", "--text", "no match here 00000000"],
-            capture_output=True, text=True,
+            [
+                sys.executable,
+                "-m",
+                "crcglot.cli",
+                "detect",
+                "--text",
+                "no match here 00000000",
+            ],
+            capture_output=True,
+            text=True,
         )
         # Assert
         assert proc.returncode == 1, (
@@ -738,8 +778,10 @@ class TestDetectIter:
         assert len(attempts) >= len(ALGORITHMS), (
             f"too few attempts: {len(attempts)} < {len(ALGORITHMS)}"
         )
-        assert any(a.algorithm == "crc32" and a.endianness == "big" and a.matched
-                   for a in actual_matched), (
+        assert any(
+            a.algorithm == "crc32" and a.endianness == "big" and a.matched
+            for a in actual_matched
+        ), (
             f"crc32 BE matched not in attempts: {[(a.algorithm, a.endianness) for a in actual_matched]}"
         )
 
@@ -853,6 +895,7 @@ class TestTargetCrc:
         attempts = list(detect_iter(b"123456789", target_crc=0xCBF43926))
         # Assert
         from crcglot import ALGORITHMS
+
         for a in attempts:
             assert ALGORITHMS[a.algorithm].width >= 32, (
                 f"width-{ALGORITHMS[a.algorithm].width} algo {a.algorithm} "
@@ -876,9 +919,7 @@ class TestEndianSelector:
         result = detect(packet, endian="big")
         # Assert
         assert result.matched, "BE packet under endian='big' should match"
-        assert result.algorithm == "crc32", (
-            f"expected crc32, got {result.algorithm}"
-        )
+        assert result.algorithm == "crc32", f"expected crc32, got {result.algorithm}"
         assert result.endianness == "big", (
             f"expected endianness='big', got {result.endianness}"
         )
@@ -1017,8 +1058,7 @@ class TestEndianSelector:
         # Assert
         non_little = [a for a in attempts if a.endianness != "little"]
         assert not non_little, (
-            f"endian='little' should only yield little attempts, "
-            f"got: {non_little[:3]}"
+            f"endian='little' should only yield little attempts, got: {non_little[:3]}"
         )
 
     def test_endian_multi_packet_intersection(self) -> None:
@@ -1123,8 +1163,7 @@ class TestEndianSelector:
         result = detect(b"123456789", target_crc=0x2639F4CB, endian="little")
         # Assert
         assert (result.algorithm, result.endianness) == ("crc32", "little"), (
-            f"endian='little' + LE reading: "
-            f"got {(result.algorithm, result.endianness)}"
+            f"endian='little' + LE reading: got {(result.algorithm, result.endianness)}"
         )
 
     def test_target_crc_endian_both_tries_both_readings(self) -> None:
@@ -1408,8 +1447,7 @@ class TestTrailingDelimiter:
         """
         # Arrange -- alternating delimiters.
         frames = [
-            f + (b"\r\n" if i % 2 else b"\x00")
-            for i, f in enumerate(_modbus_frames())
+            f + (b"\r\n" if i % 2 else b"\x00") for i, f in enumerate(_modbus_frames())
         ]
 
         # Act

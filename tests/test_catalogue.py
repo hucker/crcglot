@@ -70,15 +70,22 @@ from crcglot.catalogue import _generic_crc_python, generic_crc, generic_crc_many
 # the external source, a regression in either the engine OR the
 # generators surfaces as a real failure.
 _REVENG_CHECK_VALUES = {
-    "crc16-modbus":  (16, 0x8005,     0xFFFF,     True,  True,  0x0000,     0x4B37),
-    "crc16-xmodem":  (16, 0x1021,     0x0000,     False, False, 0x0000,     0x31C3),
-    "crc16-ibm-3740": (16, 0x1021,    0xFFFF,     False, False, 0x0000,     0x29B1),
-    "crc32":         (32, 0x04C11DB7, 0xFFFFFFFF, True,  True,  0xFFFFFFFF, 0xCBF43926),
-    "crc32-bzip2":   (32, 0x04C11DB7, 0xFFFFFFFF, False, False, 0xFFFFFFFF, 0xFC891918),
-    "crc8":          (8,  0x07,       0x00,       False, False, 0x00,       0xF4),
-    "crc8-maxim":    (8,  0x31,       0x00,       True,  True,  0x00,       0xA1),
-    "crc64-xz":      (64, 0x42F0E1EBA9EA3693, 0xFFFFFFFFFFFFFFFF,
-                      True, True, 0xFFFFFFFFFFFFFFFF, 0x995DC9BBDF1939FA),
+    "crc16-modbus": (16, 0x8005, 0xFFFF, True, True, 0x0000, 0x4B37),
+    "crc16-xmodem": (16, 0x1021, 0x0000, False, False, 0x0000, 0x31C3),
+    "crc16-ibm-3740": (16, 0x1021, 0xFFFF, False, False, 0x0000, 0x29B1),
+    "crc32": (32, 0x04C11DB7, 0xFFFFFFFF, True, True, 0xFFFFFFFF, 0xCBF43926),
+    "crc32-bzip2": (32, 0x04C11DB7, 0xFFFFFFFF, False, False, 0xFFFFFFFF, 0xFC891918),
+    "crc8": (8, 0x07, 0x00, False, False, 0x00, 0xF4),
+    "crc8-maxim": (8, 0x31, 0x00, True, True, 0x00, 0xA1),
+    "crc64-xz": (
+        64,
+        0x42F0E1EBA9EA3693,
+        0xFFFFFFFFFFFFFFFF,
+        True,
+        True,
+        0xFFFFFFFFFFFFFFFF,
+        0x995DC9BBDF1939FA,
+    ),
 }
 
 
@@ -91,8 +98,17 @@ class TestLanguageMetadata:
     def test_all_languages_present(self):
         # Assert
         assert set(LANGUAGES.keys()) == {
-            "c", "csharp", "go", "java", "lua", "python", "rust",
-            "typescript", "verilog", "vhdl", "zig",
+            "c",
+            "csharp",
+            "go",
+            "java",
+            "lua",
+            "python",
+            "rust",
+            "typescript",
+            "verilog",
+            "vhdl",
+            "zig",
         }, (
             "expected c / csharp / go / java / python / rust / typescript / "
             "verilog / vhdl / zig (and lua) in LANGUAGES"
@@ -101,8 +117,17 @@ class TestLanguageMetadata:
     @pytest.mark.parametrize(
         "code",
         [
-            "c", "csharp", "go", "java", "lua", "python", "rust",
-            "typescript", "verilog", "vhdl", "zig",
+            "c",
+            "csharp",
+            "go",
+            "java",
+            "lua",
+            "python",
+            "rust",
+            "typescript",
+            "verilog",
+            "vhdl",
+            "zig",
         ],
     )
     def test_entry_is_languageinfo_with_callables(self, code):
@@ -171,7 +196,13 @@ class TestLanguageMetadata:
             code for code, info in LANGUAGES.items() if "slice8" in info.variants
         }
         assert slice8_langs == {
-            "c", "csharp", "go", "java", "rust", "typescript", "zig",
+            "c",
+            "csharp",
+            "go",
+            "java",
+            "rust",
+            "typescript",
+            "zig",
         }, (
             "slice8 is supported on c / csharp / go / java / rust / typescript "
             f"/ zig; got {sorted(slice8_langs)}"
@@ -195,9 +226,7 @@ class TestLanguageMetadata:
         import crcglot.targets as targets_mod
 
         source = Path(targets_mod.__file__).read_text(encoding="utf-8")
-        matches = re.findall(
-            r'emoji=("(?:[^"\\]|\\.)*"),\s+#\s+(\S+)', source
-        )
+        matches = re.findall(r'emoji=("(?:[^"\\]|\\.)*"),\s+#\s+(\S+)', source)
 
         # Assert -- one match per registered language (a reformatted line
         # must fail loudly, not silently escape the guard).
@@ -269,8 +298,7 @@ class TestLanguageMetadata:
         actual = LANGUAGES[code].display_name
         expected = expected_display
         assert actual == expected, (
-            f"{code}: display_name mismatch (got {actual!r}, "
-            f"expected {expected!r})"
+            f"{code}: display_name mismatch (got {actual!r}, expected {expected!r})"
         )
 
     def test_emojis_are_distinct(self):
@@ -314,8 +342,7 @@ class TestVariantsForWidths:
         actual = LANGUAGES["c"].variants_for_widths([])
         expected = LANGUAGES["c"].variants_for_width(32)
         assert actual == expected, (
-            f"empty widths should be unconstrained: got {actual}, "
-            f"expected {expected}"
+            f"empty widths should be unconstrained: got {actual}, expected {expected}"
         )
 
     def test_canonical_ordering(self):
@@ -440,11 +467,18 @@ class TestFastestVariant:
         # The headline cases: 32-bit -> slice8 (compiled), table (python),
         # bitwise (HDL); sub-byte -> always bitwise.
         cases = {
-            ("rust", 32): "slice8", ("c", 32): "slice8", ("python", 32): "table",
-            ("c", 16): "table", ("c", 8): "table", ("c", 5): "bitwise",
-            ("verilog", 32): "bitwise", ("vhdl", 64): "bitwise",
-            ("zig", 32): "slice8", ("zig", 5): "bitwise",
-            ("lua", 32): "table", ("lua", 3): "bitwise",
+            ("rust", 32): "slice8",
+            ("c", 32): "slice8",
+            ("python", 32): "table",
+            ("c", 16): "table",
+            ("c", 8): "table",
+            ("c", 5): "bitwise",
+            ("verilog", 32): "bitwise",
+            ("vhdl", 64): "bitwise",
+            ("zig", 32): "slice8",
+            ("zig", 5): "bitwise",
+            ("lua", 32): "table",
+            ("lua", 3): "bitwise",
         }
         for (code, width), expected in cases.items():
             actual = LANGUAGES[code].fastest_variant_for_width(width)
@@ -455,7 +489,9 @@ class TestFastestVariant:
 
         assert resolve_variant("rust", 32, "auto") == "slice8", "auto -> fastest"
         assert resolve_variant("python", 32, "auto") == "table", "auto -> fastest (py)"
-        assert resolve_variant("rust", 32, "bitwise") == "bitwise", "explicit passes through"
+        assert resolve_variant("rust", 32, "bitwise") == "bitwise", (
+            "explicit passes through"
+        )
 
 
 class TestAdvisories:
@@ -467,7 +503,9 @@ class TestAdvisories:
 
         assert has_faster_alternative(ALGORITHMS["crc32"]) is True, "crc32 has one"
         assert has_faster_alternative(ALGORITHMS["crc32-jamcrc"]) is True, "jamcrc too"
-        assert has_faster_alternative(ALGORITHMS["crc16-modbus"]) is False, "16-bit none"
+        assert has_faster_alternative(ALGORITHMS["crc16-modbus"]) is False, (
+            "16-bit none"
+        )
 
     def test_stdlib_crc32_set_for_software_none_for_hdl(self):
         for code in ("c", "csharp", "go", "java", "python", "rust", "typescript"):
@@ -480,7 +518,9 @@ class TestAdvisories:
         assert len(adv) == 1, f"one advisory, got {adv}"
         assert adv[0].kind == "stdlib-crc32" and adv[0].severity == "info", adv[0]
         stdlib = LANGUAGES["c"].stdlib_crc32
-        assert stdlib is not None and stdlib in adv[0].message, "message names the stdlib"
+        assert stdlib is not None and stdlib in adv[0].message, (
+            "message names the stdlib"
+        )
 
     def test_python_target_warns_not_stdlib(self):
         # Python crc32 -> the 'use the package' warning (it already uses zlib),
@@ -625,9 +665,7 @@ class TestVariantKwargValidation:
         # Arrange / Act
         result = LANGUAGES["python"].generator("crc32", variant="table")
         # Assert
-        assert result is not None, (
-            "python variant='table': generator returned None"
-        )
+        assert result is not None, "python variant='table': generator returned None"
 
     def test_unknown_variant_raises_valueerror(self):
         # Act / Assert -- typo / never-shipped variant name.  Routed
@@ -679,9 +717,7 @@ class TestAlgorithmMetadata:
         # Assert -- name lives on the dict key only; no separate
         # ``algo.name`` field to drift out of sync.
         algo = ALGORITHMS[name]
-        assert isinstance(algo, AlgorithmInfo), (
-            f"{name}: expected AlgorithmInfo"
-        )
+        assert isinstance(algo, AlgorithmInfo), f"{name}: expected AlgorithmInfo"
         # Widths span the reveng catalogue: byte-aligned (8/16/32/64) plus
         # the sub-byte and non-byte-aligned models (3-7, 10-31).  Guard the
         # plausible range rather than an exact set so a garbage width (0,
@@ -729,8 +765,12 @@ class TestZlibFastPaths:
         # Arrange -- the catalogue params for a zlib-delegated algorithm.
         algo = ALGORITHMS[name]
         args = (
-            algo.width, algo.poly, algo.init,
-            algo.refin, algo.refout, algo.xorout,
+            algo.width,
+            algo.poly,
+            algo.init,
+            algo.refin,
+            algo.refout,
+            algo.xorout,
         )
         # Act
         actual = generic_crc(b"123456789", Crc(*args))
@@ -746,10 +786,20 @@ class TestZlibFastPaths:
         # (and jamcrc's xorout fix-up) is correct.
         algo = ALGORITHMS[name]
         args = (
-            algo.width, algo.poly, algo.init,
-            algo.refin, algo.refout, algo.xorout,
+            algo.width,
+            algo.poly,
+            algo.init,
+            algo.refin,
+            algo.refout,
+            algo.xorout,
         )
-        for data in [b"", b"\x00", b"123456789", b"The quick brown fox", bytes(range(256))]:
+        for data in [
+            b"",
+            b"\x00",
+            b"123456789",
+            b"The quick brown fox",
+            bytes(range(256)),
+        ]:
             assert generic_crc(data, Crc(*args)) == _generic_crc_python(data, *args), (
                 f"{name}: zlib fast path disagrees with reference on "
                 f"{len(data)}-byte input"
@@ -759,21 +809,31 @@ class TestZlibFastPaths:
         # JAMCRC == IEEE-32 with xorout=0; since zlib bakes in
         # xorout=0xFFFFFFFF, jamcrc = zlib.crc32(data) ^ 0xFFFFFFFF.
         import zlib
+
         data = b"123456789"
         algo = ALGORITHMS["crc32-jamcrc"]
         args = (
-            algo.width, algo.poly, algo.init,
-            algo.refin, algo.refout, algo.xorout,
+            algo.width,
+            algo.poly,
+            algo.init,
+            algo.refin,
+            algo.refout,
+            algo.xorout,
         )
         assert generic_crc(data, Crc(*args)) == (zlib.crc32(data) ^ 0xFFFFFFFF)
 
     def test_matches_stdlib_zlib(self):
         # The delegated path must equal calling zlib directly.
         import zlib
+
         algo = ALGORITHMS["crc32"]
         args = (
-            algo.width, algo.poly, algo.init,
-            algo.refin, algo.refout, algo.xorout,
+            algo.width,
+            algo.poly,
+            algo.init,
+            algo.refin,
+            algo.refout,
+            algo.xorout,
         )
         for data in [b"", b"a", b"123456789", bytes(range(256)) * 10]:
             actual = generic_crc(data, Crc(*args))
@@ -785,8 +845,12 @@ class TestZlibFastPaths:
         # zlib.crc32 takes any buffer; the fast path must too.
         algo = ALGORITHMS["crc32"]
         args = (
-            algo.width, algo.poly, algo.init,
-            algo.refin, algo.refout, algo.xorout,
+            algo.width,
+            algo.poly,
+            algo.init,
+            algo.refin,
+            algo.refout,
+            algo.xorout,
         )
         data = b"123456789"
         assert generic_crc(bytearray(data), Crc(*args)) == 0xCBF43926
@@ -839,8 +903,16 @@ class TestGenerators:
     @pytest.mark.parametrize(
         "lang",
         [
-            "c", "csharp", "go", "lua", "python", "rust",
-            "typescript", "verilog", "vhdl", "zig",
+            "c",
+            "csharp",
+            "go",
+            "lua",
+            "python",
+            "rust",
+            "typescript",
+            "verilog",
+            "vhdl",
+            "zig",
         ],
     )
     def test_reflected_algorithm(self, lang):
@@ -849,15 +921,25 @@ class TestGenerators:
         result = LANGUAGES[lang].generator("crc16-modbus")
 
         # Assert -- C returns a (header, source) pair; others return a string.
-        assert result is not None, f"{lang} generator returned None for reflected algorithm"
+        assert result is not None, (
+            f"{lang} generator returned None for reflected algorithm"
+        )
         body = "".join(result) if isinstance(result, tuple) else result
         assert len(body) > 100, "non-trivial output"
 
     @pytest.mark.parametrize(
         "lang",
         [
-            "c", "csharp", "go", "lua", "python", "rust",
-            "typescript", "verilog", "vhdl", "zig",
+            "c",
+            "csharp",
+            "go",
+            "lua",
+            "python",
+            "rust",
+            "typescript",
+            "verilog",
+            "vhdl",
+            "zig",
         ],
     )
     def test_normal_algorithm(self, lang):
@@ -866,7 +948,9 @@ class TestGenerators:
         result = LANGUAGES[lang].generator("crc16-xmodem")
 
         # Assert -- C returns a (header, source) pair; others return a string.
-        assert result is not None, f"{lang} generator returned None for normal algorithm"
+        assert result is not None, (
+            f"{lang} generator returned None for normal algorithm"
+        )
         body = "".join(result) if isinstance(result, tuple) else result
         assert len(body) > 100, "non-trivial output"
 
@@ -882,14 +966,10 @@ class TestCustomCrcChainAgainstRevengTruth:
         reveng-published check value -- proves the engine itself is
         correct independent of catalogue / generator paths."""
         # Arrange
-        w, poly, init, refin, refout, xorout, expected = (
-            _REVENG_CHECK_VALUES[algo_name]
-        )
+        w, poly, init, refin, refout, xorout, expected = _REVENG_CHECK_VALUES[algo_name]
 
         # Act
-        actual = generic_crc(
-            b"123456789", Crc(w, poly, init, refin, refout, xorout)
-        )
+        actual = generic_crc(b"123456789", Crc(w, poly, init, refin, refout, xorout))
 
         # Assert
         assert actual == expected, (
@@ -905,13 +985,16 @@ class TestCustomCrcChainAgainstRevengTruth:
         custom-params path -- if either the entry-dict generator or
         the engine that computed ``check`` is wrong, the test fails."""
         # Arrange -- hardcoded params + hardcoded expected check.
-        w, poly, init, refin, refout, xorout, expected = (
-            _REVENG_CHECK_VALUES[algo_name]
-        )
+        w, poly, init, refin, refout, xorout, expected = _REVENG_CHECK_VALUES[algo_name]
         algo = AlgorithmInfo(
-            width=w, poly=poly, init=init,
-            refin=refin, refout=refout, xorout=xorout,
-            check=expected, desc=f"hardcoded-canonical for {algo_name}",
+            width=w,
+            poly=poly,
+            init=init,
+            refin=refin,
+            refout=refout,
+            xorout=xorout,
+            check=expected,
+            desc=f"hardcoded-canonical for {algo_name}",
             source="custom",
         )
         symbol = algo_name.replace("-", "_")
@@ -937,27 +1020,32 @@ class TestCustomCrcChainAgainstRevengTruth:
         round-trip tests above."""
         # Arrange -- crc16-modbus params (any valid CRC works for
         # this structural test).
-        w, poly, init, refin, refout, xorout, check = (
-            _REVENG_CHECK_VALUES["crc16-modbus"]
-        )
+        w, poly, init, refin, refout, xorout, check = _REVENG_CHECK_VALUES[
+            "crc16-modbus"
+        ]
         algo = AlgorithmInfo(
-            width=w, poly=poly, init=init,
-            refin=refin, refout=refout, xorout=xorout,
-            check=check, desc="structural test",
+            width=w,
+            poly=poly,
+            init=init,
+            refin=refin,
+            refout=refout,
+            xorout=xorout,
+            check=check,
+            desc="structural test",
             source="custom",
         )
 
         # Act
         result = generate_c_from_entry(
-            "my_modbus", algo, symbol="my_modbus",
+            "my_modbus",
+            algo,
+            symbol="my_modbus",
         )
 
         # Assert
         assert result is not None, "generator returned a pair"
         header, source = result
-        assert "#ifndef MY_MODBUS_H" in header, (
-            "include guard derives from symbol"
-        )
+        assert "#ifndef MY_MODBUS_H" in header, "include guard derives from symbol"
         assert "uint16_t my_modbus_init(void)" in header, (
             "header declaration uses symbol"
         )
@@ -990,9 +1078,7 @@ class TestSymbolOverride:
 
         # Assert
         assert code is not None
-        assert "def crc16_modbus(" in code, (
-            "default symbol comes from algorithm name"
-        )
+        assert "def crc16_modbus(" in code, "default symbol comes from algorithm name"
 
 
 class TestGenerateFromEntryAcceptsSyntheticEntry:
@@ -1022,9 +1108,14 @@ class TestGenerateFromEntryAcceptsSyntheticEntry:
             b"123456789", Crc(width, poly, init, refin, refout, xorout)
         )
         algo = AlgorithmInfo(
-            width=width, poly=poly, init=init,
-            refin=refin, refout=refout, xorout=xorout,
-            check=engine_result, desc="Made-up CRC, no reveng truth",
+            width=width,
+            poly=poly,
+            init=init,
+            refin=refin,
+            refout=refout,
+            xorout=xorout,
+            check=engine_result,
+            desc="Made-up CRC, no reveng truth",
             source="custom",
         )
 
@@ -1056,7 +1147,7 @@ class TestSliceBy8GeneratorAPI:
 
     def test_c_slice8_emits_8_tables(self):
         # Arrange + Act
-        result = generate_c("crc32", variant='slice8')
+        result = generate_c("crc32", variant="slice8")
 
         # Assert -- generator returned a (header, source) pair and the
         # source contains the 2D slice-table declaration.
@@ -1068,7 +1159,7 @@ class TestSliceBy8GeneratorAPI:
 
     def test_rust_slice8_emits_8_tables(self):
         # Arrange + Act
-        code = generate_rust("crc32", variant='slice8')
+        code = generate_rust("crc32", variant="slice8")
 
         # Assert
         assert code is not None, "generate_rust crc32 variant='slice8' returned None"
@@ -1080,13 +1171,13 @@ class TestSliceBy8GeneratorAPI:
     def test_c_slice8_rejects_narrow_widths(self, algo):
         # Act + Assert
         with pytest.raises(ValueError, match="variant=.slice8. requires width"):
-            generate_c(algo, variant='slice8')
+            generate_c(algo, variant="slice8")
 
     @pytest.mark.parametrize("algo", ["crc8", "crc16-modbus"])
     def test_rust_slice8_rejects_narrow_widths(self, algo):
         # Act + Assert
         with pytest.raises(ValueError, match="variant=.slice8. requires width"):
-            generate_rust(algo, variant='slice8')
+            generate_rust(algo, variant="slice8")
 
     def test_python_rejects_slice8_variant(self):
         """generate_python intentionally has no slice-by-8 path: Python's
@@ -1095,7 +1186,7 @@ class TestSliceBy8GeneratorAPI:
         for variant='slice8' raises ValueError."""
         # Act + Assert
         with pytest.raises(ValueError, match="variant='slice8' is not supported"):
-            generate_python("crc32", variant='slice8')  # type: ignore[call-arg]  # ty: ignore[invalid-argument-type]
+            generate_python("crc32", variant="slice8")  # type: ignore[call-arg]  # ty: ignore[invalid-argument-type]
 
     def test_vhdl_rejects_slice8_variant(self):
         """Same rationale for VHDL: the generator is simulator-focused
@@ -1104,7 +1195,7 @@ class TestSliceBy8GeneratorAPI:
         raises ValueError."""
         # Act + Assert
         with pytest.raises(ValueError, match="variant='slice8' is not supported"):
-            generate_vhdl("crc32", variant='slice8')  # type: ignore[call-arg]  # ty: ignore[invalid-argument-type]
+            generate_vhdl("crc32", variant="slice8")  # type: ignore[call-arg]  # ty: ignore[invalid-argument-type]
 
 
 class TestCustomAlgorithm:
@@ -1115,8 +1206,9 @@ class TestCustomAlgorithm:
 
     def test_check_is_computed(self):
         # Arrange / Act
-        algo = custom_algorithm(width=16, poly=0x1234, init=0xFFFF,
-                                refin=True, refout=True)
+        algo = custom_algorithm(
+            width=16, poly=0x1234, init=0xFFFF, refin=True, refout=True
+        )
         # Assert -- check equals the engine's CRC of the canonical input.
         expected = generic_crc(
             b"123456789",
@@ -1138,8 +1230,9 @@ class TestCustomAlgorithm:
 
     def test_default_desc_carries_the_parameters(self):
         # Act
-        algo = custom_algorithm(width=16, poly=0xA097, init=0x1D0F,
-                                refin=True, refout=True)
+        algo = custom_algorithm(
+            width=16, poly=0xA097, init=0x1D0F, refin=True, refout=True
+        )
         # Assert -- the auto-description names the poly so generated comments
         # are self-explanatory.
         assert "0xA097" in algo.desc and "0x1D0F" in algo.desc, (
@@ -1164,8 +1257,9 @@ class TestCustomAlgorithm:
 
     def test_feeds_a_generator(self):
         # Arrange
-        algo = custom_algorithm(width=16, poly=0xA097, init=0x1D0F,
-                                refin=True, refout=True)
+        algo = custom_algorithm(
+            width=16, poly=0xA097, init=0x1D0F, refin=True, refout=True
+        )
         # Act -- exec the generated Python and run its self-test.
         from crcglot import LANGUAGES
 
@@ -1194,7 +1288,9 @@ class TestCrcWidthValidation:
     @pytest.mark.parametrize("bad_width", [0, -1, 65, 200])
     def test_construction_rejects_out_of_range_width(self, bad_width):
         # Act / Assert
-        with pytest.raises(ValueError, match=f"width must be in 1..64, got {bad_width}"):
+        with pytest.raises(
+            ValueError, match=f"width must be in 1..64, got {bad_width}"
+        ):
             Crc(bad_width, 0x1021, 0, False, False, 0)
 
     def test_message_matches_custom_algorithm(self):
@@ -1263,9 +1359,12 @@ class TestCrcFieldValidation:
             ("xorout", 0xFF00),
         ],
         ids=[
-            "poly-negative", "poly-above-width",
-            "init-negative", "init-above-width",
-            "xorout-negative", "xorout-above-width",
+            "poly-negative",
+            "poly-above-width",
+            "init-negative",
+            "init-above-width",
+            "xorout-negative",
+            "xorout-above-width",
         ],
     )
     def test_construction_rejects_out_of_range_field(self, field, value):

@@ -117,8 +117,12 @@ def generate_verilog(
     if algo is None:
         return None
     return generate_verilog_from_entry(
-        name, algo, symbol=symbol, variant=variant,
-        comment_style=comment_style, naming=naming,
+        name,
+        algo,
+        symbol=symbol,
+        variant=variant,
+        comment_style=comment_style,
+        naming=naming,
     )
 
 
@@ -176,13 +180,27 @@ def generate_verilog_from_entry(
 
     style = comment_style_for("verilog", comment_style)
     provenance = build_prov(
-        algo_source=algo.source, algorithm=name, target="verilog",
-        variant=resolved, comment=comment_style, symbol=base, naming=naming,
+        algo_source=algo.source,
+        algorithm=name,
+        target="verilog",
+        variant=resolved,
+        comment=comment_style,
+        symbol=base,
+        naming=naming,
     )
     meta = AlgoMeta(
-        name=name, desc=desc, width=w, poly=poly, init=init, refin=refin,
-        refout=refout, xorout=xorout, check=check, variant=variant,
-        provenance=provenance, custom=algo.source == "custom",
+        name=name,
+        desc=desc,
+        width=w,
+        poly=poly,
+        init=init,
+        refin=refin,
+        refout=refout,
+        xorout=xorout,
+        check=check,
+        variant=variant,
+        provenance=provenance,
+        custom=algo.source == "custom",
     )
     goldens = goldens_for(algo)
     usage = UsageExample(
@@ -202,19 +220,20 @@ def generate_verilog_from_entry(
         ),
     )
     docs = standard_doc_blocks(
-        names, state_type=f"{w}-bit",
+        names,
+        state_type=f"{w}-bit",
         data_params=(DocParam("byte_in", "a single input byte (8 bits)."),),
         oneshot_params=(
             DocParam("data", "the packed message as a byte-unsigned array."),
         ),
         selftest_returns="1'b1",
-        refin=refin, refout=refout, xorout=xorout,
+        refin=refin,
+        refout=refout,
+        xorout=xorout,
         selftest_inputs_note=HDL_SELFTEST_INPUTS_NOTE,
         independent_refs=goldens is not None,
         extra_notes={
-            "update": (
-                "Consumes one byte per call -- loop over your message bytes.",
-            ),
+            "update": ("Consumes one byte per call -- loop over your message bytes.",),
         },
     )
 

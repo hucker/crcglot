@@ -81,8 +81,12 @@ def goldens_for(crc: "Crc") -> dict[str, int] | None:
 
 def _crccheck_calc(a, data: bytes) -> int:
     return Crc(
-        width=a.width, poly=a.poly, initvalue=a.init,
-        reflect_input=a.refin, reflect_output=a.refout, xor_output=a.xorout,
+        width=a.width,
+        poly=a.poly,
+        initvalue=a.init,
+        reflect_input=a.refin,
+        reflect_output=a.refout,
+        xor_output=a.xorout,
     ).calc(data)
 
 
@@ -153,8 +157,7 @@ def main() -> None:
     vectors = compute_vectors()
     _OUT.write_text(_render(vectors), encoding="utf-8")
     print(
-        f"wrote {len(vectors)} algorithms (anycrc==crccheck, reveng-anchored) "
-        f"-> {_OUT}"
+        f"wrote {len(vectors)} algorithms (anycrc==crccheck, reveng-anchored) -> {_OUT}"
     )
 
 

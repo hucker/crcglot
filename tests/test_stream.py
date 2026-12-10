@@ -75,7 +75,9 @@ def test_stream_matches_generic_crc(name: str) -> None:
     actual = _digest(crc_stream(name), [b"123", b"456", b"789"])
 
     # Assert
-    assert actual == expected, f"{name}: stream {actual:#x} != generic_crc {expected:#x}"
+    assert actual == expected, (
+        f"{name}: stream {actual:#x} != generic_crc {expected:#x}"
+    )
 
 
 # ── pure-Python backend forced across the whole catalogue ─────────────────
@@ -166,7 +168,7 @@ class TestSegmentation:
         # Act -- nine single-byte updates, the fully segmented feed.
         stream = self._stream(name, backend)
         for i in range(len(_DATA)):
-            stream.update(_DATA[i:i + 1])
+            stream.update(_DATA[i : i + 1])
         actual = stream.digest()
 
         # Assert
@@ -393,8 +395,12 @@ def test_from_info_and_raw_constructor_agree() -> None:
     by_info = _digest(CrcStream.from_info(algo), [_DATA])
     by_raw = _digest(
         CrcStream(
-            width=algo.width, poly=algo.poly, init=algo.init,
-            refin=algo.refin, refout=algo.refout, xorout=algo.xorout,
+            width=algo.width,
+            poly=algo.poly,
+            init=algo.init,
+            refin=algo.refin,
+            refout=algo.refout,
+            xorout=algo.xorout,
         ),
         [_DATA],
     )
@@ -440,6 +446,10 @@ def test_dirty_xorout_is_masked_to_width() -> None:
     # Act / Assert -- the validated public door rejects the dirty value.
     with pytest.raises(ValueError, match="xorout must be in 0..0xFFFF"):
         CrcStream(
-            width=w, poly=poly, init=init,
-            refin=refin, refout=refout, xorout=xorout,
+            width=w,
+            poly=poly,
+            init=init,
+            refin=refin,
+            refout=refout,
+            xorout=xorout,
         )

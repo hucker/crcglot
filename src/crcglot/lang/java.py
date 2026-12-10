@@ -113,8 +113,7 @@ def _format_table_java(table: list[int], width: int, jtype: str) -> str:
     lines = [f"    private static final {jtype}[] CRC_TABLE = {{"]
     for row in range(0, 256, 8):
         vals = ", ".join(
-            f"0x{table[i]:0{hex_w}X}{suffix}"
-            for i in range(row, min(row + 8, 256))
+            f"0x{table[i]:0{hex_w}X}{suffix}" for i in range(row, min(row + 8, 256))
         )
         lines.append(f"        {vals},")
     lines.append("    };")
@@ -122,7 +121,9 @@ def _format_table_java(table: list[int], width: int, jtype: str) -> str:
 
 
 def _format_slice8_tables_java(
-    tables: list[list[int]], width: int, jtype: str,
+    tables: list[list[int]],
+    width: int,
+    jtype: str,
 ) -> str:
     """Format the 8 slice-by-8 tables as a Java jagged 2D array.
 
@@ -137,8 +138,7 @@ def _format_slice8_tables_java(
         lines.append(f"        {{  // T{t_idx}")
         for row in range(0, 256, 8):
             vals = ", ".join(
-                f"0x{table[i]:0{hex_w}X}{suffix}"
-                for i in range(row, min(row + 8, 256))
+                f"0x{table[i]:0{hex_w}X}{suffix}" for i in range(row, min(row + 8, 256))
             )
             lines.append(f"            {vals},")
         lines.append("        },")
@@ -174,8 +174,7 @@ def _update_loop_java(w: int, poly: int, refin: bool, table: bool) -> list[str]:
         # only widths 32 (int) and 64 (long) wrap natively -- everything
         # narrower accumulates overflow bits without an explicit mask.
         left = (
-            f"((crc << 8) & {_java_hex((1 << w) - 1, w)})" if w < 32
-            else "(crc << 8)"
+            f"((crc << 8) & {_java_hex((1 << w) - 1, w)})" if w < 32 else "(crc << 8)"
         )
         return [
             "        for (byte b : data) {",
@@ -462,8 +461,12 @@ def generate_java(
     if algo is None:
         return None
     return generate_java_from_entry(
-        name, algo, symbol=symbol, variant=variant,
-        comment_style=comment_style, naming=naming,
+        name,
+        algo,
+        symbol=symbol,
+        variant=variant,
+        comment_style=comment_style,
+        naming=naming,
     )
 
 
@@ -537,13 +540,27 @@ def generate_java_from_entry(
     )
     style = comment_style_for("java", comment_style)
     provenance = build_prov(
-        algo_source=algo.source, algorithm=name, target="java",
-        variant=resolved, comment=comment_style, symbol=base, naming=naming,
+        algo_source=algo.source,
+        algorithm=name,
+        target="java",
+        variant=resolved,
+        comment=comment_style,
+        symbol=base,
+        naming=naming,
     )
     meta = AlgoMeta(
-        name=name, desc=desc, width=w, poly=poly, init=algo.init, refin=refin,
-        refout=refout, xorout=xorout, check=check, variant=variant,
-        provenance=provenance, custom=algo.source == "custom",
+        name=name,
+        desc=desc,
+        width=w,
+        poly=poly,
+        init=algo.init,
+        refin=refin,
+        refout=refout,
+        xorout=xorout,
+        check=check,
+        variant=variant,
+        provenance=provenance,
+        custom=algo.source == "custom",
     )
     goldens = goldens_for(algo)
     usage = UsageExample(
@@ -558,13 +575,15 @@ def generate_java_from_entry(
         caveats=unsigned_note if signed32 else (),
     )
     docs = standard_doc_blocks(
-        names, state_type=jtype,
+        names,
+        state_type=jtype,
         data_params=(DocParam("data", "the message bytes."),),
         selftest_returns="true",
-        refin=refin, refout=refout, xorout=xorout,
+        refin=refin,
+        refout=refout,
+        xorout=xorout,
         extra_notes=(
-            {"finalize": unsigned_note, "oneshot": unsigned_note}
-            if signed32 else None
+            {"finalize": unsigned_note, "oneshot": unsigned_note} if signed32 else None
         ),
         independent_refs=goldens is not None,
     )
@@ -635,9 +654,7 @@ def generate_java_from_entry(
     lines.append("")
 
     # ----- self-test -----
-    lines.extend(
-        _self_test_java(names, check, w, jtype, style, docs, goldens)
-    )
+    lines.extend(_self_test_java(names, check, w, jtype, style, docs, goldens))
 
     lines.append(f"}}")
 

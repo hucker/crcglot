@@ -80,7 +80,8 @@ class TestTwoOracleProvenance:
         # regression worth surfacing.
         proc = subprocess.run(
             [sys.executable, "-c", _REGEN_CHILD, str(_GEN)],
-            capture_output=True, text=True,
+            capture_output=True,
+            text=True,
         )
         assert proc.returncode == 0, (
             f"regeneration aborted (oracle disagreement or reveng-anchor "
@@ -124,9 +125,7 @@ class TestTwoOracleProvenance:
         # keeps the result in-domain and guarantees a difference.
         gv = _load_gen_vectors()
         original = gv._crccheck_calc
-        monkeypatch.setattr(
-            gv, "_crccheck_calc", lambda a, data: original(a, data) ^ 1
-        )
+        monkeypatch.setattr(gv, "_crccheck_calc", lambda a, data: original(a, data) ^ 1)
 
         # Act / Assert -- the very first algorithm must abort the regeneration.
         with pytest.raises(ValueError, match="ORACLE DISAGREEMENT"):

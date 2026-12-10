@@ -43,7 +43,14 @@ from crcglot.comments import styles_for_language
 
 
 _CUSTOM_KV_KEYS = {
-    "width", "poly", "init", "refin", "refout", "xorout", "name", "desc",
+    "width",
+    "poly",
+    "init",
+    "refin",
+    "refout",
+    "xorout",
+    "name",
+    "desc",
 }
 
 
@@ -88,7 +95,9 @@ def _parse_kv_tokens(tokens: list[str]) -> tuple[dict[str, str], list[str]]:
     kv: dict[str, str] = {}
     bare: list[str] = []
     for tok in tokens:
-        if "=" in tok and tok.split("=", 1)[0] in (_CUSTOM_KV_KEYS | {"file", "symbol"}):
+        if "=" in tok and tok.split("=", 1)[0] in (
+            _CUSTOM_KV_KEYS | {"file", "symbol"}
+        ):
             k, v = tok.split("=", 1)
             kv[k] = v
         else:
@@ -99,6 +108,7 @@ def _parse_kv_tokens(tokens: list[str]) -> tuple[dict[str, str], list[str]]:
 def _cmd_list(args: argparse.Namespace) -> int:
     """Print catalogue entries; optional glob filter."""
     import fnmatch
+
     pat = args.glob or "*"
     names = sorted(n for n in ALGORITHMS if fnmatch.fnmatch(n, pat))
     if not names:
@@ -112,22 +122,24 @@ def _cmd_list(args: argparse.Namespace) -> int:
         for n in names:
             algo = ALGORITHMS[n]
             hex_w = (algo.width + 3) // 4
-            payload["algorithms"].append({
-                "name": n,
-                "width": algo.width,
-                "poly": algo.poly,
-                "poly_hex": f"0x{algo.poly:0{hex_w}X}",
-                "init": algo.init,
-                "init_hex": f"0x{algo.init:0{hex_w}X}",
-                "refin": algo.refin,
-                "refout": algo.refout,
-                "xorout": algo.xorout,
-                "xorout_hex": f"0x{algo.xorout:0{hex_w}X}",
-                "check": algo.check,
-                "check_hex": f"0x{algo.check:0{hex_w}X}",
-                "desc": algo.desc,
-                "source": algo.source,
-            })
+            payload["algorithms"].append(
+                {
+                    "name": n,
+                    "width": algo.width,
+                    "poly": algo.poly,
+                    "poly_hex": f"0x{algo.poly:0{hex_w}X}",
+                    "init": algo.init,
+                    "init_hex": f"0x{algo.init:0{hex_w}X}",
+                    "refin": algo.refin,
+                    "refout": algo.refout,
+                    "xorout": algo.xorout,
+                    "xorout_hex": f"0x{algo.xorout:0{hex_w}X}",
+                    "check": algo.check,
+                    "check_hex": f"0x{algo.check:0{hex_w}X}",
+                    "desc": algo.desc,
+                    "source": algo.source,
+                }
+            )
         print(json.dumps(payload, indent=2))
         return 0
     for n in names:
@@ -249,9 +261,7 @@ def _format_trailer_lines(hint: object) -> list[str]:
     """Render a ``TrailerResult``'s candidates as ``key=value`` lines."""
     lines = []
     for m in hint.candidates:  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]
-        trunc = (
-            f"  truncated_to={m.truncated_to}B" if m.truncated_to else ""
-        )
+        trunc = f"  truncated_to={m.truncated_to}B" if m.truncated_to else ""
         lines.append(
             f"{m.name}  kind={m.info.kind}  width={m.info.width}"
             f"  endianness={m.endianness}{trunc}"
@@ -296,8 +306,11 @@ def _cmd_identify(args: argparse.Namespace) -> int:
     from crcglot import identify_trailer  # local import to avoid cycles
 
     result = identify_trailer(
-        packets, mode=mode, encoding=args.encoding,
-        endian=args.endian, trailers=args.trailers,
+        packets,
+        mode=mode,
+        encoding=args.encoding,
+        endian=args.endian,
+        trailers=args.trailers,
     )
     if not result.matched:
         print("No trailer match.", file=sys.stderr)
@@ -362,6 +375,7 @@ def _cmd_detect(args: argparse.Namespace) -> int:
         return 1
 
     from crcglot import FormatMatch, HexFormat, TextFormat  # here to avoid cycles
+
     for m in result.candidates:
         # ``form`` (the representation: binary / hex / text / json) leads every
         # line; the per-shape detail follows.
@@ -392,8 +406,10 @@ def _cmd_detect(args: argparse.Namespace) -> int:
 
 def _custom_tokens(c) -> str:
     """Render an AlgorithmInfo's parameters as ``--custom``-ready tokens."""
+
     def b(v: bool) -> str:
         return "true" if v else "false"
+
     return (
         f"width={c.width} poly=0x{c.poly:X} init=0x{c.init:X} "
         f"refin={b(c.refin)} refout={b(c.refout)} xorout=0x{c.xorout:X}"
@@ -436,13 +452,19 @@ def _cmd_reverse(args: argparse.Namespace) -> int:
     from crcglot import reverse_packets
 
     result = reverse_packets(
-        frames, crc_bytes=args.crc_bytes, crc_byte_order=args.byte_order,
-        encoding=args.encoding, std_algo_only=True,
+        frames,
+        crc_bytes=args.crc_bytes,
+        crc_byte_order=args.byte_order,
+        encoding=args.encoding,
+        std_algo_only=True,
     )
     if not result and not args.std_only:
         result = reverse_packets(
-            frames, crc_bytes=args.crc_bytes, crc_byte_order=args.byte_order,
-            encoding=args.encoding, std_algo_only=False,
+            frames,
+            crc_bytes=args.crc_bytes,
+            crc_byte_order=args.byte_order,
+            encoding=args.encoding,
+            std_algo_only=False,
         )
 
     if not result:
@@ -502,8 +524,9 @@ def _cmd_verify(args: argparse.Namespace) -> int:
     all_valid = True
     for pkt in packets:
         try:
-            r = verify(pkt, args.algorithm, endianness=endianness,
-                       encoding=args.encoding)
+            r = verify(
+                pkt, args.algorithm, endianness=endianness, encoding=args.encoding
+            )
         except ValueError as e:
             print(f"Error: {e}", file=sys.stderr)
             return 2
@@ -654,12 +677,14 @@ def _cmd_codegen(args: argparse.Namespace, lang: str) -> int:
     # the expert overrides (--table/--slice8) all pick the same single
     # axis, so more than one is ambiguous.
     chosen = [
-        flag for flag, on in (
+        flag
+        for flag, on in (
             ("--small", args.small),
             ("--fast", args.fast),
             ("--table", args.table),
             ("--slice8", args.slice8),
-        ) if on
+        )
+        if on
     ]
     if len(chosen) > 1:
         print(
@@ -690,7 +715,8 @@ def _cmd_codegen(args: argparse.Namespace, lang: str) -> int:
     # `name=` and `file=` both name the output (the one naming knob); `file=`
     # additionally writes to disk.  They therefore can't disagree.
     if (
-        file_stem is not None and name_override is not None
+        file_stem is not None
+        and name_override is not None
         and file_stem != name_override
     ):
         print(
@@ -715,7 +741,8 @@ def _cmd_codegen(args: argparse.Namespace, lang: str) -> int:
         variant_arg = "table"
         note = (
             "Note: --slice8 is slower than --table in CPython (measured 0.79x); "
-            "using --table instead." if lang == "python"
+            "using --table instead."
+            if lang == "python"
             else f"Note: --slice8 is not implemented for {lang}; using --table instead."
         )
     elif args.slice8:
@@ -764,8 +791,13 @@ def _cmd_codegen(args: argparse.Namespace, lang: str) -> int:
         # the same message as the Python API.
         try:
             gen_custom = custom_algorithm(
-                width=width, poly=poly, init=init, refin=refin, refout=refout,
-                xorout=xorout, desc=kv.get("desc", ""),
+                width=width,
+                poly=poly,
+                init=init,
+                refin=refin,
+                refout=refout,
+                xorout=xorout,
+                desc=kv.get("desc", ""),
             )
         except ValueError as e:
             print(f"Error: custom CRC param: {e}", file=sys.stderr)
@@ -861,7 +893,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_list = subs.add_parser("list", help="List catalogue algorithms")
     p_list.add_argument("glob", nargs="?", help="Optional glob filter (e.g. 'crc16-*')")
     p_list.add_argument(
-        "--json", action="store_true",
+        "--json",
+        action="store_true",
         help="Emit machine-readable JSON with full parameters per algorithm",
     )
 
@@ -876,7 +909,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_vectors.add_argument("name", help="Algorithm name (e.g. crc32)")
     p_vectors.add_argument(
-        "--json", action="store_true",
+        "--json",
+        action="store_true",
         help="Emit machine-readable JSON with each input's bytes and expected CRC",
     )
 
@@ -886,19 +920,24 @@ def build_parser() -> argparse.ArgumentParser:
         help="Identify which catalogue CRC matches a packet",
     )
     p_detect.add_argument(
-        "inputs", nargs="*",
+        "inputs",
+        nargs="*",
         help="Binary packet files (or '-' for stdin); ignored with --text/--hex",
     )
     p_detect.add_argument(
-        "--text", metavar="TEXT",
+        "--text",
+        metavar="TEXT",
         help="Text packet (inline string, or '-' to read lines from stdin)",
     )
     p_detect.add_argument(
-        "--hex", metavar="HEX",
+        "--hex",
+        metavar="HEX",
         help="Binary packet supplied as a hex string",
     )
     p_detect.add_argument(
-        "--match", choices=["first", "all", "set"], default="first",
+        "--match",
+        choices=["first", "all", "set"],
+        default="first",
         help=(
             "first (default): early-stop on first hit; "
             "all: forensic, every consistent candidate; "
@@ -906,59 +945,72 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     p_detect.add_argument(
-        "--algorithms", metavar="GLOB",
+        "--algorithms",
+        metavar="GLOB",
         help="fnmatch glob to narrow the scan (e.g. 'crc16-*')",
     )
     p_detect.add_argument(
-        "--form", metavar="GLOB",
+        "--form",
+        metavar="GLOB",
         help="fnmatch glob over named payload forms -- recognise a CRC wrapped "
-             "in a text/JSON frame, e.g. a crclink frame 'crclink' (default: "
-             "try all forms)",
+        "in a text/JSON frame, e.g. a crclink frame 'crclink' (default: "
+        "try all forms)",
     )
     p_detect.add_argument(
-        "--width", type=int, metavar="BITS",
+        "--width",
+        type=int,
+        metavar="BITS",
         help="restrict the scan to algorithms of this CRC bit width (e.g. 16)",
     )
     p_detect.add_argument(
-        "--encoding", default="utf-8",
+        "--encoding",
+        default="utf-8",
         help="Encoding for text-mode data portion (default: utf-8)",
     )
 
     # crcglot reverse [packet.bin ...] [--text TEXT|--hex FRAME ...]
     p_rev = subs.add_parser(
         "reverse",
-        help="Recover the parameters of an unknown / custom CRC from "
-             "captured packets",
+        help="Recover the parameters of an unknown / custom CRC from captured packets",
     )
     p_rev.add_argument(
-        "inputs", nargs="*",
-        help="Binary packet files (or '-' for stdin); ignored with "
-             "--text/--hex",
+        "inputs",
+        nargs="*",
+        help="Binary packet files (or '-' for stdin); ignored with --text/--hex",
     )
     p_rev.add_argument(
-        "--text", metavar="TEXT",
-        help="Text packets ('data <sep> hex'; '-' reads one per line "
-             "on stdin)",
+        "--text",
+        metavar="TEXT",
+        help="Text packets ('data <sep> hex'; '-' reads one per line on stdin)",
     )
     p_rev.add_argument(
-        "--hex", metavar="FRAME", action="append",
+        "--hex",
+        metavar="FRAME",
+        action="append",
         help="Hex-encoded binary frame; repeat the flag for several frames",
     )
     p_rev.add_argument(
-        "--crc-bytes", type=int, default=None, metavar="N",
+        "--crc-bytes",
+        type=int,
+        default=None,
+        metavar="N",
         help="Trailing CRC field size in bytes (default: auto-detect)",
     )
     p_rev.add_argument(
-        "--byte-order", choices=["big", "little", "both"], default="both",
+        "--byte-order",
+        choices=["big", "little", "both"],
+        default="both",
         help="Byte order of the CRC field (default: both)",
     )
     p_rev.add_argument(
-        "--std-only", action="store_true",
+        "--std-only",
+        action="store_true",
         help="Only match catalogue algorithms; skip the automatic "
-             "escalation to algebraic recovery of a custom polynomial",
+        "escalation to algebraic recovery of a custom polynomial",
     )
     p_rev.add_argument(
-        "--encoding", default="utf-8",
+        "--encoding",
+        default="utf-8",
         help="Encoding for text-mode data portion (default: utf-8)",
     )
 
@@ -966,30 +1018,37 @@ def build_parser() -> argparse.ArgumentParser:
     p_cksum = subs.add_parser(
         "identify",
         help="Identify a non-CRC trailing field in a packet -- checksum or "
-             "digest (heads-up; no code gen)",
+        "digest (heads-up; no code gen)",
     )
     p_cksum.add_argument(
-        "inputs", nargs="*",
+        "inputs",
+        nargs="*",
         help="Binary packet files (or '-' for stdin); ignored with --text/--hex",
     )
     p_cksum.add_argument(
-        "--text", metavar="TEXT",
+        "--text",
+        metavar="TEXT",
         help="Text packet ('data <sep> hex', or '-' for stdin)",
     )
     p_cksum.add_argument(
-        "--hex", metavar="HEX", help="Binary packet supplied as a hex string",
+        "--hex",
+        metavar="HEX",
+        help="Binary packet supplied as a hex string",
     )
     p_cksum.add_argument(
-        "--endian", choices=["big", "little", "both"], default="both",
-        help="Byte order of the trailing field for 16/32-bit checksums "
-             "(default: both)",
+        "--endian",
+        choices=["big", "little", "both"],
+        default="both",
+        help="Byte order of the trailing field for 16/32-bit checksums (default: both)",
     )
     p_cksum.add_argument(
-        "--trailers", metavar="GLOB",
+        "--trailers",
+        metavar="GLOB",
         help="fnmatch glob to narrow the candidates (e.g. 'fletcher*', 'sha*')",
     )
     p_cksum.add_argument(
-        "--encoding", default="utf-8",
+        "--encoding",
+        default="utf-8",
         help="Encoding for text-mode data portion (default: utf-8)",
     )
 
@@ -1000,35 +1059,43 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_encode.add_argument("algorithm", help="Catalogue name (e.g. crc32)")
     p_encode.add_argument(
-        "data", nargs="?",
+        "data",
+        nargs="?",
         help="Text data (text mode); omit when --binary reads stdin as bytes",
     )
     p_encode.add_argument(
-        "--binary", action="store_true",
+        "--binary",
+        action="store_true",
         help="Binary mode: read stdin as bytes, write packet bytes to stdout",
     )
     p_encode.add_argument(
-        "--little", action="store_true",
+        "--little",
+        action="store_true",
         help="Little-endian CRC byte order (default: big)",
     )
     p_encode.add_argument(
-        "--sep", default=" ",
+        "--sep",
+        default=" ",
         help="Text separator between data and hex (default: single space)",
     )
     p_encode.add_argument(
-        "--leader", default="",
+        "--leader",
+        default="",
         help="Text hex leader: '', '0x', or '0X' (default: '')",
     )
     p_encode.add_argument(
-        "--upper", action="store_true",
+        "--upper",
+        action="store_true",
         help="Uppercase hex digits",
     )
     p_encode.add_argument(
-        "--fmt", default="{data}{sep}{leader}{crc}",
+        "--fmt",
+        default="{data}{sep}{leader}{crc}",
         help="str.format template (tokens: {data} {sep} {leader} {crc})",
     )
     p_encode.add_argument(
-        "--encoding", default="utf-8",
+        "--encoding",
+        default="utf-8",
         help="Encoding for text-mode data (default: utf-8)",
     )
 
@@ -1039,23 +1106,28 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_ver.add_argument("algorithm", help="Catalogue name (e.g. crc32)")
     p_ver.add_argument(
-        "inputs", nargs="*",
-        help="Binary packet files (or '-' for stdin); ignored with "
-             "--text/--hex",
+        "inputs",
+        nargs="*",
+        help="Binary packet files (or '-' for stdin); ignored with --text/--hex",
     )
     p_ver.add_argument(
-        "--text", metavar="TEXT",
+        "--text",
+        metavar="TEXT",
         help="Text packet ('data <sep> hex', or '-' for stdin)",
     )
     p_ver.add_argument(
-        "--hex", metavar="HEX", help="Binary packet supplied as a hex string",
+        "--hex",
+        metavar="HEX",
+        help="Binary packet supplied as a hex string",
     )
     p_ver.add_argument(
-        "--little", action="store_true",
+        "--little",
+        action="store_true",
         help="Little-endian CRC field byte order (default: big)",
     )
     p_ver.add_argument(
-        "--encoding", default="utf-8",
+        "--encoding",
+        default="utf-8",
         help="Encoding for text-mode data portion (default: utf-8)",
     )
 
@@ -1066,24 +1138,32 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_compute.add_argument("algorithm", help="Catalogue name (e.g. crc32)")
     p_compute.add_argument(
-        "data", nargs="?",
+        "data",
+        nargs="?",
         help="Text data (text mode); omit when --binary reads stdin as bytes",
     )
     p_compute.add_argument(
-        "--binary", action="store_true",
+        "--binary",
+        action="store_true",
         help="Binary mode: read stdin as bytes instead of taking a text argument",
     )
     fmt_group = p_compute.add_mutually_exclusive_group()
     fmt_group.add_argument(
-        "--hex", dest="hex", action="store_true", default=True,
+        "--hex",
+        dest="hex",
+        action="store_true",
+        default=True,
         help="Print as 0x-prefixed hex (default)",
     )
     fmt_group.add_argument(
-        "--dec", dest="hex", action="store_false",
+        "--dec",
+        dest="hex",
+        action="store_false",
         help="Print as decimal integer",
     )
     p_compute.add_argument(
-        "--encoding", default="utf-8",
+        "--encoding",
+        default="utf-8",
         help="Encoding for text-mode data (default: utf-8)",
     )
 
@@ -1107,11 +1187,13 @@ def build_parser() -> argparse.ArgumentParser:
         # Intent front door (pick one): --small / --fast.  crcglot maps
         # them to the right implementation for the language and width.
         p.add_argument(
-            "--small", action="store_true",
+            "--small",
+            action="store_true",
             help="Smallest code, no lookup table (bit-by-bit).",
         )
         p.add_argument(
-            "--fast", action="store_true",
+            "--fast",
+            action="store_true",
             help=(
                 "Fastest implementation the target supports "
                 "(slice-by-8 for width 32/64, else table-driven). "
@@ -1121,18 +1203,21 @@ def build_parser() -> argparse.ArgumentParser:
         # Expert overrides: name the exact implementation.  Most users
         # want --small / --fast instead.
         p.add_argument(
-            "--table", action="store_true",
+            "--table",
+            action="store_true",
             help="Expert: 256-entry lookup table (the middle size point).",
         )
         p.add_argument(
-            "--slice8", action="store_true",
+            "--slice8",
+            action="store_true",
             help=(
                 "Expert: slice-by-8 (8 tables). Width 32/64, compiled "
                 "targets only; python / unsupported fall back to --table."
             ),
         )
         p.add_argument(
-            "--custom", action="store_true",
+            "--custom",
+            action="store_true",
             help=(
                 "Use raw Rocksoft/Williams parameters instead of a "
                 "catalogue lookup. Required follow-up tokens: "
@@ -1144,7 +1229,9 @@ def build_parser() -> argparse.ArgumentParser:
         # own `languages`, so argparse rejects e.g. `rust --comment=doxygen`
         # up front with the right options, no hardcoded matrix here.
         p.add_argument(
-            "--comment", choices=styles_for_language(lang), default="plain",
+            "--comment",
+            choices=styles_for_language(lang),
+            default="plain",
             metavar="STYLE",
             help=(
                 "Comment / documentation style for the generated code. "
@@ -1180,7 +1267,8 @@ def build_parser() -> argparse.ArgumentParser:
             ),
         )
         p.add_argument(
-            "tokens", nargs="*",
+            "tokens",
+            nargs="*",
             help=(
                 "Algorithm name (catalogue path) OR width=N poly=X ... "
                 "(with --custom).  Plus optional file=STEM and symbol=NAME."

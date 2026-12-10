@@ -142,8 +142,12 @@ def generate_vhdl(
     if algo is None:
         return None
     return generate_vhdl_from_entry(
-        name, algo, symbol=symbol, variant=variant,
-        comment_style=comment_style, naming=naming,
+        name,
+        algo,
+        symbol=symbol,
+        variant=variant,
+        comment_style=comment_style,
+        naming=naming,
     )
 
 
@@ -202,13 +206,27 @@ def generate_vhdl_from_entry(
 
     style = comment_style_for("vhdl", comment_style)
     provenance = build_prov(
-        algo_source=algo.source, algorithm=name, target="vhdl",
-        variant=resolved, comment=comment_style, symbol=base, naming=naming,
+        algo_source=algo.source,
+        algorithm=name,
+        target="vhdl",
+        variant=resolved,
+        comment=comment_style,
+        symbol=base,
+        naming=naming,
     )
     meta = AlgoMeta(
-        name=name, desc=desc, width=w, poly=poly, init=init, refin=refin,
-        refout=refout, xorout=xorout, check=check, variant=variant,
-        provenance=provenance, custom=algo.source == "custom",
+        name=name,
+        desc=desc,
+        width=w,
+        poly=poly,
+        init=init,
+        refin=refin,
+        refout=refout,
+        xorout=xorout,
+        check=check,
+        variant=variant,
+        provenance=provenance,
+        custom=algo.source == "custom",
     )
     goldens = goldens_for(algo)
     usage = UsageExample(
@@ -221,23 +239,25 @@ def generate_vhdl_from_entry(
         selftest=f"{names['self_test']}",
         selftest_returns="returns true on success",
         caveats=(
-            "Input vectors are packed bytes; the length must be a multiple "
-            "of 8 bits.",
+            "Input vectors are packed bytes; the length must be a multiple of 8 bits.",
             "Simulator reference (verified under ghdl), not a drop-in "
             "synthesizable RTL core.",
         ),
     )
     data_params = (
         DocParam(
-            "data", "the message as a packed std_logic_vector "
-            "(length a multiple of 8).",
+            "data",
+            "the message as a packed std_logic_vector (length a multiple of 8).",
         ),
     )
     docs = standard_doc_blocks(
-        names, state_type=f"{w}-bit std_logic_vector",
+        names,
+        state_type=f"{w}-bit std_logic_vector",
         data_params=data_params,
         selftest_returns="true",
-        refin=refin, refout=refout, xorout=xorout,
+        refin=refin,
+        refout=refout,
+        xorout=xorout,
         selftest_inputs_note=HDL_SELFTEST_INPUTS_NOTE,
         independent_refs=goldens is not None,
     )
@@ -305,8 +325,7 @@ def generate_vhdl_from_entry(
         f"        constant n: natural := data'length / 8;",
         f"    begin",
         f"        for i in 0 to n - 1 loop",
-        f"            byte := unsigned("
-        f"d((n - i)*8 - 1 downto (n - i - 1)*8));",
+        f"            byte := unsigned(d((n - i)*8 - 1 downto (n - i - 1)*8));",
     ]
     if refin and w < 8:
         # Sub-byte reflected: bit-by-bit, LSB first.  resize(byte, w) would
@@ -388,8 +407,7 @@ def generate_vhdl_from_entry(
         ]
     if xorout:
         finalize_lines.append(
-            f"        return std_logic_vector(crc xor "
-            f"{_vhdl_lit(xorout, w)});"
+            f"        return std_logic_vector(crc xor {_vhdl_lit(xorout, w)});"
         )
     else:
         finalize_lines.append(f"        return std_logic_vector(crc);")

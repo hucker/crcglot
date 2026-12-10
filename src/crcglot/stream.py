@@ -105,13 +105,28 @@ class _PyBackend:
     """
 
     __slots__ = (
-        "_width", "_poly", "_init", "_refin", "_refout", "_xorout",
-        "_ref_poly", "_init_state", "_mask", "_msb", "_shift", "_state",
+        "_width",
+        "_poly",
+        "_init",
+        "_refin",
+        "_refout",
+        "_xorout",
+        "_ref_poly",
+        "_init_state",
+        "_mask",
+        "_msb",
+        "_shift",
+        "_state",
     )
 
     def __init__(
-        self, width: int, poly: int, init: int,
-        refin: bool, refout: bool, xorout: int,
+        self,
+        width: int,
+        poly: int,
+        init: int,
+        refin: bool,
+        refout: bool,
+        xorout: int,
     ) -> None:
         self._width = width
         self._poly = poly
@@ -167,16 +182,24 @@ class _PyBackend:
 
     def copy(self) -> _PyBackend:
         clone = _PyBackend(
-            self._width, self._poly, self._init,
-            self._refin, self._refout, self._xorout,
+            self._width,
+            self._poly,
+            self._init,
+            self._refin,
+            self._refout,
+            self._xorout,
         )
         clone._state = self._state
         return clone
 
 
 def _make_backend(
-    width: int, poly: int, init: int,
-    refin: bool, refout: bool, xorout: int,
+    width: int,
+    poly: int,
+    init: int,
+    refin: bool,
+    refout: bool,
+    xorout: int,
 ) -> _Backend:
     """Pick the fastest applicable streaming backend for these parameters."""
     params = (width, poly, init, refin, refout, xorout)
@@ -187,8 +210,12 @@ def _make_backend(
     # to the pure-Python backend, which handles any width (bit-identical).
     if _CCrcStream is not None and 8 <= width <= 64:
         return _CCrcStream(
-            width=width, poly=poly, init=init,
-            refin=refin, refout=refout, xorout=xorout,
+            width=width,
+            poly=poly,
+            init=init,
+            refin=refin,
+            refout=refout,
+            xorout=xorout,
         )
     return _PyBackend(width, poly, init, refin, refout, xorout)
 
@@ -267,8 +294,12 @@ class CrcStream:
             >>> CrcStream.from_crc(spec).update(b"123456789")
         """
         return cls(
-            width=crc.width, poly=crc.poly, init=crc.init,
-            refin=crc.refin, refout=crc.refout, xorout=crc.xorout,
+            width=crc.width,
+            poly=crc.poly,
+            init=crc.init,
+            refin=crc.refin,
+            refout=crc.refout,
+            xorout=crc.xorout,
         )
 
     @classmethod

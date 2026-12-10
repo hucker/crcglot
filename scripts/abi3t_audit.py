@@ -78,7 +78,10 @@ def main(argv: list[str]) -> int:
             remaining.append((name, other, mismatches))
     if remaining:
         for name, other, mismatches in remaining:
-            print(f"abi3t_audit: {name}: non-abi3 symbols {other}, version mismatches {mismatches}", file=sys.stderr)
+            print(
+                f"abi3t_audit: {name}: non-abi3 symbols {other}, version mismatches {mismatches}",
+                file=sys.stderr,
+            )
         return 1
     print("abi3t_audit: audit passed apart from the tolerated PEP 793 export")
     return 0

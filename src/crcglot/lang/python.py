@@ -197,8 +197,12 @@ def generate_python(
     if algo is None:
         return None
     return generate_python_from_entry(
-        name, algo, symbol=symbol, variant=variant,
-        comment_style=comment_style, naming=naming,
+        name,
+        algo,
+        symbol=symbol,
+        variant=variant,
+        comment_style=comment_style,
+        naming=naming,
     )
 
 
@@ -259,13 +263,27 @@ def generate_python_from_entry(
 
     style = comment_style_for("python", comment_style)
     provenance = build_prov(
-        algo_source=algo.source, algorithm=name, target="python",
-        variant=resolved, comment=comment_style, symbol=base, naming=naming,
+        algo_source=algo.source,
+        algorithm=name,
+        target="python",
+        variant=resolved,
+        comment=comment_style,
+        symbol=base,
+        naming=naming,
     )
     meta = AlgoMeta(
-        name=name, desc=desc, width=w, poly=poly, init=init, refin=refin,
-        refout=refout, xorout=xorout, check=check, variant=variant,
-        provenance=provenance, custom=algo.source == "custom",
+        name=name,
+        desc=desc,
+        width=w,
+        poly=poly,
+        init=init,
+        refin=refin,
+        refout=refout,
+        xorout=xorout,
+        check=check,
+        variant=variant,
+        provenance=provenance,
+        custom=algo.source == "custom",
     )
     goldens = goldens_for(algo)
     usage = UsageExample(
@@ -279,10 +297,13 @@ def generate_python_from_entry(
         selftest_returns="returns True on success",
     )
     docs = standard_doc_blocks(
-        names, state_type="int",
+        names,
+        state_type="int",
         data_params=(DocParam("data", "the message bytes (a bytes-like object)."),),
         selftest_returns="True",
-        refin=refin, refout=refout, xorout=xorout,
+        refin=refin,
+        refout=refout,
+        xorout=xorout,
         independent_refs=goldens is not None,
     )
 

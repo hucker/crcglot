@@ -173,9 +173,7 @@ def _check_input_bytes_cs() -> str:
     reveng check string -- the bytes are constant and self-evidently the
     ASCII digits 1-9.
     """
-    return "new byte[] { " + ", ".join(
-        _cs_byte_lit(ord(c)) for c in "123456789"
-    ) + " }"
+    return "new byte[] { " + ", ".join(_cs_byte_lit(ord(c)) for c in "123456789") + " }"
 
 
 def _format_table_csharp(table: list[int], width: int, cstype: str) -> str:
@@ -185,8 +183,7 @@ def _format_table_csharp(table: list[int], width: int, cstype: str) -> str:
     lines = [f"    private static readonly {cstype}[] _crcTable = new {cstype}[] {{"]
     for row in range(0, 256, 8):
         vals = ", ".join(
-            f"0x{table[i]:0{hex_w}X}{suffix}"
-            for i in range(row, min(row + 8, 256))
+            f"0x{table[i]:0{hex_w}X}{suffix}" for i in range(row, min(row + 8, 256))
         )
         lines.append(f"        {vals},")
     lines.append("    };")
@@ -194,7 +191,9 @@ def _format_table_csharp(table: list[int], width: int, cstype: str) -> str:
 
 
 def _format_slice8_tables_csharp(
-    tables: list[list[int]], width: int, cstype: str,
+    tables: list[list[int]],
+    width: int,
+    cstype: str,
 ) -> str:
     """Format the 8 slice-by-8 tables as a C# 2D ``private static readonly``
     array.  Uses a multi-dimensional array (``[,]``) rather than a jagged
@@ -204,15 +203,13 @@ def _format_slice8_tables_csharp(
     hex_w = (width + 3) // 4
     suffix = "u" if width <= 32 and width > 16 else ("UL" if width > 32 else "")
     lines = [
-        f"    private static readonly {cstype}[,] _crcSliceTables "
-        f"= new {cstype}[,] {{",
+        f"    private static readonly {cstype}[,] _crcSliceTables = new {cstype}[,] {{",
     ]
     for t_idx, table in enumerate(tables):
         lines.append(f"        {{  // T{t_idx}")
         for row in range(0, 256, 8):
             vals = ", ".join(
-                f"0x{table[i]:0{hex_w}X}{suffix}"
-                for i in range(row, min(row + 8, 256))
+                f"0x{table[i]:0{hex_w}X}{suffix}" for i in range(row, min(row + 8, 256))
             )
             lines.append(f"            {vals},")
         lines.append(f"        }},")
@@ -221,7 +218,9 @@ def _format_slice8_tables_csharp(
 
 
 def _update_loop_csharp_slice8(
-    w: int, refin: bool, cstype: str,
+    w: int,
+    refin: bool,
+    cstype: str,
 ) -> list[str]:
     """Emit the per-8-byte slice-by-8 main loop + byte-by-byte tail for C#.
 
@@ -284,8 +283,7 @@ def _update_loop_csharp_slice8(
             "        }",
             "        while (i < data.Length) {",
             "            byte top = (byte)(crc >> 24);",
-            "            crc = _crcSliceTables[0, (byte)(top ^ data[i])]"
-            " ^ (crc << 8);",
+            "            crc = _crcSliceTables[0, (byte)(top ^ data[i])] ^ (crc << 8);",
             "            i++;",
             "        }",
         ]
@@ -312,8 +310,7 @@ def _update_loop_csharp_slice8(
             "            i += 8;",
             "        }",
             "        while (i < data.Length) {",
-            "            crc = _crcSliceTables[0, (byte)(crc ^ data[i])]"
-            " ^ (crc >> 8);",
+            "            crc = _crcSliceTables[0, (byte)(crc ^ data[i])] ^ (crc >> 8);",
             "            i++;",
             "        }",
         ]
@@ -337,15 +334,18 @@ def _update_loop_csharp_slice8(
         "        }",
         "        while (i < data.Length) {",
         "            byte top = (byte)(crc >> 56);",
-        "            crc = _crcSliceTables[0, (byte)(top ^ data[i])]"
-        " ^ (crc << 8);",
+        "            crc = _crcSliceTables[0, (byte)(top ^ data[i])] ^ (crc << 8);",
         "            i++;",
         "        }",
     ]
 
 
 def _update_loop_csharp(
-    w: int, poly: int, refin: bool, cstype: str, table: bool,
+    w: int,
+    poly: int,
+    refin: bool,
+    cstype: str,
+    table: bool,
 ) -> list[str]:
     """Emit the per-byte main-loop lines for the update method."""
     mask = _cs_hex((1 << w) - 1, w)
@@ -396,9 +396,7 @@ def _update_loop_csharp(
             "            }",
             "        }",
         ]
-    shift_left = (
-        f"crc = {_cs_cast(w, 'crc << 1')};" if w <= 16 else "crc <<= 1;"
-    )
+    shift_left = f"crc = {_cs_cast(w, 'crc << 1')};" if w <= 16 else "crc <<= 1;"
     # For widths where ``w - 8`` is >= 32, C# masks shift counts on
     # int down to 5 bits, so ``b << 56`` would compile to ``b << (56 &
     # 0x1F)`` and lose the high bits.  Widen ``b`` to the state type
@@ -517,8 +515,12 @@ def generate_csharp(
     if algo is None:
         return None
     return generate_csharp_from_entry(
-        name, algo, symbol=symbol, variant=variant,
-        comment_style=comment_style, naming=naming,
+        name,
+        algo,
+        symbol=symbol,
+        variant=variant,
+        comment_style=comment_style,
+        naming=naming,
     )
 
 
@@ -586,13 +588,27 @@ def generate_csharp_from_entry(
 
     style = comment_style_for("csharp", comment_style)
     provenance = build_prov(
-        algo_source=algo.source, algorithm=name, target="csharp",
-        variant=resolved, comment=comment_style, symbol=base, naming=naming,
+        algo_source=algo.source,
+        algorithm=name,
+        target="csharp",
+        variant=resolved,
+        comment=comment_style,
+        symbol=base,
+        naming=naming,
     )
     meta = AlgoMeta(
-        name=name, desc=desc, width=w, poly=poly, init=init, refin=refin,
-        refout=refout, xorout=xorout, check=check, variant=variant,
-        provenance=provenance, custom=algo.source == "custom",
+        name=name,
+        desc=desc,
+        width=w,
+        poly=poly,
+        init=init,
+        refin=refin,
+        refout=refout,
+        xorout=xorout,
+        check=check,
+        variant=variant,
+        provenance=provenance,
+        custom=algo.source == "custom",
     )
     goldens = goldens_for(algo)
     usage = UsageExample(
@@ -606,10 +622,13 @@ def generate_csharp_from_entry(
         selftest_returns="returns true on success",
     )
     docs = standard_doc_blocks(
-        names, state_type=cstype,
+        names,
+        state_type=cstype,
         data_params=(DocParam("data", "the message bytes."),),
         selftest_returns="true",
-        refin=refin, refout=refout, xorout=xorout,
+        refin=refin,
+        refout=refout,
+        xorout=xorout,
         independent_refs=goldens is not None,
     )
 
@@ -681,9 +700,7 @@ def generate_csharp_from_entry(
     lines.append("")
 
     # ----- self-test -----
-    lines.extend(
-        _self_test_csharp(names, check, w, cstype, style, docs, goldens)
-    )
+    lines.extend(_self_test_csharp(names, check, w, cstype, style, docs, goldens))
 
     lines.append(f"}}")
     _ = mask  # currently unused at top-level scope; consumed via inline helpers

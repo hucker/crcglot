@@ -58,9 +58,7 @@ _SLICE8_INPUT_LENGTHS = (0, 1, 7, 8, 9, 15, 16, 100)
 
 def _slice8_algos() -> list[str]:
     """Catalogue algorithms eligible for slice-by-8 (width 32 or 64)."""
-    return sorted(
-        n for n, a in ALGORITHMS.items() if a.width in (32, 64)
-    )
+    return sorted(n for n, a in ALGORITHMS.items() if a.width in (32, 64))
 
 
 class TestGenerateGo:
@@ -122,7 +120,7 @@ class TestGenerateGo:
 
     def test_table_emits_table_constant(self):
         # Act
-        code = generate_go("crc32", variant='table')
+        code = generate_go("crc32", variant="table")
 
         # Assert - table variable is fname-prefixed so multiple
         # generated CRCs can coexist in the same Go package without
@@ -134,7 +132,7 @@ class TestGenerateGo:
 
     def test_slice8_emits_eight_tables(self):
         # Act
-        code = generate_go("crc32", variant='slice8')
+        code = generate_go("crc32", variant="slice8")
 
         # Assert
         assert code is not None, "generator returned code"
@@ -149,7 +147,7 @@ class TestGenerateGo:
     def test_slice8_rejects_narrow_widths(self, algo):
         # Act + Assert
         with pytest.raises(ValueError, match="variant=.slice8. requires width"):
-            generate_go(algo, variant='slice8')
+            generate_go(algo, variant="slice8")
 
     @pytest.mark.parametrize("name", sorted(ALGORITHMS.keys()))
     def test_all_catalogue_entries_compile_shape(self, name):
@@ -159,12 +157,8 @@ class TestGenerateGo:
         # Assert - structural only; execution tests verify behaviour
         assert code is not None, f"generate_go({name!r}) returned code"
         names = crc_function_names(_func_name(name), "pascal")
-        assert f"func {names['oneshot']}(" in code, (
-            f"{name}: one-shot function present"
-        )
-        assert f"func {names['self_test']}() bool" in code, (
-            f"{name}: self_test present"
-        )
+        assert f"func {names['oneshot']}(" in code, f"{name}: one-shot function present"
+        assert f"func {names['self_test']}() bool" in code, f"{name}: self_test present"
 
 
 class TestGenerateGoFromEntryRefoutBranch:
@@ -176,9 +170,14 @@ class TestGenerateGoFromEntryRefoutBranch:
     def test_refout_differs_from_refin_emits_reflection(self):
         # Arrange - synthetic entry with refout != refin
         algo = AlgorithmInfo(
-            width=16, poly=0x1021, init=0x0000,
-            refin=False, refout=True, xorout=0x0000,
-            check=0x0000, desc="synthetic refout!=refin probe",
+            width=16,
+            poly=0x1021,
+            init=0x0000,
+            refin=False,
+            refout=True,
+            xorout=0x0000,
+            check=0x0000,
+            desc="synthetic refout!=refin probe",
             source="custom",
         )
 
@@ -186,9 +185,7 @@ class TestGenerateGoFromEntryRefoutBranch:
         code = generate_go_from_entry("synthetic_refout", algo)
 
         # Assert
-        assert "reflect output (refout != refin)" in code, (
-            "reflection comment present"
-        )
+        assert "reflect output (refout != refin)" in code, "reflection comment present"
         assert "var reflected uint16 = 0" in code, "reflection variable declared"
 
 
@@ -242,28 +239,28 @@ class TestGeneratedGoExecutes:
         runner = textwrap.dedent(f"""
             func main() {{
                 expected := {gtype}({hex(expected)})
-                if !{names['self_test']}() {{
+                if !{names["self_test"]}() {{
                     os.Exit(1)
                 }}
                 // split-at-4
-                s := {names['init']}()
-                s = {names['update']}(s, []byte("1234"))
-                s = {names['update']}(s, []byte("56789"))
-                if {names['finalize']}(s) != expected {{
+                s := {names["init"]}()
+                s = {names["update"]}(s, []byte("1234"))
+                s = {names["update"]}(s, []byte("56789"))
+                if {names["finalize"]}(s) != expected {{
                     os.Exit(2)
                 }}
                 // empty-chunk-first
-                s = {names['init']}()
-                s = {names['update']}(s, []byte(""))
-                s = {names['update']}(s, []byte("123456789"))
-                if {names['finalize']}(s) != expected {{
+                s = {names["init"]}()
+                s = {names["update"]}(s, []byte(""))
+                s = {names["update"]}(s, []byte("123456789"))
+                if {names["finalize"]}(s) != expected {{
                     os.Exit(3)
                 }}
                 // empty-chunk-last
-                s = {names['init']}()
-                s = {names['update']}(s, []byte("123456789"))
-                s = {names['update']}(s, []byte(""))
-                if {names['finalize']}(s) != expected {{
+                s = {names["init"]}()
+                s = {names["update"]}(s, []byte("123456789"))
+                s = {names["update"]}(s, []byte(""))
+                if {names["finalize"]}(s) != expected {{
                     os.Exit(4)
                 }}
                 os.Exit(0)
@@ -276,13 +273,13 @@ class TestGeneratedGoExecutes:
         # Act
         result = subprocess.run(
             ["go", "run", str(src_path)],
-            capture_output=True, text=True, timeout=30,
+            capture_output=True,
+            text=True,
+            timeout=30,
         )
 
         # Assert
-        label = _EXIT_CODE_LABEL.get(
-            result.returncode, "(compile or runtime error)"
-        )
+        label = _EXIT_CODE_LABEL.get(result.returncode, "(compile or runtime error)")
         assert result.returncode == 0, (
             f"{name} (variant={variant}): go run exited "
             f"{result.returncode} {label}; stderr={result.stderr!r}"
@@ -312,7 +309,7 @@ class TestGeneratedGoSliceBy8Executes:
         bb_sym = f"{_func_name(name)}_bb"
         s8_sym = f"{_func_name(name)}_s8"
         bb_code = generate_go(name, symbol=bb_sym)
-        s8_code = generate_go(name, variant='slice8', symbol=s8_sym)
+        s8_code = generate_go(name, variant="slice8", symbol=s8_sym)
         assert bb_code is not None, f"generate_go({name!r}) returned None"
         assert s8_code is not None, (
             f"generate_go({name!r}, variant='slice8') returned None"
@@ -360,7 +357,9 @@ class TestGeneratedGoSliceBy8Executes:
         # Act
         result = subprocess.run(
             ["go", "run", str(src_path)],
-            capture_output=True, text=True, timeout=60,
+            capture_output=True,
+            text=True,
+            timeout=60,
         )
 
         # Assert -- exit 0 means slice-by-8 == bit-by-bit at every length;
@@ -456,7 +455,10 @@ def go_batch_results(tmp_path_factory) -> dict[str, str]:
     main_go.write_text(src, encoding="utf-8")
     proc = subprocess.run(
         ["go", "run", str(main_go)],
-        capture_output=True, text=True, timeout=300, cwd=d,
+        capture_output=True,
+        text=True,
+        timeout=300,
+        cwd=d,
     )
     if proc.returncode != 0:
         pytest.fail(
@@ -506,25 +508,31 @@ def test_go_combined_multi_algorithm_compiles_and_runs(tmp_path):
     combined = LANGUAGES["go"].combiner(outputs, None)
     assert combined.count("package crc") == 1, "exactly one package clause"
     src = combined.replace("package crc", 'package main\n\nimport "os"', 1)
-    src += "\n\nfunc main() {\n" + "\n".join(
-        # generate_go(n) has no symbol= override, so the self_test uses the
-        # Go default PascalCase name; the call site must match.
-        f"\tif !{crc_function_names(_func_name(n), 'pascal')['self_test']}() "
-        f"{{ os.Exit({i + 1}) }}"
-        for i, n in enumerate(_MULTI_ALGOS)
-    ) + "\n\tos.Exit(0)\n}\n"
+    src += (
+        "\n\nfunc main() {\n"
+        + "\n".join(
+            # generate_go(n) has no symbol= override, so the self_test uses the
+            # Go default PascalCase name; the call site must match.
+            f"\tif !{crc_function_names(_func_name(n), 'pascal')['self_test']}() "
+            f"{{ os.Exit({i + 1}) }}"
+            for i, n in enumerate(_MULTI_ALGOS)
+        )
+        + "\n\tos.Exit(0)\n}\n"
+    )
     (tmp_path / "main.go").write_text(src, encoding="utf-8")
 
     # Act
     result = subprocess.run(
         ["go", "run", str(tmp_path / "main.go")],
-        capture_output=True, text=True, timeout=60, cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        cwd=tmp_path,
     )
 
     # Assert -- 0 means every bundled algorithm's self_test passed.
     assert result.returncode == 0, (
-        f"combined package failed (rc {result.returncode}); "
-        f"stderr={result.stderr!r}"
+        f"combined package failed (rc {result.returncode}); stderr={result.stderr!r}"
     )
 
 
@@ -574,12 +582,13 @@ def go_asymmetric_results(asymmetric_oracle_cases, tmp_path_factory) -> dict[str
     main_go.write_text(src, encoding="utf-8")
     proc = subprocess.run(
         ["go", "run", str(main_go)],
-        capture_output=True, text=True, timeout=300, cwd=d,
+        capture_output=True,
+        text=True,
+        timeout=300,
+        cwd=d,
     )
     if proc.returncode != 0:
-        pytest.fail(
-            "asymmetric custom Go failed to build/run:\n" + proc.stderr[:3000]
-        )
+        pytest.fail("asymmetric custom Go failed to build/run:\n" + proc.stderr[:3000])
     results: dict[str, str] = {}
     for line in proc.stdout.splitlines():
         key, _, res = line.strip().rpartition(" ")

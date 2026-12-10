@@ -43,6 +43,7 @@ if TYPE_CHECKING:
 else:
     try:
         from crcglot import _c
+
         HAS_C_EXTENSION = True
     except ImportError:
         _c = None
@@ -88,8 +89,13 @@ class TestCExtensionParityWithPython:
         # Arrange
         algo = ALGORITHMS[name]
         args = (
-            _CHECK_INPUT, algo.width, algo.poly, algo.init,
-            algo.refin, algo.refout, algo.xorout,
+            _CHECK_INPUT,
+            algo.width,
+            algo.poly,
+            algo.init,
+            algo.refin,
+            algo.refout,
+            algo.xorout,
         )
 
         # Act -- run BOTH engines explicitly.
@@ -132,9 +138,7 @@ class TestCExtensionParityWithPython:
             f"out-of-width params {params}: C ({c_result:#x}) != "
             f"Python ({py_result:#x})"
         )
-        assert c_result < (1 << width), (
-            f"result {c_result:#x} exceeds width {width}"
-        )
+        assert c_result < (1 << width), f"result {c_result:#x} exceeds width {width}"
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -185,11 +189,23 @@ class TestCExtensionEdgeCases:
         # the init pushed through finalize.
         # Act
         actual = _c.c_generic_crc(
-            b"", 32, 0x04C11DB7, 0xFFFFFFFF, True, True, 0xFFFFFFFF,
+            b"",
+            32,
+            0x04C11DB7,
+            0xFFFFFFFF,
+            True,
+            True,
+            0xFFFFFFFF,
         )
         # Assert -- matches the Python engine on the same empty input.
         expected = _generic_crc_python(
-            b"", 32, 0x04C11DB7, 0xFFFFFFFF, True, True, 0xFFFFFFFF,
+            b"",
+            32,
+            0x04C11DB7,
+            0xFFFFFFFF,
+            True,
+            True,
+            0xFFFFFFFF,
         )
         assert actual == expected
 
@@ -209,8 +225,13 @@ class TestCExtensionEdgeCases:
         algo = ALGORITHMS["crc8"]
         # Act
         actual = _c.c_generic_crc(
-            _CHECK_INPUT, algo.width, algo.poly, algo.init,
-            algo.refin, algo.refout, algo.xorout,
+            _CHECK_INPUT,
+            algo.width,
+            algo.poly,
+            algo.init,
+            algo.refin,
+            algo.refout,
+            algo.xorout,
         )
         # Assert
         assert actual == algo.check
@@ -220,8 +241,13 @@ class TestCExtensionEdgeCases:
         algo = ALGORITHMS["crc64-xz"]
         # Act
         actual = _c.c_generic_crc(
-            _CHECK_INPUT, algo.width, algo.poly, algo.init,
-            algo.refin, algo.refout, algo.xorout,
+            _CHECK_INPUT,
+            algo.width,
+            algo.poly,
+            algo.init,
+            algo.refin,
+            algo.refout,
+            algo.xorout,
         )
         # Assert
         assert actual == algo.check
@@ -230,14 +256,26 @@ class TestCExtensionEdgeCases:
         # Assert -- C should reject width < 8 with ValueError.
         with pytest.raises(ValueError, match="width must be in"):
             _c.c_generic_crc(
-                b"", 4, 0x3, 0x0, False, False, 0x0,
+                b"",
+                4,
+                0x3,
+                0x0,
+                False,
+                False,
+                0x0,
             )
 
     def test_width_out_of_range_too_high(self):
         # Assert -- C should reject width > 64 with ValueError.
         with pytest.raises(ValueError, match="width must be in"):
             _c.c_generic_crc(
-                b"", 65, 0x3, 0x0, False, False, 0x0,
+                b"",
+                65,
+                0x3,
+                0x0,
+                False,
+                False,
+                0x0,
             )
 
     def test_large_buffer_releases_gil(self):
@@ -376,15 +414,22 @@ class TestCrcStream:
         # the pure-Python one-shot.
         algo = ALGORITHMS["crc32"]
         buf = bytes(range(256)) * 500  # 125 KiB
-        expected = _generic_crc_python(buf, *(
-            algo.width, algo.poly, algo.init,
-            algo.refin, algo.refout, algo.xorout,
-        ))
+        expected = _generic_crc_python(
+            buf,
+            *(
+                algo.width,
+                algo.poly,
+                algo.init,
+                algo.refin,
+                algo.refout,
+                algo.xorout,
+            ),
+        )
         # Act -- feed in 7-byte chunks (not a multiple of the 8-byte
         # slice-by-8 stride, so the tail path is exercised repeatedly).
         s = _c.CrcStream(**_stream_params(algo))
         for i in range(0, len(buf), 7):
-            s.update(buf[i:i + 7])
+            s.update(buf[i : i + 7])
         # Assert
         assert s.digest() == expected
 
@@ -441,8 +486,7 @@ class TestCrcMany:
     @pytest.mark.parametrize("name", ["crc64-xz", "crc16-modbus", "crc8"])
     def test_batch_across_widths(self, name):
         algo = ALGORITHMS[name]
-        tail = (algo.width, algo.poly, algo.init,
-                algo.refin, algo.refout, algo.xorout)
+        tail = (algo.width, algo.poly, algo.init, algo.refin, algo.refout, algo.xorout)
         batch = _c.c_crc_many([b"123456789", b"123456789"], *tail)
         assert batch == [algo.check, algo.check]
 
@@ -473,8 +517,13 @@ class TestCExtensionStatelessBuilds:
         for name in _C_EXT_ALGOS:
             algo = ALGORITHMS[name]
             args = (
-                _CHECK_INPUT, algo.width, algo.poly, algo.init,
-                algo.refin, algo.refout, algo.xorout,
+                _CHECK_INPUT,
+                algo.width,
+                algo.poly,
+                algo.init,
+                algo.refin,
+                algo.refout,
+                algo.xorout,
             )
             actual = _c.c_generic_crc(*args)
             expected = _generic_crc_python(*args)
@@ -536,8 +585,13 @@ class TestCExtensionConcurrency:
                     for name in names:
                         a = ALGORITHMS[name]
                         v = _c.c_generic_crc(
-                            _CHECK_INPUT, a.width, a.poly, a.init,
-                            a.refin, a.refout, a.xorout,
+                            _CHECK_INPUT,
+                            a.width,
+                            a.poly,
+                            a.init,
+                            a.refin,
+                            a.refout,
+                            a.xorout,
                         )
                         if v != a.check:
                             errors.append((name, hex(v), hex(a.check)))
@@ -606,13 +660,17 @@ class TestFreeThreadedBuild:
                 for name in _C_EXT_ALGOS:
                     a = ALGORITHMS[name]
                     s = _c.CrcStream(
-                        width=a.width, poly=a.poly, init=a.init,
-                        refin=a.refin, refout=a.refout, xorout=a.xorout,
+                        width=a.width,
+                        poly=a.poly,
+                        init=a.init,
+                        refin=a.refin,
+                        refout=a.refout,
+                        xorout=a.xorout,
                     )
                     for _ in range(20):
                         s.reset()
                         for i in range(0, len(_CHECK_INPUT), 3):
-                            s.update(_CHECK_INPUT[i:i + 3])
+                            s.update(_CHECK_INPUT[i : i + 3])
                         if s.digest() != a.check:
                             errors.append((name, hex(s.digest()), hex(a.check)))
                             break

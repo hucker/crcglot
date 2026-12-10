@@ -199,6 +199,7 @@ def _expected_update(code: str, naming: str) -> str:
     """
     if code == "csharp":
         from crcglot.lang.csharp import _cs_method_names
+
         return _cs_method_names(naming)["update"]
     return crc_function_names(_func_name("crc16-modbus"), naming)["update"]
 
@@ -234,7 +235,9 @@ def test_generator_rejects_unsupported_naming() -> None:
 def test_internal_symbols_stay_snake_under_pascal() -> None:
     """Table symbols / guards keep the snake ``base`` even when funcs are Pascal."""
     # Act -- C offers pascal; the guard and table must NOT re-case.
-    header, source = LANGUAGES["c"].generator("crc16-modbus", variant="table", naming="pascal")
+    header, source = LANGUAGES["c"].generator(
+        "crc16-modbus", variant="table", naming="pascal"
+    )
 
     # Assert
     assert "Crc16ModbusUpdate(" in header, "functions are PascalCase"

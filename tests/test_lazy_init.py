@@ -60,9 +60,7 @@ class TestImportIsCoreOnly:
             " if m.startswith(('crcglot.lang', 'crcglot._detect'))];"
             "print(hex(v), leaked)"
         )
-        assert out == "0xcbf43926 []", (
-            f"compute must work core-only (got {out!r})"
-        )
+        assert out == "0xcbf43926 []", f"compute must work core-only (got {out!r})"
 
     def test_touching_a_generator_loads_only_that_layer(self):
         # Act -- resolve one generator, then inspect what loaded.
@@ -215,9 +213,7 @@ class TestRegistriesLoadNoGenerators:
             + "print(bool(rows), leaked)"
         )
         # Assert
-        assert out == "True []", (
-            f"LANGUAGES must not load a generator (got {out!r})"
-        )
+        assert out == "True []", f"LANGUAGES must not load a generator (got {out!r})"
 
     def test_verb_manifest_loads_no_generator(self):
         # Act -- project every spec (params, choices, defaults, help) to data.
@@ -228,9 +224,7 @@ class TestRegistriesLoadNoGenerators:
             + "print(n > 0, leaked)"
         )
         # Assert
-        assert out == "True []", (
-            f"VERBS must not load a generator (got {out!r})"
-        )
+        assert out == "True []", f"VERBS must not load a generator (got {out!r})"
 
     def test_reading_a_generator_loads_only_that_language(self):
         # Act
@@ -267,6 +261,4 @@ class TestRegistriesLoadNoGenerators:
             "print(ok, 'crcglot._detect' in sys.modules)"
         )
         # Assert
-        assert out == "True True", (
-            f"text verify must parse via _detect (got {out!r})"
-        )
+        assert out == "True True", f"text verify must parse via _detect (got {out!r})"

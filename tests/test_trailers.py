@@ -172,8 +172,9 @@ class TestFiltersAndEdges:
 
     def test_trailers_glob(self):
         # Act -- restrict to the Fletcher family.
-        result = identify_trailer(_frame("fletcher32", b"123456789"),
-                                   trailers="fletcher*")
+        result = identify_trailer(
+            _frame("fletcher32", b"123456789"), trailers="fletcher*"
+        )
         # Assert -- only fletcher* names can appear.
         names = {c.name for c in result.candidates}
         assert names <= {"fletcher16", "fletcher32"}, (
@@ -207,15 +208,11 @@ class TestRegistry:
     def test_registry_widths_are_byte_aligned(self):
         # Assert -- checksums are 8/16/32 bits; digests are byte-aligned
         # and at least 128 bits.
-        cksum_widths = {
-            i.width for i in TRAILERS.values() if i.kind == "checksum"
-        }
+        cksum_widths = {i.width for i in TRAILERS.values() if i.kind == "checksum"}
         assert cksum_widths <= {8, 16, 32}, (
             f"unexpected checksum widths: {cksum_widths}"
         )
-        digest_widths = {
-            i.width for i in TRAILERS.values() if i.kind == "digest"
-        }
+        digest_widths = {i.width for i in TRAILERS.values() if i.kind == "digest"}
         bad = {w for w in digest_widths if w % 8 or w < 128}
         assert not bad, f"unexpected digest widths: {bad}"
 
@@ -322,7 +319,8 @@ class TestDigestRoundTrip:
     _DATA = b"firmware-image-payload-0001"
 
     @pytest.mark.parametrize(
-        "name", sorted(n for n, i in TRAILERS.items() if i.kind == "digest"),
+        "name",
+        sorted(n for n, i in TRAILERS.items() if i.kind == "digest"),
     )
     def test_full_length_binary_round_trip(self, name):
         # Arrange / Act

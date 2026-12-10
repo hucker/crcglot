@@ -99,7 +99,9 @@ def _format_table_zig(table: list[int], width: int, ztype: str) -> str:
 
 
 def _format_slice8_tables_zig(
-    tables: list[list[int]], width: int, ztype: str,
+    tables: list[list[int]],
+    width: int,
+    ztype: str,
 ) -> str:
     """Format the 8 slice-by-8 tables as a Zig 2D ``const`` array literal."""
     hex_w = (width + 3) // 4
@@ -109,8 +111,7 @@ def _format_slice8_tables_zig(
         lines.append(f"    [256]{ztype}{{")
         for row in range(0, 256, 8):
             vals = ", ".join(
-                f"0x{table[i]:0{hex_w}X}"
-                for i in range(row, min(row + 8, 256))
+                f"0x{table[i]:0{hex_w}X}" for i in range(row, min(row + 8, 256))
             )
             lines.append(f"        {vals},")
         lines.append(f"    }},")
@@ -177,8 +178,7 @@ def _update_loop_zig_slice8(w: int, refin: bool) -> list[str]:
             "    }",
             "    for (d) |b| {",
             "        const top: u8 = @as(u8, @truncate(crc >> 24));",
-            f"        crc = {t}[0][@as(usize, top ^ b)]"
-            f" ^ ((crc & {keep_24}) << 8);",
+            f"        crc = {t}[0][@as(usize, top ^ b)] ^ ((crc & {keep_24}) << 8);",
             "    }",
         ]
     # w == 64.
@@ -227,8 +227,7 @@ def _update_loop_zig_slice8(w: int, refin: bool) -> list[str]:
         "    }",
         "    for (d) |b| {",
         "        const top: u8 = @as(u8, @truncate(crc >> 56));",
-        f"        crc = {t}[0][@as(usize, top ^ b)]"
-        f" ^ ((crc & {keep_56}) << 8);",
+        f"        crc = {t}[0][@as(usize, top ^ b)] ^ ((crc & {keep_56}) << 8);",
         "    }",
     ]
 
@@ -408,8 +407,12 @@ def generate_zig(
     if algo is None:
         return None
     return generate_zig_from_entry(
-        name, algo, symbol=symbol, variant=variant,
-        comment_style=comment_style, naming=naming,
+        name,
+        algo,
+        symbol=symbol,
+        variant=variant,
+        comment_style=comment_style,
+        naming=naming,
     )
 
 
@@ -483,13 +486,27 @@ def generate_zig_from_entry(
 
     style = comment_style_for("zig", comment_style)
     provenance = build_prov(
-        algo_source=algo.source, algorithm=name, target="zig",
-        variant=resolved, comment=comment_style, symbol=base, naming=naming,
+        algo_source=algo.source,
+        algorithm=name,
+        target="zig",
+        variant=resolved,
+        comment=comment_style,
+        symbol=base,
+        naming=naming,
     )
     meta = AlgoMeta(
-        name=name, desc=desc, width=w, poly=poly, init=init, refin=refin,
-        refout=refout, xorout=xorout, check=check, variant=variant,
-        provenance=provenance, custom=algo.source == "custom",
+        name=name,
+        desc=desc,
+        width=w,
+        poly=poly,
+        init=init,
+        refin=refin,
+        refout=refout,
+        xorout=xorout,
+        check=check,
+        variant=variant,
+        provenance=provenance,
+        custom=algo.source == "custom",
     )
     goldens = goldens_for(algo)
     usage = UsageExample(
@@ -502,20 +519,28 @@ def generate_zig_from_entry(
         selftest=f"{names['self_test']}()",
         selftest_returns="returns true on success",
         caveats=(
-            ("Import-free and pure: also runs at comptime (raise "
-             "@setEvalBranchQuota for long inputs).",)
+            (
+                "Import-free and pure: also runs at comptime (raise "
+                "@setEvalBranchQuota for long inputs).",
+            )
             + (
-                ("Variant: slice-by-8 (8 tables, ~10x throughput vs a "
-                 "plain table for large buffers).",)
-                if slice8 else ()
+                (
+                    "Variant: slice-by-8 (8 tables, ~10x throughput vs a "
+                    "plain table for large buffers).",
+                )
+                if slice8
+                else ()
             )
         ),
     )
     docs = standard_doc_blocks(
-        names, state_type=ztype,
+        names,
+        state_type=ztype,
         data_params=(DocParam("data", "the message bytes."),),
         selftest_returns="true",
-        refin=refin, refout=refout, xorout=xorout,
+        refin=refin,
+        refout=refout,
+        xorout=xorout,
         independent_refs=goldens is not None,
     )
 
@@ -586,9 +611,7 @@ def generate_zig_from_entry(
         f"    return {names['finalize']}({names['update']}({names['init']}(), data));"
     )
     lines.append(f"}}")
-    lines.append(
-        _self_test_zig(names, check, w, ztype, style, docs, goldens)
-    )
+    lines.append(_self_test_zig(names, check, w, ztype, style, docs, goldens))
 
     module = "\n".join(lines)
     # Namespace the lookup-table consts per symbol so several generated

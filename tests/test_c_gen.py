@@ -59,9 +59,7 @@ _SLICE8_INPUT_LENGTHS = (0, 1, 7, 8, 9, 15, 16, 100)
 
 def _slice8_algos() -> list[str]:
     """Catalogue algorithms eligible for slice-by-8 (width 32 or 64)."""
-    return sorted(
-        n for n, a in ALGORITHMS.items() if a.width in (32, 64)
-    )
+    return sorted(n for n, a in ALGORITHMS.items() if a.width in (32, 64))
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -86,10 +84,10 @@ class TestGenerateC:
         # Assert -- tuple shape and basic content
         assert result is not None, "generator returned a pair"
         header, source = result
-        assert "extern \"C\"" in header, "header has extern \"C\" guard for C++ interop"
+        assert 'extern "C"' in header, 'header has extern "C" guard for C++ interop'
         assert "uint16_t crc16_modbus(" in header, "header declares the function"
         assert "int crc16_modbus_self_test(" in header, "header declares self_test"
-        assert "#include \"crc16_modbus.h\"" in source, "source includes its header"
+        assert '#include "crc16_modbus.h"' in source, "source includes its header"
         assert "crc16_modbus_self_test" in source, "source defines self_test"
         assert "0x4B37" in source, "self_test asserts the canonical check value"
 
@@ -243,18 +241,22 @@ def test_c_provenance_record_compiles_both_ways(tmp_path):
         "}\n"
     )
     (tmp_path / "noref.c").write_text(
-        f'#include "{fname}.h"\n'
-        f"int main(void) {{ return {fname}_self_test(); }}\n"
+        f'#include "{fname}.h"\nint main(void) {{ return {fname}_self_test(); }}\n'
     )
-    base = ["gcc", "-std=c99", "-Wall", "-Wextra", "-Werror",
-            "-Wunused-const-variable"]
+    base = ["gcc", "-std=c99", "-Wall", "-Wextra", "-Werror", "-Wunused-const-variable"]
 
     # Act / Assert -- default build references the record and runs.
     on_bin = tmp_path / "on"
     on = subprocess.run(
-        [*base, "-o", str(on_bin), str(tmp_path / f"{fname}.c"),
-         str(tmp_path / "ref.c")],
-        capture_output=True, cwd=tmp_path,
+        [
+            *base,
+            "-o",
+            str(on_bin),
+            str(tmp_path / f"{fname}.c"),
+            str(tmp_path / "ref.c"),
+        ],
+        capture_output=True,
+        cwd=tmp_path,
     )
     assert on.returncode == 0, (
         f"default build failed: {on.stderr.decode(errors='replace')}"
@@ -266,13 +268,19 @@ def test_c_provenance_record_compiles_both_ways(tmp_path):
     # Act / Assert -- macro-off build compiles the record out and still runs.
     off_bin = tmp_path / "off"
     off = subprocess.run(
-        [*base, "-DCRCGLOT_NO_PROVENANCE", "-o", str(off_bin),
-         str(tmp_path / f"{fname}.c"), str(tmp_path / "noref.c")],
-        capture_output=True, cwd=tmp_path,
+        [
+            *base,
+            "-DCRCGLOT_NO_PROVENANCE",
+            "-o",
+            str(off_bin),
+            str(tmp_path / f"{fname}.c"),
+            str(tmp_path / "noref.c"),
+        ],
+        capture_output=True,
+        cwd=tmp_path,
     )
     assert off.returncode == 0, (
-        f"-DCRCGLOT_NO_PROVENANCE build failed: "
-        f"{off.stderr.decode(errors='replace')}"
+        f"-DCRCGLOT_NO_PROVENANCE build failed: {off.stderr.decode(errors='replace')}"
     )
     assert subprocess.run([str(off_bin)], cwd=tmp_path).returncode == 0, (
         "macro-off build did not run"
@@ -300,7 +308,7 @@ class TestGenerateCTableVariants:
 
     def test_table_reflected_uses_right_shift(self):
         # Act -- crc16-modbus is refin=True.
-        result = generate_c("crc16-modbus", variant='table')
+        result = generate_c("crc16-modbus", variant="table")
         assert result is not None
         _header, source = result
 
@@ -312,7 +320,7 @@ class TestGenerateCTableVariants:
 
     def test_table_normal_uses_left_shift(self):
         # Act -- crc16-xmodem is refin=False; covers c.py:244.
-        result = generate_c("crc16-xmodem", variant='table')
+        result = generate_c("crc16-xmodem", variant="table")
         assert result is not None
         _header, source = result
 
@@ -336,7 +344,7 @@ class TestGenerateCSliceBy8Variants:
 
     def test_slice8_w32_normal(self):
         # Act -- crc32-bzip2 is w=32 refin=False.
-        result = generate_c("crc32-bzip2", variant='slice8')
+        result = generate_c("crc32-bzip2", variant="slice8")
         assert result is not None
         _header, source = result
 
@@ -351,7 +359,7 @@ class TestGenerateCSliceBy8Variants:
 
     def test_slice8_w64_reflected(self):
         # Act -- crc64-xz is w=64 refin=True.
-        result = generate_c("crc64-xz", variant='slice8')
+        result = generate_c("crc64-xz", variant="slice8")
         assert result is not None
         _header, source = result
 
@@ -367,7 +375,7 @@ class TestGenerateCSliceBy8Variants:
 
     def test_slice8_w64_normal(self):
         # Act -- crc64-ecma-182 is w=64 refin=False.
-        result = generate_c("crc64-ecma-182", variant='slice8')
+        result = generate_c("crc64-ecma-182", variant="slice8")
         assert result is not None
         _header, source = result
 
@@ -398,15 +406,22 @@ class TestGenerateCFromEntryReflectionPaths:
     def test_refout_differs_from_refin_emits_reflection_block(self):
         # Arrange -- CRC-16 with refin=False, refout=True (synthetic).
         algo = AlgorithmInfo(
-            width=16, poly=0x1021, init=0xFFFF,
-            refin=False, refout=True, xorout=0x0000,
-            check=0xDEAD, desc="synthetic mixed-reflection",
+            width=16,
+            poly=0x1021,
+            init=0xFFFF,
+            refin=False,
+            refout=True,
+            xorout=0x0000,
+            check=0xDEAD,
+            desc="synthetic mixed-reflection",
             source="custom",
         )
 
         # Act
         _header, source = generate_c_from_entry(
-            "synth_mixed", algo, symbol="synth_mixed",
+            "synth_mixed",
+            algo,
+            symbol="synth_mixed",
         )
 
         # Assert -- the reflection block appears in finalize.
@@ -466,8 +481,7 @@ class TestGeneratedCExecutes:
         (tmp_path / f"{fname}.h").write_text(header)
         (tmp_path / f"{fname}.c").write_text(source)
         (tmp_path / "runner.c").write_text(
-            f'#include "{fname}.h"\n'
-            f"int main(void) {{ return {fname}_self_test(); }}\n"
+            f'#include "{fname}.h"\nint main(void) {{ return {fname}_self_test(); }}\n'
         )
 
         binary = tmp_path / ("run.exe" if shutil.which("cmd") else "run")
@@ -479,7 +493,8 @@ class TestGeneratedCExecutes:
                 "-std=c99",
                 "-Wall",
                 "-Werror",
-                "-o", str(binary),
+                "-o",
+                str(binary),
                 str(tmp_path / f"{fname}.c"),
                 str(tmp_path / "runner.c"),
             ],
@@ -503,16 +518,17 @@ class TestGeneratedCExecutes:
     def test_table_driven_self_test_returns_zero(self, name, tmp_path):
         """Same as above but with variant='table' (table-driven implementation)."""
         # Arrange
-        result = generate_c(name, variant='table')
-        assert result is not None, f"generate_c({name!r}, variant='table') returned None"
+        result = generate_c(name, variant="table")
+        assert result is not None, (
+            f"generate_c({name!r}, variant='table') returned None"
+        )
         header, source = result
         fname = _func_name(name)
 
         (tmp_path / f"{fname}.h").write_text(header)
         (tmp_path / f"{fname}.c").write_text(source)
         (tmp_path / "runner.c").write_text(
-            f'#include "{fname}.h"\n'
-            f"int main(void) {{ return {fname}_self_test(); }}\n"
+            f'#include "{fname}.h"\nint main(void) {{ return {fname}_self_test(); }}\n'
         )
 
         binary = tmp_path / ("run.exe" if shutil.which("cmd") else "run")
@@ -524,7 +540,8 @@ class TestGeneratedCExecutes:
                 "-std=c99",
                 "-Wall",
                 "-Werror",
-                "-o", str(binary),
+                "-o",
+                str(binary),
                 str(tmp_path / f"{fname}.c"),
                 str(tmp_path / "runner.c"),
             ],
@@ -592,12 +609,16 @@ class TestGeneratedCStreaming:
         compile_result = subprocess.run(
             [
                 "gcc",
-                "-std=c99", "-Wall", "-Werror",
-                "-o", str(binary),
+                "-std=c99",
+                "-Wall",
+                "-Werror",
+                "-o",
+                str(binary),
                 str(tmp_path / f"{fname}.c"),
                 str(tmp_path / "runner.c"),
             ],
-            capture_output=True, cwd=tmp_path,
+            capture_output=True,
+            cwd=tmp_path,
         )
         assert compile_result.returncode == 0, (
             f"{name} (variant={variant}): gcc failed: "
@@ -646,7 +667,7 @@ class TestGeneratedCSliceBy8Executes:
         bb_sym = f"{_func_name(name)}_bb"
         s8_sym = f"{_func_name(name)}_s8"
         bb_result = generate_c(name, symbol=bb_sym)
-        s8_result = generate_c(name, variant='slice8', symbol=s8_sym)
+        s8_result = generate_c(name, variant="slice8", symbol=s8_sym)
         assert bb_result is not None, f"generate_c({name!r}) returned None"
         assert s8_result is not None, (
             f"generate_c({name!r}, variant='slice8') returned None"
@@ -692,20 +713,25 @@ class TestGeneratedCSliceBy8Executes:
         compile_result = subprocess.run(
             [
                 "gcc",
-                "-std=c99", "-Wall", "-Werror",
-                "-o", str(binary),
+                "-std=c99",
+                "-Wall",
+                "-Werror",
+                "-o",
+                str(binary),
                 str(tmp_path / f"{bb_sym}.c"),
                 str(tmp_path / f"{s8_sym}.c"),
                 str(tmp_path / "runner.c"),
             ],
-            capture_output=True, cwd=tmp_path,
+            capture_output=True,
+            cwd=tmp_path,
         )
         assert compile_result.returncode == 0, (
-            f"{name}: gcc failed: "
-            f"{compile_result.stderr.decode(errors='replace')}"
+            f"{name}: gcc failed: {compile_result.stderr.decode(errors='replace')}"
         )
         run_result = subprocess.run(
-            [str(binary)], capture_output=True, cwd=tmp_path,
+            [str(binary)],
+            capture_output=True,
+            cwd=tmp_path,
         )
 
         # Assert -- exit 0 means slice-by-8 == bit-by-bit at every length;
@@ -799,9 +825,18 @@ def c_batch_results(tmp_path_factory) -> dict[str, str]:
     (d / "runner.c").write_text(runner)
     binary = d / "run.exe"
     comp = subprocess.run(
-        ["gcc", "-std=c99", "-O1", "-w", "-o", str(binary),
-         *[str(d / c) for c in csrcs], str(d / "runner.c")],
-        capture_output=True, cwd=d,
+        [
+            "gcc",
+            "-std=c99",
+            "-O1",
+            "-w",
+            "-o",
+            str(binary),
+            *[str(d / c) for c in csrcs],
+            str(d / "runner.c"),
+        ],
+        capture_output=True,
+        cwd=d,
     )
     if comp.returncode != 0:
         pytest.fail(
@@ -863,9 +898,18 @@ def test_c_combined_multi_algorithm_compiles_and_runs(tmp_path):
 
     # Act
     compile_result = subprocess.run(
-        ["gcc", "-std=c99", "-Wall", "-Werror", "-o", str(binary),
-         str(tmp_path / "bundle.c"), str(tmp_path / "runner.c")],
-        capture_output=True, cwd=tmp_path,
+        [
+            "gcc",
+            "-std=c99",
+            "-Wall",
+            "-Werror",
+            "-o",
+            str(binary),
+            str(tmp_path / "bundle.c"),
+            str(tmp_path / "runner.c"),
+        ],
+        capture_output=True,
+        cwd=tmp_path,
     )
     assert compile_result.returncode == 0, (
         f"combined .h/.c failed to compile: "
@@ -930,9 +974,18 @@ def c_asymmetric_results(asymmetric_oracle_cases, tmp_path_factory) -> dict[str,
     (d / "runner.c").write_text(runner)
     binary = d / "run.exe"
     comp = subprocess.run(
-        ["gcc", "-std=c99", "-O1", "-w", "-o", str(binary),
-         *[str(d / c) for c in csrcs], str(d / "runner.c")],
-        capture_output=True, cwd=d,
+        [
+            "gcc",
+            "-std=c99",
+            "-O1",
+            "-w",
+            "-o",
+            str(binary),
+            *[str(d / c) for c in csrcs],
+            str(d / "runner.c"),
+        ],
+        capture_output=True,
+        cwd=d,
     )
     if comp.returncode != 0:
         pytest.fail(

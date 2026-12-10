@@ -45,8 +45,10 @@ Three registries: languages and algorithms keyed by short code, verbs by verb na
 from crcglot import LANGUAGES
 
 for code, info in LANGUAGES.items():
-    print(f"{info.emoji} {info.display_name:<10}  {info.extensions}  "
-          f"{sorted(info.variants)}")
+    print(
+        f"{info.emoji} {info.display_name:<10}  {info.extensions}  "
+        f"{sorted(info.variants)}"
+    )
     # → ⚙️ C / C++       ('.h', '.c')  ['bitwise', 'slice8', 'table']
     # → #️⃣ C#            ('.cs',)      ['bitwise', 'slice8', 'table']
     # → 🚦 Go            ('.go',)      ['bitwise', 'slice8', 'table']
@@ -101,9 +103,9 @@ for verb, spec in VERBS.items():
     params = ", ".join(f"{p.name}{'' if p.required else '?'}" for p in spec.params)
     print(f"{verb}({params})  # {spec.summary}")
 
-spec = verb_info("detect")      # UnknownVerbError with a did-you-mean on a miss
+spec = verb_info("detect")  # UnknownVerbError with a did-you-mean on a miss
 endian = next(p for p in spec.params if p.name == "endian")
-[c.name for c in endian.choices]                # ['big', 'little', 'both']
+[c.name for c in endian.choices]  # ['big', 'little', 'both']
 ```
 
 Choices for registry-backed parameters (language, variant, naming, comment_style) are derived from `LANGUAGES` / `VARIANT_ORDER` / `NAMING_ORDER` / `COMMENT_STYLES`, so a new language or style reaches the manifest with no manifest edit.  Everything JSON-serializes for non-Python consumers (`json.dumps(dataclasses.asdict(spec))`), and the same data is served over MCP as the `crcglot://verbs.json` resource.  Defaults are the tool-surface defaults: where a Python function's own default deliberately differs (`reverse_packets(std_algo_only=True)` vs the tool's `False`), the manifest records the tool surface.
@@ -135,7 +137,9 @@ v = self_test_vectors("crc32")
 # → SelfTestVectors(empty=0x0, check=0xCBF43926, all_bytes=0x29058C73, binary_1k=0x6D4552DB)
 
 for name, data in SELF_TEST_INPUTS.items():
-    assert my_crc32(data) == getattr(v, name), name   # each field is the CRC of that input
+    assert my_crc32(data) == getattr(v, name), (
+        name
+    )  # each field is the CRC of that input
 ```
 
 It accepts a catalogue name or an `AlgorithmInfo`, and returns `None` for a custom polynomial that is not in the catalogue (no independently-generated goldens). `v.check` always equals `ALGORITHMS[name].check`.  The same vectors are reachable from the CLI (`crcglot vectors <name>`) and over MCP (`crc_self_test_vectors`), so an assistant can fetch them to audit an implementation.
@@ -147,8 +151,9 @@ One call builds a ready-to-use entry; the check value is computed for you, and t
 ```python
 from crcglot import LANGUAGES, custom_algorithm
 
-algo = custom_algorithm(width=16, poly=0x1234, init=0xFFFF,
-                        refin=True, refout=True, desc="My custom CRC-16")
+algo = custom_algorithm(
+    width=16, poly=0x1234, init=0xFFFF, refin=True, refout=True, desc="My custom CRC-16"
+)
 code = LANGUAGES["rust"].generator_from_entry("my_crc16", algo, variant="table")
 ```
 
@@ -161,7 +166,7 @@ Beyond *generating* code, crcglot can *compute* CRCs at runtime.  The everyday f
 ```python
 from crcglot import compute
 
-compute(b"123456789", "crc16-modbus")   # 0x4B37; any catalogue name or Crc/AlgorithmInfo
+compute(b"123456789", "crc16-modbus")  # 0x4B37; any catalogue name or Crc/AlgorithmInfo
 ```
 
 There is no variant knob: `compute` (and `generic_crc`, its typed twin taking a `Crc` or `AlgorithmInfo`) picks the fastest path available on your machine, and the speed you get depends only on whether the C extension is installed.  Under the hood it dispatches three ways, and you never select among them:
@@ -181,7 +186,7 @@ Three wheels per platform cover every CPython from 3.11 on, free-threaded builds
 ```python
 import crcglot
 
-crcglot.backend()   # "c" with the accelerator loaded, "python" on the pure fallback
+crcglot.backend()  # "c" with the accelerator loaded, "python" on the pure fallback
 ```
 
 A deployment that relies on the speed can assert `crcglot.backend() == "c"` once at startup instead of discovering a slow path later.  IEEE CRC-32 and JAMCRC go through `zlib` either way.
@@ -190,8 +195,14 @@ A deployment that relies on the speed can assert `crcglot.backend() == "c"` once
 from crcglot import Crc, generic_crc
 
 # One-shot.  crc32 here rides the zlib hardware path automatically.
-ieee = Crc(width=32, poly=0x04C11DB7, init=0xFFFFFFFF,
-           refin=True, refout=True, xorout=0xFFFFFFFF)
+ieee = Crc(
+    width=32,
+    poly=0x04C11DB7,
+    init=0xFFFFFFFF,
+    refin=True,
+    refout=True,
+    xorout=0xFFFFFFFF,
+)
 crc = generic_crc(b"123456789", ieee)
 ```
 
@@ -204,11 +215,11 @@ Two reasons to use the **streaming** API instead of `generic_crc`: **chunked dat
 ```python
 from crcglot import crc_stream
 
-s = crc_stream("crc32")           # by catalogue name
-for chunk in chunks:              # any chunking; the answer never changes
+s = crc_stream("crc32")  # by catalogue name
+for chunk in chunks:  # any chunking; the answer never changes
     s.update(chunk)
-s.digest()        # 0xCBF43926 (an int; non-destructive, call it again)
-s.hexdigest()     # 'cbf43926'
+s.digest()  # 0xCBF43926 (an int; non-destructive, call it again)
+s.hexdigest()  # 'cbf43926'
 ```
 
 `crc_stream` takes the same three-tier dispatch as `generic_crc`: stdlib `zlib.crc32` for IEEE crc32 / jamcrc, the C extension when built, pure-Python otherwise.  A stream is single-owner, like a hashlib object: feed one stream from one thread at a time and build one per thread.  Independent streams share nothing, so on a free-threaded build they run in parallel.  For a custom (non-catalogue) CRC, build it from a `Crc` value object (or its raw keyword parameters), or from an `AlgorithmInfo`:
@@ -216,8 +227,12 @@ s.hexdigest()     # 'cbf43926'
 ```python
 from crcglot import CrcStream, Crc, ALGORITHMS
 
-CrcStream.from_crc(Crc(width=16, poly=0x8005, init=0xFFFF, refin=True, refout=True, xorout=0))
-CrcStream(width=16, poly=0x8005, init=0xFFFF, refin=True, refout=True, xorout=0)  # raw kwargs
+CrcStream.from_crc(
+    Crc(width=16, poly=0x8005, init=0xFFFF, refin=True, refout=True, xorout=0)
+)
+CrcStream(
+    width=16, poly=0x8005, init=0xFFFF, refin=True, refout=True, xorout=0
+)  # raw kwargs
 CrcStream.from_info(ALGORITHMS["crc16-modbus"])
 ```
 
@@ -227,7 +242,7 @@ For high-volume small-buffer workloads (framed protocols, packet streams, bulk v
 from crcglot import generic_crc_many, ALGORITHMS
 
 a = ALGORITHMS["crc16-modbus"]
-results = generic_crc_many(list_of_packets, a)   # one CRC per packet, in order
+results = generic_crc_many(list_of_packets, a)  # one CRC per packet, in order
 ```
 
 It uses the same dispatch as `generic_crc` (zlib for crc32 / jamcrc, the C extension's `c_crc_many` otherwise, pure-Python fallback), and is exposed over MCP as the `crc_compute_many` tool, so an agent can CRC a whole batch of captured frames in a single tool call.

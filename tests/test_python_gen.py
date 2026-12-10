@@ -40,7 +40,9 @@ class TestGeneratePython:
 
     def test_unknown_algorithm(self):
         # Assert
-        assert generate_python("nonexistent") is None, "unknown algorithm should return None"
+        assert generate_python("nonexistent") is None, (
+            "unknown algorithm should return None"
+        )
 
     def test_has_docstring(self):
         # Act
@@ -56,8 +58,10 @@ class TestGeneratePython:
         # Arrange
         algo = ALGORITHMS[name]
         expected = algo.check
-        code = generate_python(name, variant='table')
-        assert code is not None, f"generate_python(variant='table') returned code for {name}"
+        code = generate_python(name, variant="table")
+        assert code is not None, (
+            f"generate_python(variant='table') returned code for {name}"
+        )
 
         # Act - execute the generated table-driven function
         ns: dict = {}
@@ -90,8 +94,7 @@ class TestGeneratedPythonSelfTest:
 
         # Assert
         assert actual is True, (
-            f"{name} (variant={variant}): self_test returned "
-            f"{actual!r}, expected True"
+            f"{name} (variant={variant}): self_test returned {actual!r}, expected True"
         )
 
     def test_self_test_detects_broken_implementation(self):
@@ -199,7 +202,7 @@ class TestGeneratedPythonStreaming:
         # Act -- the fully segmented feed: one byte per update.
         state = ns[f"{fname}_init"]()
         for i in range(len(CHECK_DATA)):
-            state = ns[f"{fname}_update"](state, CHECK_DATA[i:i + 1])
+            state = ns[f"{fname}_update"](state, CHECK_DATA[i : i + 1])
         actual = ns[f"{fname}_finalize"](state)
 
         # Assert

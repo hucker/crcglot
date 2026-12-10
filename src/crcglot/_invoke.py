@@ -259,9 +259,7 @@ def _verb_detect(
         "matched": result.matched,
         "candidates": [detect_match_to_dict(m) for m in result.candidates],
         "trailer_hint": (
-            trailer_result_to_dict(result.trailer_hint)
-            if result.trailer_hint
-            else None
+            trailer_result_to_dict(result.trailer_hint) if result.trailer_hint else None
         ),
     }
 
@@ -383,9 +381,7 @@ def _verb_reverse(
         "candidates": [_model(c) for c in result.candidates],
         "note": result.note,
         "trailer_hint": (
-            trailer_result_to_dict(result.trailer_hint)
-            if result.trailer_hint
-            else None
+            trailer_result_to_dict(result.trailer_hint) if result.trailer_hint else None
         ),
     }
 
@@ -403,9 +399,7 @@ def _verb_verify(
 ) -> dict[str, Any]:
     info, label = _resolve_algorithm(algorithm, custom_params, surface=surface)
     if sum(p is not None for p in (packet_hex, packet_text, packet_b64)) != 1:
-        raise ValueError(
-            "supply exactly one of packet_hex / packet_text / packet_b64"
-        )
+        raise ValueError("supply exactly one of packet_hex / packet_text / packet_b64")
     if packet_text is not None:
         result = verify(
             packet_text,
@@ -569,8 +563,7 @@ def _verb_generate(
         # The MCP schema enforces the language enum before this runs; this
         # check is for call_verb, where the value arrives unconstrained.
         raise ValueError(
-            f"unknown language {language!r}; valid languages: "
-            f"{', '.join(LANGUAGES)}"
+            f"unknown language {language!r}; valid languages: {', '.join(LANGUAGES)}"
         )
     info = LANGUAGES[language]
     if (algorithm is None) == (custom_params is None):
@@ -592,14 +585,10 @@ def _verb_generate(
         # Several names bundle into one file (one .h + one .c for C);
         # per-symbol tables keep the merge collision-free.  Dedup,
         # order-preserving.
-        requested = (
-            algorithm.split() if isinstance(algorithm, str) else list(algorithm)
-        )
+        requested = algorithm.split() if isinstance(algorithm, str) else list(algorithm)
         names = list(dict.fromkeys(requested))
         if not names:
-            raise ValueError(
-                "algorithm is empty; supply one or more catalogue names"
-            )
+            raise ValueError("algorithm is empty; supply one or more catalogue names")
         unknown = [n for n in names if n not in ALGORITHMS]
         if unknown:
             raise unknown_algorithm_error(unknown[0], surface=surface)

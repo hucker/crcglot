@@ -162,37 +162,53 @@ _PACKET_FORMAT_CHOICES = (
 # text cannot diverge between tools.
 
 _P_ENCODING = ParamSpec(
-    "encoding", "string", False,
+    "encoding",
+    "string",
+    False,
     "text encoding used when a text input is converted to bytes",
     default="utf-8",
 )
 _P_ALGORITHM = ParamSpec(
-    "algorithm", "string", False,
+    "algorithm",
+    "string",
+    False,
     "catalogue algorithm name (exactly one of algorithm / custom_params)",
 )
 _P_CUSTOM_PARAMS = ParamSpec(
-    "custom_params", "object", False,
+    "custom_params",
+    "object",
+    False,
     "custom / recovered Rocksoft tuple {width, poly, init?, refin?, refout?, "
     "xorout?, name?, desc?}; width and poly required, numbers may be hex strings",
 )
 _P_PACKET_HEX = ParamSpec(
-    "packet_hex", "string", False,
+    "packet_hex",
+    "string",
+    False,
     "the whole frame as a hex string (spaces, commas, colons, 0x tolerated)",
 )
 _P_PACKET_TEXT = ParamSpec(
-    "packet_text", "string", False,
+    "packet_text",
+    "string",
+    False,
     "the whole frame as a 'data <sep> hexcrc' text line (or a JSON payload form)",
 )
 _P_PACKET_B64 = ParamSpec(
-    "packet_b64", "string", False,
+    "packet_b64",
+    "string",
+    False,
     "the whole frame as base64-encoded raw bytes",
 )
 _P_DATA_TEXT = ParamSpec(
-    "data_text", "string", False,
+    "data_text",
+    "string",
+    False,
     "the message as text (exactly one of data_text / data_b64)",
 )
 _P_DATA_B64 = ParamSpec(
-    "data_b64", "string", False,
+    "data_b64",
+    "string",
+    False,
     "the message as base64-encoded raw bytes (exactly one of data_text / data_b64)",
 )
 
@@ -213,8 +229,7 @@ _R_CRC = ResultField("crc", "the CRC as a decimal integer")
 _R_CRC_HEX = ResultField("crc_hex", "the CRC as a 0x-prefixed hex string")
 _R_TRAILER_HINT = ResultField(
     "trailer_hint",
-    "when no CRC matched: the likely non-CRC trailer (see identify_trailer), "
-    "or null",
+    "when no CRC matched: the likely non-CRC trailer (see identify_trailer), or null",
 )
 
 
@@ -247,7 +262,9 @@ _register(
         python_api="crcglot.ALGORITHMS",
         params=(
             ParamSpec(
-                "glob", "string", False,
+                "glob",
+                "string",
+                False,
                 "shell-style pattern to filter names (e.g. 'crc16-*'); "
                 "omit for the whole catalogue",
             ),
@@ -275,9 +292,7 @@ _register(
         mcp_tool="crc_info",
         cli_command="info",
         python_api="crcglot.ALGORITHMS",
-        params=(
-            ParamSpec("name", "string", True, "catalogue algorithm name"),
-        ),
+        params=(ParamSpec("name", "string", True, "catalogue algorithm name"),),
         result_fields=(
             ResultField(
                 "name",
@@ -308,9 +323,7 @@ _register(
         mcp_tool="crc_self_test_vectors",
         cli_command="vectors",
         python_api="crcglot.self_test_vectors",
-        params=(
-            ParamSpec("algorithm", "string", True, "catalogue algorithm name"),
-        ),
+        params=(ParamSpec("algorithm", "string", True, "catalogue algorithm name"),),
         result_fields=(
             ResultField("algorithm", "the algorithm the vectors grade"),
             ResultField("width", "CRC width in bits"),
@@ -361,7 +374,7 @@ _register(
             "was found in: 'binary', 'hex', 'text', or 'json'.\n"
             "\n"
             "For a CRC wrapped in a text/JSON frame rather than a bare tail -- "
-            "such as a crclink JSON frame {\"t\":1234,\"v\":42,\"crc\":\"1352\"} "
+            'such as a crclink JSON frame {"t":1234,"v":42,"crc":"1352"} '
             "-- pass packet_text; it reports form='json' and a 'form_detail' "
             "with the embedded crc and the covered message.  The 'form' "
             "argument (distinct from the result field) is an fnmatch glob "
@@ -375,45 +388,66 @@ _register(
             _P_PACKET_TEXT,
             _P_PACKET_B64,
             ParamSpec(
-                "packets", "array[string]", False,
+                "packets",
+                "array[string]",
+                False,
                 "several frames, encoded per packet_format; STRONGLY PREFERRED "
                 "over the single-packet forms -- one frame often fits several "
                 "algorithms by chance and the answer is then arbitrary",
             ),
             ParamSpec(
-                "packet_format", "string", False,
+                "packet_format",
+                "string",
+                False,
                 "how each frame string in 'packets' is encoded",
-                default="hex", choices=_PACKET_FORMAT_CHOICES,
+                default="hex",
+                choices=_PACKET_FORMAT_CHOICES,
             ),
             ParamSpec(
-                "target_crc", "integer", False,
+                "target_crc",
+                "integer",
+                False,
                 "known CRC value as a decimal integer (packet is then data only)",
             ),
             ParamSpec(
-                "target_crc_hex", "string", False,
+                "target_crc_hex",
+                "string",
+                False,
                 "known CRC value as a hex string (packet is then data only)",
             ),
             ParamSpec(
-                "endian", "string", False,
+                "endian",
+                "string",
+                False,
                 "byte order(s) of the trailing CRC field to test",
-                default="both", choices=_ENDIAN_CHOICES,
+                default="both",
+                choices=_ENDIAN_CHOICES,
             ),
             ParamSpec(
-                "algorithms", "string", False,
+                "algorithms",
+                "string",
+                False,
                 "fnmatch glob narrowing the scan to a family (e.g. 'crc16-*')",
             ),
             ParamSpec(
-                "width", "integer", False,
+                "width",
+                "integer",
+                False,
                 "restrict candidates to this CRC width in bits",
             ),
             ParamSpec(
-                "match", "string", False,
+                "match",
+                "string",
+                False,
                 "scan strategy",
-                default="first", choices=_MATCH_CHOICES,
+                default="first",
+                choices=_MATCH_CHOICES,
             ),
             _P_ENCODING,
             ParamSpec(
-                "form", "string", False,
+                "form",
+                "string",
+                False,
                 "fnmatch glob over named payload forms to try (e.g. JSON frames)",
             ),
         ),
@@ -467,21 +501,31 @@ _register(
         python_api="crcglot.identify_trailer",
         params=(
             ParamSpec(
-                "packets", "array[string]", True,
+                "packets",
+                "array[string]",
+                True,
                 "frames (message + trailing field), encoded per packet_format",
             ),
             ParamSpec(
-                "packet_format", "string", False,
+                "packet_format",
+                "string",
+                False,
                 "how each frame string is encoded",
-                default="hex", choices=_PACKET_FORMAT_CHOICES,
+                default="hex",
+                choices=_PACKET_FORMAT_CHOICES,
             ),
             ParamSpec(
-                "endian", "string", False,
+                "endian",
+                "string",
+                False,
                 "byte order(s) tried for the 16/32-bit checksums",
-                default="both", choices=_ENDIAN_CHOICES,
+                default="both",
+                choices=_ENDIAN_CHOICES,
             ),
             ParamSpec(
-                "trailers", "string", False,
+                "trailers",
+                "string",
+                False,
                 "fnmatch glob narrowing the candidate trailers (e.g. 'sha*')",
             ),
             _P_ENCODING,
@@ -557,57 +601,82 @@ _register(
         python_api="crcglot.reverse_packets",
         params=(
             ParamSpec(
-                "packets", "array[string]", True,
+                "packets",
+                "array[string]",
+                True,
                 "frames (message + trailing CRC), encoded per packet_format; "
                 "include at least two same-length frames with different content",
             ),
             ParamSpec(
-                "crc_bytes", "integer", False,
-                "trailing CRC field size in bytes for binary frames; "
-                "null auto-detects",
+                "crc_bytes",
+                "integer",
+                False,
+                "trailing CRC field size in bytes for binary frames; null auto-detects",
             ),
             ParamSpec(
-                "crc_byte_order", "string", False,
+                "crc_byte_order",
+                "string",
+                False,
                 "byte order of the trailing CRC field",
-                default="big", choices=_ENDIAN_CHOICES,
+                default="big",
+                choices=_ENDIAN_CHOICES,
             ),
             ParamSpec(
-                "packet_format", "string", False,
+                "packet_format",
+                "string",
+                False,
                 "how each frame string is encoded",
-                default="hex", choices=_PACKET_FORMAT_CHOICES,
+                default="hex",
+                choices=_PACKET_FORMAT_CHOICES,
             ),
             _P_ENCODING,
             ParamSpec(
-                "std_algo_only", "boolean", False,
+                "std_algo_only",
+                "boolean",
+                False,
                 "restrict to the catalogue tier; no algebraic recovery",
                 default=False,
             ),
             ParamSpec(
-                "width", "integer", False,
+                "width",
+                "integer",
+                False,
                 "fix the CRC width in bits when known",
             ),
             ParamSpec(
-                "refin", "boolean", False,
+                "refin",
+                "boolean",
+                False,
                 "fix input reflection when known",
             ),
             ParamSpec(
-                "refout", "boolean", False,
+                "refout",
+                "boolean",
+                False,
                 "fix output reflection when known",
             ),
             ParamSpec(
-                "poly", "integer", False,
+                "poly",
+                "integer",
+                False,
                 "fix the polynomial when known",
             ),
             ParamSpec(
-                "init", "integer", False,
+                "init",
+                "integer",
+                False,
                 "fix the initial register value when known",
             ),
             ParamSpec(
-                "xorout", "integer", False,
+                "xorout",
+                "integer",
+                False,
                 "fix the final XOR when known",
             ),
             ParamSpec(
-                "validate", "boolean", False,
+                "validate",
+                "boolean",
+                False,
                 "hold out one frame to check the recovered model generalizes",
                 default=True,
             ),
@@ -669,9 +738,12 @@ _register(
             _P_PACKET_TEXT,
             _P_PACKET_B64,
             ParamSpec(
-                "crc_byte_order", "string", False,
+                "crc_byte_order",
+                "string",
+                False,
                 "byte order of the trailing CRC field",
-                default="big", choices=_CRC_BYTE_ORDER_CHOICES,
+                default="big",
+                choices=_CRC_BYTE_ORDER_CHOICES,
             ),
             _P_ENCODING,
         ),
@@ -754,11 +826,15 @@ _register(
             _P_ALGORITHM,
             _P_CUSTOM_PARAMS,
             ParamSpec(
-                "data_texts", "array[string]", False,
+                "data_texts",
+                "array[string]",
+                False,
                 "messages as text (exactly one of data_texts / data_b64s)",
             ),
             ParamSpec(
-                "data_b64s", "array[string]", False,
+                "data_b64s",
+                "array[string]",
+                False,
                 "messages as base64-encoded raw bytes "
                 "(exactly one of data_texts / data_b64s)",
             ),
@@ -803,27 +879,38 @@ _register(
             _P_DATA_TEXT,
             _P_DATA_B64,
             ParamSpec(
-                "crc_byte_order", "string", False,
+                "crc_byte_order",
+                "string",
+                False,
                 "byte order of the appended CRC bytes",
-                default="big", choices=_CRC_BYTE_ORDER_CHOICES,
+                default="big",
+                choices=_CRC_BYTE_ORDER_CHOICES,
             ),
             ParamSpec(
-                "sep", "string", False,
+                "sep",
+                "string",
+                False,
                 "text mode: separator between data and the hex CRC",
                 default=" ",
             ),
             ParamSpec(
-                "leader", "string", False,
+                "leader",
+                "string",
+                False,
                 "text mode: hex leader before the CRC ('', '0x', or '0X')",
                 default="",
             ),
             ParamSpec(
-                "uppercase", "boolean", False,
+                "uppercase",
+                "boolean",
+                False,
                 "text mode: uppercase hex digits",
                 default=False,
             ),
             ParamSpec(
-                "fmt", "string", False,
+                "fmt",
+                "string",
+                False,
                 "text mode: str.format template over {data} {sep} {leader} {crc}",
                 default="{data}{sep}{leader}{crc}",
             ),
@@ -932,37 +1019,53 @@ _register(
         python_api="crcglot.generate_files",
         params=(
             ParamSpec(
-                "language", "string", True,
+                "language",
+                "string",
+                True,
                 "target language",
                 choices=_LANGUAGE_CHOICES,
             ),
             ParamSpec(
-                "algorithm", "string | array[string]", False,
+                "algorithm",
+                "string | array[string]",
+                False,
                 "catalogue name(s); a list or space-separated string bundles "
                 "several into one file (exactly one of algorithm / custom_params)",
             ),
             _P_CUSTOM_PARAMS,
             ParamSpec(
-                "variant", "string", False,
+                "variant",
+                "string",
+                False,
                 "implementation shape",
-                default="auto", choices=_VARIANT_CHOICES,
+                default="auto",
+                choices=_VARIANT_CHOICES,
             ),
             ParamSpec(
-                "symbol", "string", False,
+                "symbol",
+                "string",
+                False,
                 "emit this identifier verbatim, bypassing naming "
                 "(single algorithm; not for Java)",
             ),
             ParamSpec(
-                "name", "string", False,
+                "name",
+                "string",
+                False,
                 "rename the CRC; cased per target language (single algorithm)",
             ),
             ParamSpec(
-                "comment_style", "string", False,
+                "comment_style",
+                "string",
+                False,
                 "documentation style of the emitted comments",
-                default="plain", choices=_COMMENT_STYLE_CHOICES,
+                default="plain",
+                choices=_COMMENT_STYLE_CHOICES,
             ),
             ParamSpec(
-                "naming", "string", False,
+                "naming",
+                "string",
+                False,
                 "casing of the public function / method names; "
                 "null uses the language's idiomatic default",
                 choices=_NAMING_CHOICES,
@@ -1002,9 +1105,7 @@ _register(
         cli_command="credits",
         python_api="crcglot.ATTRIBUTION",
         params=(),
-        result_fields=(
-            ResultField("attribution", "the acknowledgments text"),
-        ),
+        result_fields=(ResultField("attribution", "the acknowledgments text"),),
     )
 )
 

@@ -42,22 +42,28 @@ Thank you.
 # Use MappingProxyType so the published per-entry dicts are read-only
 # from outside the module -- callers can't mutate the official table.
 ACKNOWLEDGMENTS: tuple[Mapping[str, str], ...] = (
-    MappingProxyType({
-        "name": "reveng CRC catalogue",
-        "author": "Greg Cook",
-        "url": "https://reveng.sourceforge.io/crc-catalogue/all.htm",
-        "role": "source of 70 of crcglot's 72 catalogue entries",
-    }),
-    MappingProxyType({
-        "name": "zlib",
-        "author": "Mark Adler, Jean-loup Gailly et al.",
-        "url": "https://zlib.net/",
-        "role": "hardware-accelerated runtime CRC-32 (PCLMULQDQ / PMULL)",
-    }),
-    MappingProxyType({
-        "name": "Rocksoft Model CRC parameterization",
-        "author": "Ross N. Williams",
-        "url": "http://ross.net/crc/download/crc_v3.txt",
-        "role": "the (width, poly, init, refin, refout, xorout) vocabulary",
-    }),
+    MappingProxyType(
+        {
+            "name": "reveng CRC catalogue",
+            "author": "Greg Cook",
+            "url": "https://reveng.sourceforge.io/crc-catalogue/all.htm",
+            "role": "source of 70 of crcglot's 72 catalogue entries",
+        }
+    ),
+    MappingProxyType(
+        {
+            "name": "zlib",
+            "author": "Mark Adler, Jean-loup Gailly et al.",
+            "url": "https://zlib.net/",
+            "role": "hardware-accelerated runtime CRC-32 (PCLMULQDQ / PMULL)",
+        }
+    ),
+    MappingProxyType(
+        {
+            "name": "Rocksoft Model CRC parameterization",
+            "author": "Ross N. Williams",
+            "url": "http://ross.net/crc/download/crc_v3.txt",
+            "role": "the (width, poly, init, refin, refout, xorout) vocabulary",
+        }
+    ),
 )

@@ -31,6 +31,7 @@ crcglot offers each language only the styles its doc-tool actually understands: 
 
 ```python
 from crcglot.comments import comment_styles_for_language
+
 for s in comment_styles_for_language("python"):
     print(s.name, "|", s.label, "|", s.description)
 # plain  | Plain            | Human-readable comments in the language's native syntax

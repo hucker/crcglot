@@ -57,7 +57,10 @@ from crcglot.comments import (
 
 
 def _format_table_go(
-    table: list[int], width: int, gtype: str, fname: str,
+    table: list[int],
+    width: int,
+    gtype: str,
+    fname: str,
 ) -> str:
     """Format a lookup table as a Go ``var`` array literal.
 
@@ -76,7 +79,10 @@ def _format_table_go(
 
 
 def _format_slice8_tables_go(
-    tables: list[list[int]], width: int, gtype: str, fname: str,
+    tables: list[list[int]],
+    width: int,
+    gtype: str,
+    fname: str,
 ) -> str:
     """Format the 8 slice-by-8 tables as a Go 2D ``var`` array literal.
 
@@ -89,8 +95,7 @@ def _format_slice8_tables_go(
         lines.append(f"    {{ // T{t_idx}")
         for row in range(0, 256, 8):
             vals = ", ".join(
-                f"0x{table[i]:0{hex_w}X}"
-                for i in range(row, min(row + 8, 256))
+                f"0x{table[i]:0{hex_w}X}" for i in range(row, min(row + 8, 256))
             )
             lines.append(f"        {vals},")
         lines.append(f"    }},")
@@ -99,7 +104,10 @@ def _format_slice8_tables_go(
 
 
 def _update_loop_go_slice8(
-    w: int, refin: bool, gtype: str, fname: str,
+    w: int,
+    refin: bool,
+    gtype: str,
+    fname: str,
 ) -> list[str]:
     """Emit the per-8-byte slice-by-8 main loop + byte-by-byte tail for Go.
 
@@ -351,8 +359,12 @@ def generate_go(
     if algo is None:
         return None
     return generate_go_from_entry(
-        name, algo, symbol=symbol, variant=variant,
-        comment_style=comment_style, naming=naming,
+        name,
+        algo,
+        symbol=symbol,
+        variant=variant,
+        comment_style=comment_style,
+        naming=naming,
     )
 
 
@@ -427,13 +439,27 @@ def generate_go_from_entry(
 
     style = comment_style_for("go", comment_style)
     provenance = build_prov(
-        algo_source=algo.source, algorithm=name, target="go",
-        variant=resolved, comment=comment_style, symbol=base, naming=naming,
+        algo_source=algo.source,
+        algorithm=name,
+        target="go",
+        variant=resolved,
+        comment=comment_style,
+        symbol=base,
+        naming=naming,
     )
     meta = AlgoMeta(
-        name=name, desc=desc, width=w, poly=poly, init=init, refin=refin,
-        refout=refout, xorout=xorout, check=check, variant=variant,
-        provenance=provenance, custom=algo.source == "custom",
+        name=name,
+        desc=desc,
+        width=w,
+        poly=poly,
+        init=init,
+        refin=refin,
+        refout=refout,
+        xorout=xorout,
+        check=check,
+        variant=variant,
+        provenance=provenance,
+        custom=algo.source == "custom",
     )
     goldens = goldens_for(algo)
     usage = UsageExample(
@@ -447,10 +473,13 @@ def generate_go_from_entry(
         selftest_returns="returns true on success",
     )
     docs = standard_doc_blocks(
-        names, state_type=gtype,
+        names,
+        state_type=gtype,
         data_params=(DocParam("data", "the message bytes."),),
         selftest_returns="true",
-        refin=refin, refout=refout, xorout=xorout,
+        refin=refin,
+        refout=refout,
+        xorout=xorout,
         independent_refs=goldens is not None,
     )
 

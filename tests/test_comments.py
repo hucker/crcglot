@@ -44,6 +44,7 @@ def _names(lang: str, name: str = "crc32") -> dict[str, str]:
     naming = LANGUAGES[lang].default_naming
     if lang == "csharp":
         from crcglot.lang.csharp import _cs_method_names
+
         return _cs_method_names(naming)
     return crc_function_names(_func_name(name), naming)
 
@@ -91,9 +92,16 @@ def test_every_registered_style_resolves_on_its_language() -> None:
     """All eight styles are implemented and resolve on a language they target."""
     # Arrange -- each style mapped to one language it is registered for.
     style_lang = {
-        "plain": "c", "doxygen": "c", "google": "python", "numpy": "python",
-        "rest": "python", "rustdoc": "rust", "godoc": "go", "javadoc": "java",
-        "jsdoc": "typescript", "docfx": "csharp",
+        "plain": "c",
+        "doxygen": "c",
+        "google": "python",
+        "numpy": "python",
+        "rest": "python",
+        "rustdoc": "rust",
+        "godoc": "go",
+        "javadoc": "java",
+        "jsdoc": "typescript",
+        "docfx": "csharp",
     }
 
     # Assert -- the map covers exactly the registry, and each pair resolves.
@@ -221,9 +229,7 @@ def test_doxygen_emits_tagged_docs(lang: str) -> None:
     style decides the syntax.  One DoxygenStyle serves all three languages.
     """
     # Act
-    out = LANGUAGES[lang].generator(
-        "crc32", variant="table", comment_style="doxygen"
-    )
+    out = LANGUAGES[lang].generator("crc32", variant="table", comment_style="doxygen")
     src = "\n".join(out) if isinstance(out, tuple) else out
 
     # Assert -- the doc-tool tags appear and the blocks stay balanced.
@@ -307,9 +313,7 @@ def test_google_is_python_only() -> None:
 def test_numpy_emits_underlined_sections() -> None:
     """numpydoc renders underlined Parameters/Returns sections, valid Python."""
     # Act
-    src = LANGUAGES["python"].generator(
-        "crc32", variant="table", comment_style="numpy"
-    )
+    src = LANGUAGES["python"].generator("crc32", variant="table", comment_style="numpy")
 
     # Assert -- section header underlined with matching-length dashes.
     assert "Parameters\n    ----------" in src, "numpy needs an underlined Parameters"
@@ -320,9 +324,7 @@ def test_numpy_emits_underlined_sections() -> None:
 def test_rest_emits_param_field_lists() -> None:
     """reST renders :param:/:returns: field lists, valid Python."""
     # Act
-    src = LANGUAGES["python"].generator(
-        "crc32", variant="table", comment_style="rest"
-    )
+    src = LANGUAGES["python"].generator("crc32", variant="table", comment_style="rest")
 
     # Assert
     assert ":param state: running int state" in src, "rest needs :param: fields"
@@ -345,9 +347,7 @@ def test_numpy_and_rest_are_python_only() -> None:
 def test_rustdoc_emits_markdown_sections() -> None:
     """rustdoc renders /// item docs with # Arguments / # Returns Markdown."""
     # Act
-    src = LANGUAGES["rust"].generator(
-        "crc32", variant="table", comment_style="rustdoc"
-    )
+    src = LANGUAGES["rust"].generator("crc32", variant="table", comment_style="rustdoc")
 
     # Assert -- Markdown section headers + backtick-quoted param bullets, all
     # inside outer (``///``) doc comments.
@@ -369,9 +369,7 @@ def test_rustdoc_is_rust_only() -> None:
 def test_godoc_doc_opens_with_identifier() -> None:
     """godoc docs open with the declared name (Go's golint convention)."""
     # Act
-    src = LANGUAGES["go"].generator(
-        "crc32", variant="table", comment_style="godoc"
-    )
+    src = LANGUAGES["go"].generator("crc32", variant="table", comment_style="godoc")
 
     # Assert -- the doc comment opens with the (Pascal, by Go default) name.
     go = _names("go")
@@ -397,9 +395,7 @@ def test_godoc_is_go_only() -> None:
 def test_javadoc_emits_param_return_no_brief() -> None:
     """JavaDoc uses @param/@return and -- unlike doxygen -- no @brief/@file."""
     # Act
-    src = LANGUAGES["java"].generator(
-        "crc32", variant="table", comment_style="javadoc"
-    )
+    src = LANGUAGES["java"].generator("crc32", variant="table", comment_style="javadoc")
 
     # Assert
     assert "@param state running int state" in src, "javadoc needs @param"
@@ -442,9 +438,7 @@ def test_javadoc_jsdoc_language_restrictions() -> None:
 def test_docfx_emits_xml_doc_tags() -> None:
     """docfx renders /// <summary> <param name=...> <returns> XML for C#."""
     # Act
-    src = LANGUAGES["csharp"].generator(
-        "crc32", variant="table", comment_style="docfx"
-    )
+    src = LANGUAGES["csharp"].generator("crc32", variant="table", comment_style="docfx")
 
     # Assert -- line-prefixed (///) XML tags, params keyed by name.
     assert "/// <summary>" in src, "docfx must open a <summary>"
@@ -488,7 +482,9 @@ def test_comment_style_default_is_plain() -> None:
     explicit = "\n".join(  # rust returns a str, but stay uniform
         s if isinstance(s, str) else "\n".join(s)
         for s in [
-            LANGUAGES["rust"].generator("crc32", variant="bitwise", comment_style="plain")
+            LANGUAGES["rust"].generator(
+                "crc32", variant="bitwise", comment_style="plain"
+            )
         ]
     )
 
@@ -602,8 +598,15 @@ def test_finalize_summary_reflect_case() -> None:
     from crcglot.catalogue import AlgorithmInfo
 
     algo = AlgorithmInfo(
-        width=8, poly=0x07, init=0x00, refin=True, refout=False,
-        xorout=0x55, check=0x00, desc="reflect-case probe", source="custom",
+        width=8,
+        poly=0x07,
+        init=0x00,
+        refin=True,
+        refout=False,
+        xorout=0x55,
+        check=0x00,
+        desc="reflect-case probe",
+        source="custom",
     )
 
     # Act
@@ -726,12 +729,12 @@ def test_no_catalogue_description_contains_block_marker() -> None:
     """
     # Act / Assert
     offenders = [
-        name for name, algo in ALGORITHMS.items()
+        name
+        for name, algo in ALGORITHMS.items()
         if "/*" in algo.desc or "*/" in algo.desc
     ]
     assert offenders == [], (
-        f"catalogue descriptions must not contain block-comment markers: "
-        f"{offenders}"
+        f"catalogue descriptions must not contain block-comment markers: {offenders}"
     )
 
 
@@ -748,23 +751,30 @@ def test_no_catalogue_description_contains_block_marker() -> None:
 
 _PROV_MARKER = "Reproduce with crcglot:"
 _PROV_KEYS = (
-    "version", "algorithm", "target", "variant", "comment", "symbol", "naming",
+    "version",
+    "algorithm",
+    "target",
+    "variant",
+    "comment",
+    "symbol",
+    "naming",
 )
 
 # Every (language, style) pair, derived from the registry so a new style is
 # covered automatically (age-proof, per the project's cruft-audit guidance).
 _PROV_STYLE_CELLS = [
-    (lang, style)
-    for lang in sorted(LANGUAGES)
-    for style in styles_for_language(lang)
+    (lang, style) for lang in sorted(LANGUAGES) for style in styles_for_language(lang)
 ]
 
 
-def _prov_source(lang: str, *, style: str, name: str = "crc32",
-                 variant: str = "bitwise") -> str:
+def _prov_source(
+    lang: str, *, style: str, name: str = "crc32", variant: str = "bitwise"
+) -> str:
     """Generate ``name`` for ``lang`` in ``style`` and flatten to one string."""
     out = LANGUAGES[lang].generator(
-        name, variant=variant, comment_style=style,
+        name,
+        variant=variant,
+        comment_style=style,
     )
     assert out is not None, f"{lang}/{style}: generator returned None for {name!r}"
     return "\n".join(out) if isinstance(out, tuple) else out
@@ -896,9 +906,7 @@ class TestCustomProvenanceScoping:
         src = self._content(language, custom=cust)
 
         # Assert -- no reveng claim, no independence claim, scoped note present.
-        assert "reveng/" not in src, (
-            f"{language}: custom output claims a reveng origin"
-        )
+        assert "reveng/" not in src, f"{language}: custom output claims a reveng origin"
         assert self._REVENG_LINE not in src, (
             f"{language}: custom output claims a verified reference"
         )

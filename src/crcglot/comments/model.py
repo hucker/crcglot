@@ -222,7 +222,7 @@ DEFAULT_SELFTEST_INPUTS_NOTE = (
 #: so they are dropped here; the empty input is kept because it exercises a
 #: distinct path (init then finalize, no update iterations).
 HDL_SELFTEST_INPUTS_NOTE = (
-    "Checks two fixed inputs -- the empty string and \"123456789\" -- against "
+    'Checks two fixed inputs -- the empty string and "123456789" -- against '
     "references from two independent engines that had to agree.  These targets "
     "are bitwise with no lookup table, so the larger table-coverage vectors the "
     "software targets use are omitted; the empty input still exercises the "
@@ -235,7 +235,7 @@ HDL_SELFTEST_INPUTS_NOTE = (
 #: crcglot computed itself -- say exactly that instead of the catalogue
 #: wording, which would overclaim independence.
 CUSTOM_SELFTEST_INPUTS_NOTE = (
-    'A custom polynomial has no independent reference, so this checks a '
+    "A custom polynomial has no independent reference, so this checks a "
     'single "123456789" value computed by crcglot itself.  That still '
     "catches a compiler / endianness / width mismatch on your toolchain, but "
     "unlike a catalogue algorithm it cannot catch an error shared by the "

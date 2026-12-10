@@ -43,9 +43,12 @@ def _has_jdk() -> bool:
     if _JAVAC is None or _JAVA is None:
         return False
     try:
-        return subprocess.run(
-            [_JAVAC, "-version"], capture_output=True, timeout=30
-        ).returncode == 0
+        return (
+            subprocess.run(
+                [_JAVAC, "-version"], capture_output=True, timeout=30
+            ).returncode
+            == 0
+        )
     except (OSError, subprocess.TimeoutExpired):
         return False
 
@@ -156,9 +159,15 @@ class TestGenerateJava:
         # Arrange -- a synthetic algorithm where refout != refin (no
         # catalogue entry reaches this branch).
         algo = AlgorithmInfo(
-            width=16, poly=0x1021, init=0xFFFF,
-            refin=False, refout=True, xorout=0x0000,
-            check=0, desc="refout != refin synthetic", source="custom",
+            width=16,
+            poly=0x1021,
+            init=0xFFFF,
+            refin=False,
+            refout=True,
+            xorout=0x0000,
+            check=0,
+            desc="refout != refin synthetic",
+            source="custom",
         )
 
         # Act
@@ -264,7 +273,7 @@ def _java_batch_check_method(idx: int, name: str, variant: _Variant) -> str:
         f"    static void c{idx}() {{\n"
         "        try {\n"
         "            String r;\n"
-        f"            if (!{cls}.{sym}_self_test()) r = \"FAIL:oneshot\";\n"
+        f'            if (!{cls}.{sym}_self_test()) r = "FAIL:oneshot";\n'
         "            else {\n"
         "                byte[] full = { 0x31,0x32,0x33,0x34,0x35,0x36,0x37,0x38,0x39 };\n"
         f"                {jtype} s = {cls}.{sym}_init();\n"
@@ -274,12 +283,12 @@ def _java_batch_check_method(idx: int, name: str, variant: _Variant) -> str:
         "                for (int i = 0; i < full.length; i++) {\n"
         f"                    s2 = {cls}.{sym}_update(s2, new byte[] {{ full[i] }});\n"
         "                }\n"
-        f"                if ({cls}.{sym}_finalize(s) != {lit}) r = \"FAIL:streaming\";\n"
-        f"                else if ({cls}.{sym}_finalize(s2) != {lit}) r = \"FAIL:bytewise\";\n"
-        "                else r = \"PASS\";\n"
+        f'                if ({cls}.{sym}_finalize(s) != {lit}) r = "FAIL:streaming";\n'
+        f'                else if ({cls}.{sym}_finalize(s2) != {lit}) r = "FAIL:bytewise";\n'
+        '                else r = "PASS";\n'
         "            }\n"
-        f"            System.out.println(\"{tag} \" + r);\n"
-        f"        }} catch (Throwable e) {{ System.out.println(\"{tag} FAIL:exception\"); }}\n"
+        f'            System.out.println("{tag} " + r);\n'
+        f'        }} catch (Throwable e) {{ System.out.println("{tag} FAIL:exception"); }}\n'
         "    }"
     )
 
@@ -302,7 +311,8 @@ def _compile_and_run_java(tmp_path, class_name: str, source: str):
     src_path.write_text(source, encoding="utf-8")
     comp = subprocess.run(
         [str(_JAVAC), "-d", str(tmp_path), str(src_path)],
-        capture_output=True, cwd=tmp_path,
+        capture_output=True,
+        cwd=tmp_path,
     )
     if comp.returncode != 0:
         pytest.fail(
@@ -311,7 +321,8 @@ def _compile_and_run_java(tmp_path, class_name: str, source: str):
         )
     return subprocess.run(
         [str(_JAVA), "-cp", str(tmp_path), class_name],
-        capture_output=True, cwd=tmp_path,
+        capture_output=True,
+        cwd=tmp_path,
     )
 
 
@@ -438,7 +449,9 @@ _ASYM_IDS = ["refin-only", "refout-only-xor"]
 
 
 @pytest.fixture(scope="session")
-def java_asymmetric_results(asymmetric_oracle_cases, tmp_path_factory) -> dict[str, str]:
+def java_asymmetric_results(
+    asymmetric_oracle_cases, tmp_path_factory
+) -> dict[str, str]:
     """Compile both refin != refout customs plus an oracle-literal driver
     into one container class, run once, return ``{label: "PASS"|"FAIL"}``."""
     if not HAS_JDK:
@@ -456,10 +469,10 @@ def java_asymmetric_results(asymmetric_oracle_cases, tmp_path_factory) -> dict[s
             "            byte[] full = { 0x31,0x32,0x33,0x34,0x35,0x36,0x37,0x38,0x39 };\n"
             f"            {jtype} s = C_{sym}.{sym}_init();\n"
             f"            s = C_{sym}.{sym}_update(s, full);\n"
-            f"            System.out.println(\"{label} \" + "
+            f'            System.out.println("{label} " + '
             f"((C_{sym}.{sym}_finalize(s) == 0x{oracle:X}"
-            f"{'L' if algo.width == 64 else ''}) ? \"PASS\" : \"FAIL\"));\n"
-            f"        }} catch (Throwable e) {{ System.out.println(\"{label} FAIL:exception\"); }}"
+            f'{"L" if algo.width == 64 else ""}) ? "PASS" : "FAIL"));\n'
+            f'        }} catch (Throwable e) {{ System.out.println("{label} FAIL:exception"); }}'
         )
     src = (
         "\n\n".join(members)

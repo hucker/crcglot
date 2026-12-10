@@ -118,8 +118,8 @@ Everything the CLI does is callable from Python, behind two typed registries.  `
 ```python
 from crcglot import LANGUAGES, ALGORITHMS
 
-header, source = LANGUAGES["c"].generator("crc32")     # generate
-modbus = ALGORITHMS["crc16-modbus"]                    # introspect
+header, source = LANGUAGES["c"].generator("crc32")  # generate
+modbus = ALGORITHMS["crc16-modbus"]  # introspect
 print(modbus.width, hex(modbus.check), modbus.desc)
 # → 16 0x4b37 Modbus RTU serial protocol
 ```

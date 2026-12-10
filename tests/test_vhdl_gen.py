@@ -54,15 +54,15 @@ class TestGenerateVhdl:
         assert code is not None, "generator returned code"
         assert "package crc16_modbus_pkg" in code, "package header present"
         assert "function crc16_modbus(" in code, "compute function declared"
-        assert (
-            "function crc16_modbus_self_test return boolean" in code
-        ), "self_test function declared"
+        assert "function crc16_modbus_self_test return boolean" in code, (
+            "self_test function declared"
+        )
         assert "ieee.numeric_std" in code, "uses numeric_std for unsigned arithmetic"
-        assert "0x4B37" in code or "19255" in code, "self_test checks against reveng value"
+        assert "0x4B37" in code or "19255" in code, (
+            "self_test checks against reveng value"
+        )
 
-    @pytest.mark.parametrize(
-        "name", ["crc16-modbus", "crc32", "crc8", "crc24-openpgp"]
-    )
+    @pytest.mark.parametrize("name", ["crc16-modbus", "crc32", "crc8", "crc24-openpgp"])
     def test_self_test_checks_empty_and_check(self, name):
         """The self_test checks the empty input as well as the check string.
 
@@ -75,12 +75,13 @@ class TestGenerateVhdl:
         # Arrange
         from crcglot._vectors import VECTORS
         from crcglot.lang.vhdl import _vhdl_lit
+
         code = generate_vhdl(name)
         assert code is not None, f"generate_vhdl({name!r}) returned code"
         algo = ALGORITHMS[name]
         g = VECTORS[name]
         fn = name.replace("-", "_") + "_self_test"
-        body = code[code.index(f"function {fn} return boolean is"):]
+        body = code[code.index(f"function {fn} return boolean is") :]
         body = body[: body.index("end function;")]
 
         # Assert
@@ -174,8 +175,7 @@ class TestGeneratedVhdlExecutes:
             cwd=tmp_path,
         )
         assert analyze.returncode == 0, (
-            f"{name}: ghdl analyze failed: "
-            f"{analyze.stderr.decode(errors='replace')}"
+            f"{name}: ghdl analyze failed: {analyze.stderr.decode(errors='replace')}"
         )
 
         # Act -- elaborate the testbench entity
@@ -268,8 +268,7 @@ class TestGeneratedVhdlStreaming:
         ]:
             result = subprocess.run(args, capture_output=True, cwd=tmp_path)
             assert result.returncode == 0, (
-                f"{name}: ghdl {stage} failed: "
-                f"{result.stderr.decode(errors='replace')}"
+                f"{name}: ghdl {stage} failed: {result.stderr.decode(errors='replace')}"
             )
 
 
@@ -311,15 +310,15 @@ def _vhdl_batch_process(name: str, sym: str) -> str:
         "        variable l : line;\n"
         "    begin\n"
         f"        if not {sym}_self_test then\n"
-        f"            write(l, string'(\"{tag} FAIL:oneshot\"));\n"
+        f'            write(l, string\'("{tag} FAIL:oneshot"));\n'
         "        else\n"
         f"            s := {sym}_init;\n"
         f'            s := {sym}_update(s, x"31323334");\n'
         f'            s := {sym}_update(s, x"3536373839");\n'
         f"            if {sym}_finalize(s) = {lit} then\n"
-        f"                write(l, string'(\"{tag} PASS\"));\n"
+        f'                write(l, string\'("{tag} PASS"));\n'
         "            else\n"
-        f"                write(l, string'(\"{tag} FAIL:streaming\"));\n"
+        f'                write(l, string\'("{tag} FAIL:streaming"));\n'
         "            end if;\n"
         "        end if;\n"
         "        writeline(output, l);\n"
@@ -358,7 +357,8 @@ def vhdl_batch_results(tmp_path_factory) -> dict[str, str]:
     (d / "batch_tb.vhd").write_text(tb)
     analyze = subprocess.run(
         ["ghdl", "-a", "--std=08", *vhd_files, "batch_tb.vhd"],
-        capture_output=True, cwd=d,
+        capture_output=True,
+        cwd=d,
     )
     if analyze.returncode != 0:
         pytest.fail(
@@ -366,7 +366,9 @@ def vhdl_batch_results(tmp_path_factory) -> dict[str, str]:
             + analyze.stderr.decode(errors="replace")[:3000]
         )
     elaborate = subprocess.run(
-        ["ghdl", "-e", "--std=08", "batch_tb"], capture_output=True, cwd=d,
+        ["ghdl", "-e", "--std=08", "batch_tb"],
+        capture_output=True,
+        cwd=d,
     )
     if elaborate.returncode != 0:
         pytest.fail(
@@ -374,7 +376,9 @@ def vhdl_batch_results(tmp_path_factory) -> dict[str, str]:
             + elaborate.stderr.decode(errors="replace")[:3000]
         )
     run = subprocess.run(
-        ["ghdl", "-r", "--std=08", "batch_tb"], capture_output=True, cwd=d,
+        ["ghdl", "-r", "--std=08", "batch_tb"],
+        capture_output=True,
+        cwd=d,
     )
     results: dict[str, str] = {}
     for line in run.stdout.decode(errors="replace").splitlines():

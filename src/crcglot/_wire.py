@@ -264,9 +264,7 @@ def detect_match_to_dict(match: Any) -> dict[str, Any]:
         # TextFormat or HexFormat: surface every attr as a dict.
         out["padding_kind"] = type(pad).__name__
         out["padding"] = {
-            k: _wire_value(v)
-            for k, v in vars(pad).items()
-            if not k.startswith("_")
+            k: _wire_value(v) for k, v in vars(pad).items() if not k.startswith("_")
         }
     return out
 

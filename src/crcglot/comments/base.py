@@ -40,17 +40,17 @@ class _Syntax:
 
 
 _PLAIN_SYNTAX: dict[str, _Syntax] = {
-    "c":          _Syntax("block"),
-    "csharp":     _Syntax("line", prefix="//"),
-    "go":         _Syntax("line", prefix="//"),
-    "java":       _Syntax("line", prefix="//"),
-    "lua":        _Syntax("line", prefix="--"),
-    "python":     _Syntax("docstring"),
-    "rust":       _Syntax("line", prefix="///", header_prefix="//"),
+    "c": _Syntax("block"),
+    "csharp": _Syntax("line", prefix="//"),
+    "go": _Syntax("line", prefix="//"),
+    "java": _Syntax("line", prefix="//"),
+    "lua": _Syntax("line", prefix="--"),
+    "python": _Syntax("docstring"),
+    "rust": _Syntax("line", prefix="///", header_prefix="//"),
     "typescript": _Syntax("line", prefix="//"),
-    "verilog":    _Syntax("line", prefix="//"),
-    "vhdl":       _Syntax("line", prefix="--"),
-    "zig":        _Syntax("line", prefix="///", header_prefix="//"),
+    "verilog": _Syntax("line", prefix="//"),
+    "vhdl": _Syntax("line", prefix="--"),
+    "zig": _Syntax("line", prefix="///", header_prefix="//"),
 }
 
 #: The shared ``/** ... */`` block syntax used by doxygen, javadoc and jsdoc.
@@ -154,7 +154,7 @@ def _header_body(meta: AlgoMeta, usage: UsageExample) -> list[str]:
     body = [
         f"{meta.name} -- {meta.desc}",
         f"Parameters: {params}.",
-        f"check: {usage.oneshot} over \"123456789\" == {_hex(meta.check, meta.width)}",
+        f'check: {usage.oneshot} over "123456789" == {_hex(meta.check, meta.width)}',
         "",
         "Streaming (init -> update -> finalize); update may be called any",
         "number of times over successive chunks of the message:",
@@ -195,7 +195,10 @@ def _block_body(block: DocBlock) -> list[str]:
 
 
 def _tagged_block_body(
-    block: DocBlock, *, param_sep: str, returns_tag: str,
+    block: DocBlock,
+    *,
+    param_sep: str,
+    returns_tag: str,
 ) -> list[str]:
     """A ``/** ... */`` doc body using ``@param`` / ``@return`` block tags.
 

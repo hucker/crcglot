@@ -98,10 +98,24 @@ class TestOracleMutation:
 
         # Act -- run the vectors suite against the corrupted oracle.
         proc = subprocess.run(
-            [sys.executable, "-m", "pytest", str(_VECTOR_TESTS),
-             "-p", "mutate_goldens", "-o", "addopts=", "-q", "--no-header",
-             "-p", "no:cacheprovider"],
-            capture_output=True, text=True, cwd=_REPO, env=env,
+            [
+                sys.executable,
+                "-m",
+                "pytest",
+                str(_VECTOR_TESTS),
+                "-p",
+                "mutate_goldens",
+                "-o",
+                "addopts=",
+                "-q",
+                "--no-header",
+                "-p",
+                "no:cacheprovider",
+            ],
+            capture_output=True,
+            text=True,
+            cwd=_REPO,
+            env=env,
         )
 
         # Assert -- the run must fail, with exactly the computed split.

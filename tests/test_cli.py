@@ -41,15 +41,18 @@ from crcglot.cli import (
 class TestParseInt:
     """``_parse_int`` accepts hex (0x...) or decimal; case-insensitive on prefix."""
 
-    @pytest.mark.parametrize("value,expected", [
-        ("0", 0),
-        ("42", 42),
-        ("0xFF", 255),
-        ("0xff", 255),
-        ("0X10", 16),
-        ("  0x1234  ", 0x1234),
-        ("65535", 65535),
-    ])
+    @pytest.mark.parametrize(
+        "value,expected",
+        [
+            ("0", 0),
+            ("42", 42),
+            ("0xFF", 255),
+            ("0xff", 255),
+            ("0X10", 16),
+            ("  0x1234  ", 0x1234),
+            ("65535", 65535),
+        ],
+    )
     def test_valid(self, value, expected):
         assert _parse_int(value) == expected
 
@@ -103,15 +106,37 @@ class TestHexToBytes:
 class TestParseBool:
     """``_parse_bool`` is permissive: true/false/1/0/yes/no/on/off, any case."""
 
-    @pytest.mark.parametrize("value", [
-        "true", "True", "TRUE", "1", "yes", "YES", "on", "ON", "  true  ",
-    ])
+    @pytest.mark.parametrize(
+        "value",
+        [
+            "true",
+            "True",
+            "TRUE",
+            "1",
+            "yes",
+            "YES",
+            "on",
+            "ON",
+            "  true  ",
+        ],
+    )
     def test_truthy(self, value):
         assert _parse_bool(value) is True
 
-    @pytest.mark.parametrize("value", [
-        "false", "False", "FALSE", "0", "no", "NO", "off", "OFF", "  false  ",
-    ])
+    @pytest.mark.parametrize(
+        "value",
+        [
+            "false",
+            "False",
+            "FALSE",
+            "0",
+            "no",
+            "NO",
+            "off",
+            "OFF",
+            "  false  ",
+        ],
+    )
     def test_falsy(self, value):
         assert _parse_bool(value) is False
 
@@ -127,13 +152,16 @@ class TestValidateSymbol:
     private ``_symbol_from_stem`` moved here.  Strict (filename == class)
     targets additionally reject a stem that can't be a legal class name."""
 
-    @pytest.mark.parametrize("stem,expected", [
-        ("mycrc", "mycrc"),
-        ("my-crc", "my_crc"),
-        ("crc16.modbus", "crc16_modbus"),
-        ("path/to/my-file", "my_file"),
-        ("a-b.c-d", "a_b_c_d"),
-    ])
+    @pytest.mark.parametrize(
+        "stem,expected",
+        [
+            ("mycrc", "mycrc"),
+            ("my-crc", "my_crc"),
+            ("crc16.modbus", "crc16_modbus"),
+            ("path/to/my-file", "my_file"),
+            ("a-b.c-d", "a_b_c_d"),
+        ],
+    )
     def test_basenames_and_substitutions(self, stem, expected):
         assert LANGUAGES["rust"].validate_symbol(stem) == expected
 
@@ -386,8 +414,8 @@ class TestCodegenStdout:
         out, _err = capsys.readouterr()
         assert rc == 0
         # Both header bits (extern "C") and source bits (#include) present.
-        assert "extern \"C\"" in out
-        assert "#include \"crc16_modbus.h\"" in out
+        assert 'extern "C"' in out
+        assert '#include "crc16_modbus.h"' in out
 
     def test_algorithm_name_is_case_insensitive(self, capsys):
         """The codegen path lowercases the algorithm name before lookup."""
@@ -525,7 +553,9 @@ class TestCodegenFile:
         assert rc == 0, "codegen should succeed"
         src = (tmp_path / "mycrc.c").read_text()
         assert "algorithm: crc16-xmodem" in src, "block labels the catalogue algorithm"
-        assert '.algorithm = "crc16-xmodem"' in src, "record labels the catalogue algorithm"
+        assert '.algorithm = "crc16-xmodem"' in src, (
+            "record labels the catalogue algorithm"
+        )
         assert "mycrc(" in src, "the identifier still follows the file stem"
 
 
@@ -734,10 +764,18 @@ class TestGenerationAdvisories:
 
     def test_custom_crc32_equivalent_is_advised(self, capsys):
         # The CLI has the full params, so a custom CRC that IS crc32 still warns.
-        rc = main([
-            "c", "--custom", "width=32", "poly=0x04C11DB7", "init=0xFFFFFFFF",
-            "refin=true", "refout=true", "xorout=0xFFFFFFFF",
-        ])
+        rc = main(
+            [
+                "c",
+                "--custom",
+                "width=32",
+                "poly=0x04C11DB7",
+                "init=0xFFFFFFFF",
+                "refin=true",
+                "refout=true",
+                "xorout=0xFFFFFFFF",
+            ]
+        )
         _out, err = capsys.readouterr()
         assert rc == 0
         assert "Faster CRC-32" in err, "custom crc32-equivalent should still advise"
@@ -768,7 +806,9 @@ class TestCodegenIntentFlags:
         rc = main(["c", "crc16-modbus", "--fast"])
         out, _err = capsys.readouterr()
         assert rc == 0
-        assert "crcglot_table_crc16_modbus[256]" in out, "fast crc16 should be table-driven"
+        assert "crcglot_table_crc16_modbus[256]" in out, (
+            "fast crc16 should be table-driven"
+        )
         assert "crcglot_slice" not in out, "width 16 has no slice-by-8"
 
     def test_fast_python_picks_table(self, capsys):
@@ -797,7 +837,9 @@ class TestCodegenIntentFlags:
         rc2 = main(["c", "crc32"])
         default_out, _ = capsys.readouterr()
         assert rc1 == 0 and rc2 == 0
-        assert fast_out == default_out, "no flag must equal --fast (fastest is the default)"
+        assert fast_out == default_out, (
+            "no flag must equal --fast (fastest is the default)"
+        )
 
     def test_default_is_no_longer_bit_by_bit(self, capsys):
         # Document the flip: a width-32 CRC defaults to a table/slice impl now,
@@ -805,8 +847,12 @@ class TestCodegenIntentFlags:
         rc = main(["c", "crc32"])
         default_out, _ = capsys.readouterr()
         assert rc == 0
-        actual_has_table = "crcglot_table" in default_out or "crcglot_slice" in default_out
-        assert actual_has_table, "default should now be fast (table/slice), not bit-by-bit"
+        actual_has_table = (
+            "crcglot_table" in default_out or "crcglot_slice" in default_out
+        )
+        assert actual_has_table, (
+            "default should now be fast (table/slice), not bit-by-bit"
+        )
 
     @pytest.mark.parametrize(
         "flags",
@@ -826,11 +872,19 @@ class TestCodegenIntentFlags:
 
     def test_fast_custom_width32_picks_slice8(self, capsys):
         # --fast resolves off the custom width= token too.
-        rc = main([
-            "c", "--custom", "--fast",
-            "width=32", "poly=0x04C11DB7", "init=0xFFFFFFFF",
-            "refin=true", "refout=true", "xorout=0xFFFFFFFF",
-        ])
+        rc = main(
+            [
+                "c",
+                "--custom",
+                "--fast",
+                "width=32",
+                "poly=0x04C11DB7",
+                "init=0xFFFFFFFF",
+                "refin=true",
+                "refout=true",
+                "xorout=0xFFFFFFFF",
+            ]
+        )
         out, _err = capsys.readouterr()
         assert rc == 0
         assert "crcglot_slice_crc_custom[8][256]" in out
@@ -919,10 +973,14 @@ class TestCodegenCustom:
     def test_custom_python_minimal(self, capsys):
         # Minimal valid invocation -- defaults init=0, refin/refout=false,
         # xorout=0, name=crc_custom.
-        rc = main([
-            "python", "--custom",
-            "width=16", "poly=0x8005",
-        ])
+        rc = main(
+            [
+                "python",
+                "--custom",
+                "width=16",
+                "poly=0x8005",
+            ]
+        )
         out, _err = capsys.readouterr()
         assert rc == 0
         # Default name when no name= and no file=.
@@ -932,13 +990,21 @@ class TestCodegenCustom:
         """Mirror crc16-modbus via --custom -- the generated code should
         compute the canonical 0x4B37 check on b'123456789'."""
         monkeypatch.chdir(tmp_path)
-        rc = main([
-            "python", "--custom",
-            "width=16", "poly=0x8005", "init=0xFFFF",
-            "refin=true", "refout=true", "xorout=0x0000",
-            "name=mymodbus", "desc=mirror of crc16-modbus",
-            "file=mymodbus",
-        ])
+        rc = main(
+            [
+                "python",
+                "--custom",
+                "width=16",
+                "poly=0x8005",
+                "init=0xFFFF",
+                "refin=true",
+                "refout=true",
+                "xorout=0x0000",
+                "name=mymodbus",
+                "desc=mirror of crc16-modbus",
+                "file=mymodbus",
+            ]
+        )
         assert rc == 0
         body = (tmp_path / "mymodbus.py").read_text()
         ns: dict = {}
@@ -948,12 +1014,19 @@ class TestCodegenCustom:
 
     def test_custom_c_writes_header_and_source(self, tmp_path, monkeypatch, capsys):
         monkeypatch.chdir(tmp_path)
-        rc = main([
-            "c", "--custom",
-            "width=32", "poly=0x04C11DB7", "init=0xFFFFFFFF",
-            "refin=true", "refout=true", "xorout=0xFFFFFFFF",
-            "file=mycrc",
-        ])
+        rc = main(
+            [
+                "c",
+                "--custom",
+                "width=32",
+                "poly=0x04C11DB7",
+                "init=0xFFFFFFFF",
+                "refin=true",
+                "refout=true",
+                "xorout=0xFFFFFFFF",
+                "file=mycrc",
+            ]
+        )
         assert rc == 0
         assert (tmp_path / "mycrc.h").exists()
         assert (tmp_path / "mycrc.c").exists()
@@ -990,10 +1063,15 @@ class TestCodegenCustom:
         assert "custom CRC param" in err
 
     def test_custom_bad_bool_returns_2(self, capsys):
-        rc = main([
-            "c", "--custom",
-            "width=16", "poly=0x8005", "refin=maybe",
-        ])
+        rc = main(
+            [
+                "c",
+                "--custom",
+                "width=16",
+                "poly=0x8005",
+                "refin=maybe",
+            ]
+        )
         _out, err = capsys.readouterr()
         assert rc == 2
         assert "custom CRC param" in err
@@ -1006,12 +1084,19 @@ class TestCodegenCustom:
         monkeypatch.chdir(tmp_path)
 
         # Act -- CRC-5/USB parameters through --custom
-        rc = main([
-            "c", "--custom",
-            "width=5", "poly=0x05", "init=0x1F",
-            "refin=true", "refout=true", "xorout=0x1F",
-            "file=w5",
-        ])
+        rc = main(
+            [
+                "c",
+                "--custom",
+                "width=5",
+                "poly=0x05",
+                "init=0x1F",
+                "refin=true",
+                "refout=true",
+                "xorout=0x1F",
+                "file=w5",
+            ]
+        )
 
         # Assert
         assert rc == 0, "width=5 custom generation exits 0"
@@ -1019,10 +1104,14 @@ class TestCodegenCustom:
         assert "width=5" in actual, "generated source records the width"
 
     def test_custom_width_out_of_range_returns_2(self, capsys):
-        rc = main([
-            "c", "--custom",
-            "width=65", "poly=0x3",
-        ])
+        rc = main(
+            [
+                "c",
+                "--custom",
+                "width=65",
+                "poly=0x3",
+            ]
+        )
         _out, err = capsys.readouterr()
         assert rc == 2, "width=65 exits 2"
         assert "width must be in 1..64, got 65" in err, (
@@ -1032,10 +1121,14 @@ class TestCodegenCustom:
     def test_custom_poly_wider_than_width_returns_2(self, capsys):
         """A poly with bits above the width is rejected, not silently masked
         into a CRC no real algorithm has (Fable report, Finding 4)."""
-        rc = main([
-            "c", "--custom",
-            "width=12", "poly=0x8005",
-        ])
+        rc = main(
+            [
+                "c",
+                "--custom",
+                "width=12",
+                "poly=0x8005",
+            ]
+        )
         _out, err = capsys.readouterr()
         assert rc == 2, "out-of-range poly exits 2"
         assert "poly must be in 0..0xFFF for width 12, got 32773" in err, (
@@ -1045,10 +1138,15 @@ class TestCodegenCustom:
     def test_custom_slice8_narrow_width_returns_2(self, capsys):
         """Slice-by-8 on a width-16 custom CRC should bubble up the
         generator's ValueError as exit code 2."""
-        rc = main([
-            "c", "--custom", "--slice8",
-            "width=16", "poly=0x8005",
-        ])
+        rc = main(
+            [
+                "c",
+                "--custom",
+                "--slice8",
+                "width=16",
+                "poly=0x8005",
+            ]
+        )
         _out, err = capsys.readouterr()
         assert rc == 2
         assert "variant='slice8' requires width" in err
@@ -1057,11 +1155,16 @@ class TestCodegenCustom:
         """symbol= wins for the function while file= sets the filename -- the
         file/identifier divergence escape hatch (name= + symbol=)."""
         monkeypatch.chdir(tmp_path)
-        rc = main([
-            "python", "--custom",
-            "width=16", "poly=0x8005",
-            "file=outname", "symbol=explicit_sym",
-        ])
+        rc = main(
+            [
+                "python",
+                "--custom",
+                "width=16",
+                "poly=0x8005",
+                "file=outname",
+                "symbol=explicit_sym",
+            ]
+        )
         assert rc == 0
         body = (tmp_path / "outname.py").read_text()
         assert "def explicit_sym(" in body, "function follows symbol="
@@ -1070,20 +1173,29 @@ class TestCodegenCustom:
         """name= and file= both name the output (the one knob), so giving both
         with different values is rejected -- use file= + symbol= to diverge."""
         monkeypatch.chdir(tmp_path)
-        rc = main([
-            "python", "--custom",
-            "width=16", "poly=0x8005",
-            "name=mycrc", "file=from_file",
-        ])
+        rc = main(
+            [
+                "python",
+                "--custom",
+                "width=16",
+                "poly=0x8005",
+                "name=mycrc",
+                "file=from_file",
+            ]
+        )
         assert rc == 2, "conflicting name= and file= should be rejected"
 
     def test_custom_symbol_from_name_when_no_file(self, capsys):
         """No file= and no symbol=: symbol falls back to the custom name=."""
-        rc = main([
-            "python", "--custom",
-            "width=16", "poly=0x8005",
-            "name=from_name",
-        ])
+        rc = main(
+            [
+                "python",
+                "--custom",
+                "width=16",
+                "poly=0x8005",
+                "name=from_name",
+            ]
+        )
         out, _err = capsys.readouterr()
         assert rc == 0
         assert "def from_name(" in out
@@ -1217,22 +1329,31 @@ class TestReverseCommand:
     def _vendor_frames() -> list[str]:
         from crcglot import compute, custom_algorithm
 
-        spec = custom_algorithm(width=16, poly=0xA097, init=0x1D0F,
-                                refin=True, refout=True)
-        payloads = [b"PWR:12.40V", b"TMP:48.1C", b"RPM:001450", b"STA:OK",
-                    b"PWR:12.38V", b"TMP:48.3C", b"RPM:001448", b"STA:RUN",
-                    b"PWR:12.41V", b"ERR:NONE"]
-        return [
-            (m + compute(m, spec).to_bytes(2, "little")).hex()
-            for m in payloads
+        spec = custom_algorithm(
+            width=16, poly=0xA097, init=0x1D0F, refin=True, refout=True
+        )
+        payloads = [
+            b"PWR:12.40V",
+            b"TMP:48.1C",
+            b"RPM:001450",
+            b"STA:OK",
+            b"PWR:12.38V",
+            b"TMP:48.3C",
+            b"RPM:001448",
+            b"STA:RUN",
+            b"PWR:12.41V",
+            b"ERR:NONE",
         ]
+        return [(m + compute(m, spec).to_bytes(2, "little")).hex() for m in payloads]
 
     def test_catalogue_frames_identified(self, capsys):
         # Arrange -- two crc16-xmodem frames of different payloads.
         frames = ["31323334353637383931c3"]
         from crcglot import compute
-        frames.append((b"hello" + compute(b"hello", "crc16-xmodem")
-                       .to_bytes(2, "big")).hex())
+
+        frames.append(
+            (b"hello" + compute(b"hello", "crc16-xmodem").to_bytes(2, "big")).hex()
+        )
         # Act
         rc = main(["reverse", "--hex", frames[0], "--hex", frames[1]])
         out, _err = capsys.readouterr()
@@ -1259,8 +1380,17 @@ class TestReverseCommand:
         # cannot run.
         frames = self._vendor_frames()[:2]
         # Act
-        rc = main(["reverse", "--hex", frames[0], "--hex", frames[1],
-                   "--byte-order", "little"])
+        rc = main(
+            [
+                "reverse",
+                "--hex",
+                frames[0],
+                "--hex",
+                frames[1],
+                "--byte-order",
+                "little",
+            ]
+        )
         _out, err = capsys.readouterr()
         # Assert
         assert rc == 1, "underdetermined input must exit 1"

@@ -79,7 +79,10 @@ def run(
 
 
 def run_out(
-    cmd: list[str], *, cwd: Path | None = None, check: bool = True,
+    cmd: list[str],
+    *,
+    cwd: Path | None = None,
+    check: bool = True,
 ) -> str:
     """Run a command and return its stdout, stripped.
 
@@ -105,9 +108,13 @@ def validate_version(version: str) -> None:
     git operations.
     """
     if version.startswith("v"):
-        die(f"version must not start with 'v' (got {version!r}). Use '0.8.0', not 'v0.8.0'.")
+        die(
+            f"version must not start with 'v' (got {version!r}). Use '0.8.0', not 'v0.8.0'."
+        )
     if not VERSION_RE.match(version):
-        die(f"version must be N.N.N (got {version!r}). No release candidates, no suffixes.")
+        die(
+            f"version must be N.N.N (got {version!r}). No release candidates, no suffixes."
+        )
 
 
 # ── git state checks ───────────────────────────────────────────────────────────
@@ -177,7 +184,9 @@ def assert_tool_available(name: str) -> None:
             text=True,
         )
     except (FileNotFoundError, subprocess.CalledProcessError):
-        die(f"required tool not available: {name!r}. Install it before running this script.")
+        die(
+            f"required tool not available: {name!r}. Install it before running this script."
+        )
 
 
 def assert_gh_authenticated() -> None:

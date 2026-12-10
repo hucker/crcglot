@@ -328,15 +328,23 @@ def asymmetric_oracle_cases() -> list[tuple[str, AlgorithmInfo, int]]:
         (
             "refin-only",
             custom_algorithm(
-                width=16, poly=0x8005, init=0xFFFF, refin=True, refout=False,
+                width=16,
+                poly=0x8005,
+                init=0xFFFF,
+                refin=True,
+                refout=False,
                 desc="asymmetric probe: input reflection only",
             ),
         ),
         (
             "refout-only-xor",
             custom_algorithm(
-                width=32, poly=0x04C11DB7, init=0xFFFFFFFF, refin=False,
-                refout=True, xorout=0xFFFFFFFF,
+                width=32,
+                poly=0x04C11DB7,
+                init=0xFFFFFFFF,
+                refin=False,
+                refout=True,
+                xorout=0xFFFFFFFF,
                 desc="asymmetric probe: output reflection + final XOR",
             ),
         ),
@@ -347,8 +355,11 @@ def asymmetric_oracle_cases() -> list[tuple[str, AlgorithmInfo, int]]:
             algo.width, algo.poly, algo.init, algo.refin, algo.refout, algo.xorout
         ).calc(data)
         v_crccheck = CrccheckCrc(
-            width=algo.width, poly=algo.poly, initvalue=algo.init,
-            reflect_input=algo.refin, reflect_output=algo.refout,
+            width=algo.width,
+            poly=algo.poly,
+            initvalue=algo.init,
+            reflect_input=algo.refin,
+            reflect_output=algo.refout,
             xor_output=algo.xorout,
         ).calc(data)
         assert v_anycrc == v_crccheck, (

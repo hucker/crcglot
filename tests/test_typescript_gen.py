@@ -32,11 +32,7 @@ from crcglot import (
 from crcglot._helpers import crc_function_names
 
 
-_TSX_PATH = (
-    shutil.which("tsx")
-    or shutil.which("tsx.cmd")
-    or shutil.which("tsx.CMD")
-)
+_TSX_PATH = shutil.which("tsx") or shutil.which("tsx.cmd") or shutil.which("tsx.CMD")
 HAS_TSX = _TSX_PATH is not None
 # Narrow the type for ty: when HAS_TSX is True (the skipif gate),
 # _TSX_PATH is a str.  Reading the module-level value at test time
@@ -103,9 +99,7 @@ class TestGenerateTypeScript:
         # Assert
         assert code is not None, "generator returned code"
         assert ": bigint" in code, "CRC-64 uses bigint"
-        assert "0xC96C5795D7870F42n" in code, (
-            "bigint literal with n-suffix embedded"
-        )
+        assert "0xC96C5795D7870F42n" in code, "bigint literal with n-suffix embedded"
 
     def test_symbol_override(self):
         # Act
@@ -115,9 +109,7 @@ class TestGenerateTypeScript:
         assert code is not None, "generator returned code"
         assert "export function my_crc(" in code, "symbol override one-shot"
         assert "export function my_crc_init(" in code, "symbol override init"
-        assert "export function my_crc_self_test(" in code, (
-            "symbol override self_test"
-        )
+        assert "export function my_crc_self_test(" in code, "symbol override self_test"
 
 
 class TestGenerateTypeScriptTableVariant:
@@ -126,7 +118,7 @@ class TestGenerateTypeScriptTableVariant:
 
     def test_table_declaration(self):
         # Act
-        code = generate_typescript("crc32", variant='table')
+        code = generate_typescript("crc32", variant="table")
 
         # Assert
         assert code is not None, "generator returned code"
@@ -137,7 +129,7 @@ class TestGenerateTypeScriptTableVariant:
 
     def test_table_bigint_for_width_64(self):
         # Act
-        code = generate_typescript("crc64-xz", variant='table')
+        code = generate_typescript("crc64-xz", variant="table")
 
         # Assert
         assert code is not None, "generator returned code"
@@ -151,7 +143,7 @@ class TestGenerateTypeScriptSlice8Variant:
 
     def test_slice8_declaration_width32(self):
         # Act
-        code = generate_typescript("crc32", variant='slice8')
+        code = generate_typescript("crc32", variant="slice8")
 
         # Assert
         assert code is not None, "generator returned code"
@@ -161,7 +153,7 @@ class TestGenerateTypeScriptSlice8Variant:
 
     def test_slice8_declaration_width64(self):
         # Act
-        code = generate_typescript("crc64-xz", variant='slice8')
+        code = generate_typescript("crc64-xz", variant="slice8")
 
         # Assert
         assert code is not None, "generator returned code"
@@ -173,7 +165,7 @@ class TestGenerateTypeScriptSlice8Variant:
     def test_slice8_rejects_narrow_widths(self, name):
         # Assert -- slice8 only makes sense at 32 / 64
         with pytest.raises(ValueError, match="variant=.slice8. requires width"):
-            generate_typescript(name, variant='slice8')
+            generate_typescript(name, variant="slice8")
 
 
 class TestGenerateTypeScriptFromEntry:
@@ -182,8 +174,12 @@ class TestGenerateTypeScriptFromEntry:
     def test_refout_ne_refin_emits_reflection(self):
         # Arrange -- a synthetic algorithm where refout != refin.
         algo = AlgorithmInfo(
-            width=16, poly=0x1021, init=0xFFFF,
-            refin=False, refout=True, xorout=0x0000,
+            width=16,
+            poly=0x1021,
+            init=0xFFFF,
+            refin=False,
+            refout=True,
+            xorout=0x0000,
             check=0,  # value doesn't matter for structural test
             desc="refout != refin synthetic",
             source="custom",
@@ -257,7 +253,7 @@ class TestGeneratedTypeScriptExecutes:
     @pytest.mark.parametrize("name", sorted(ALGORITHMS.keys()))
     def test_table_check_value_matches_reveng(self, name, tmp_path):
         # Arrange
-        code = generate_typescript(name, variant='table')
+        code = generate_typescript(name, variant="table")
         assert code is not None, (
             f"generate_typescript({name!r}, variant='table') returned None"
         )
@@ -301,7 +297,7 @@ class TestGeneratedTypeScriptSliceBy8Executes:
         bb_sym = f"{_func_name(name)}_bb"
         s8_sym = f"{_func_name(name)}_s8"
         bb_code = generate_typescript(name, symbol=bb_sym)
-        s8_code = generate_typescript(name, variant='slice8', symbol=s8_sym)
+        s8_code = generate_typescript(name, variant="slice8", symbol=s8_sym)
         assert bb_code is not None and s8_code is not None, (
             f"{name}: both forms generated"
         )
@@ -319,8 +315,8 @@ class TestGeneratedTypeScriptSliceBy8Executes:
                 f"    const bb = {bb_sym}(buf);\n"
                 f"    const s8 = {s8_sym}(buf);\n"
                 f"    if (bb {compare_op} s8) {{}} else {{\n"
-                f'        throw new Error(`{name} length={length} '
-                f'mismatch: bb=${{bb.toString(16)}} s8=${{s8.toString(16)}}`);\n'
+                f"        throw new Error(`{name} length={length} "
+                f"mismatch: bb=${{bb.toString(16)}} s8=${{s8.toString(16)}}`);\n"
                 f"    }}\n"
                 f"}}\n"
             )
@@ -375,9 +371,7 @@ class TestGeneratedTypeScriptStreaming:
         )
         fname = _func_name(name)
         names = crc_function_names(fname, "camel")
-        init, update, finalize = (
-            names["init"], names["update"], names["finalize"]
-        )
+        init, update, finalize = (names["init"], names["update"], names["finalize"])
         lit = _ts_check_literal(algo)
         full = "0x31,0x32,0x33,0x34,0x35,0x36,0x37,0x38,0x39"
 
@@ -498,7 +492,8 @@ def ts_batch_results(tmp_path_factory) -> dict[str, str]:
     bodies: list[str] = []
     for name, variant in cases:
         code = generate_typescript(
-            name, symbol=f"{_func_name(name)}_{_VARIANT_TAG[variant]}",
+            name,
+            symbol=f"{_func_name(name)}_{_VARIANT_TAG[variant]}",
             variant=variant,
         )
         assert code is not None, f"generate_typescript({name!r}) returned None"
@@ -511,7 +506,9 @@ def ts_batch_results(tmp_path_factory) -> dict[str, str]:
     entry.write_text(src)
     result = subprocess.run(
         [TSX_PATH, str(entry)],
-        capture_output=True, cwd=d, shell=False,
+        capture_output=True,
+        cwd=d,
+        shell=False,
     )
     if result.returncode != 0:
         pytest.fail(
@@ -562,7 +559,9 @@ def ts_asymmetric_results(asymmetric_oracle_cases, tmp_path_factory) -> dict[str
     for label, algo, oracle in asymmetric_oracle_cases:
         sym = "asym_" + label.replace("-", "_")
         code = generate_typescript_from_entry(sym, algo, symbol=sym)
-        assert code is not None, f"generate_typescript_from_entry({label!r}) returned None"
+        assert code is not None, (
+            f"generate_typescript_from_entry({label!r}) returned None"
+        )
         bodies.append(code)
         lit = f"0x{oracle:X}n" if algo.width == 64 else f"0x{oracle:X}"
         driver.append(
@@ -581,7 +580,9 @@ def ts_asymmetric_results(asymmetric_oracle_cases, tmp_path_factory) -> dict[str
     entry.write_text(src)
     result = subprocess.run(
         [TSX_PATH, str(entry)],
-        capture_output=True, cwd=d, shell=False,
+        capture_output=True,
+        cwd=d,
+        shell=False,
     )
     if result.returncode != 0:
         pytest.fail(

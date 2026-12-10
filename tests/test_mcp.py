@@ -83,8 +83,7 @@ class TestCrcIdentifyChecksum:
 
     def test_crc_detect_real_crc_has_no_hint(self):
         # Act / Assert -- a genuine crc32 frame matches, so no hint runs.
-        out = _call(
-            "crc_detect", {"packet_hex": encode(b"123456789", "crc32").hex()})
+        out = _call("crc_detect", {"packet_hex": encode(b"123456789", "crc32").hex()})
         assert out["matched"], "crc32 frame should match"
         assert out["trailer_hint"] is None, "no hint when a CRC matched"
 
@@ -500,7 +499,9 @@ class TestCrcComputeMany:
 
     def test_b64_batch(self):
         # Arrange -- binary payloads as base64.
-        b64s = [base64.b64encode(b).decode("ascii") for b in (b"123456789", b"\x00\xff")]
+        b64s = [
+            base64.b64encode(b).decode("ascii") for b in (b"123456789", b"\x00\xff")
+        ]
         # Act
         out = _call(
             "crc_compute_many",
@@ -539,10 +540,12 @@ class TestCrcReverse:
     taking the same packet input shape."""
 
     @staticmethod
-    def _packets(width, poly, init, refin, refout, xorout, *,
-                 crc_bytes=2, order="big", b64=False):
+    def _packets(
+        width, poly, init, refin, refout, xorout, *, crc_bytes=2, order="big", b64=False
+    ):
         """Build frames = message + CRC, as hex (or base64) strings."""
         import random
+
         rng = random.Random(1)
         out = []
         for length in [8] * 12 + [9, 11, 13, 17]:
@@ -594,20 +597,27 @@ class TestCrcReverse:
 
     def test_base64_packets_and_fixed_dials(self):
         pkts = self._packets(16, 0x1009, 0x1234, False, False, 0x5678, b64=True)
-        out = _call("crc_reverse", {
-            "packets": pkts, "packet_format": "base64", "width": 16, "crc_bytes": 2})
-        actual_poly, actual_width = out["candidates"][0]["poly"], out["candidates"][0]["width"]
+        out = _call(
+            "crc_reverse",
+            {"packets": pkts, "packet_format": "base64", "width": 16, "crc_bytes": 2},
+        )
+        actual_poly, actual_width = (
+            out["candidates"][0]["poly"],
+            out["candidates"][0]["width"],
+        )
         assert actual_poly == 0x1009, "poly via base64 packets + fixed dials"
         assert actual_width == 16, "width honoured"
 
     def test_text_frames(self):
         # 'data <sep> hexcrc' lines -- the trailing hex CRC is peeled like detect.
         import random
+
         rng = random.Random(2)
         frames = []
         for i in range(16):
             data = f"f{i:02d}-" + "".join(
-                chr(97 + rng.randrange(26)) for _ in range(rng.randrange(4, 12)))
+                chr(97 + rng.randrange(26)) for _ in range(rng.randrange(4, 12))
+            )
             c = generic_crc(data.encode(), Crc(16, 0x1009, 0xFFFF, True, True, 0))
             frames.append(f"{data} {c:04x}")
         out = _call("crc_reverse", {"packets": frames, "packet_format": "text"})
@@ -651,16 +661,21 @@ class TestCrcVerify:
 
     def test_base64_and_little_endian_field(self):
         good = encode(b"hello world", "crc16-modbus", endianness="little")
-        out = _call("crc_verify", {
-            "algorithm": "crc16-modbus",
-            "packet_b64": base64.b64encode(good).decode(),
-            "crc_byte_order": "little"})
+        out = _call(
+            "crc_verify",
+            {
+                "algorithm": "crc16-modbus",
+                "packet_b64": base64.b64encode(good).decode(),
+                "crc_byte_order": "little",
+            },
+        )
         assert out["valid"] is True, "little-endian CRC field must round-trip"
 
     def test_text_frame(self):
         # A 'data <sep> hexcrc' line verifies against the named algorithm.
-        out = _call("crc_verify", {
-            "algorithm": "crc32", "packet_text": "123456789 cbf43926"})
+        out = _call(
+            "crc_verify", {"algorithm": "crc32", "packet_text": "123456789 cbf43926"}
+        )
         assert out["valid"] is True, "text frame should verify"
 
     def test_unknown_algorithm_rejected(self):
@@ -683,8 +698,14 @@ class TestCustomParams:
     *used*, not just turned into code -- the recover -> use loop."""
 
     # A custom poly NOT in the catalogue.
-    CP = {"width": 16, "poly": 0x1009, "init": 0xFFFF,
-          "refin": True, "refout": True, "xorout": 0}
+    CP = {
+        "width": 16,
+        "poly": 0x1009,
+        "init": 0xFFFF,
+        "refin": True,
+        "refout": True,
+        "xorout": 0,
+    }
 
     def _truth(self, data: bytes) -> int:
         return generic_crc(data, Crc(16, 0x1009, 0xFFFF, True, True, 0))
@@ -697,8 +718,10 @@ class TestCustomParams:
         assert actual == expected, f"custom compute 0x{actual:X} != 0x{expected:X}"
 
     def test_compute_many_matches_engine(self):
-        out = _call("crc_compute_many",
-                    {"custom_params": self.CP, "data_texts": ["a", "bb", "ccc"]})
+        out = _call(
+            "crc_compute_many",
+            {"custom_params": self.CP, "data_texts": ["a", "bb", "ccc"]},
+        )
         actual = [r["crc"] for r in out["results"]]
         expected = [self._truth(b"a"), self._truth(b"bb"), self._truth(b"ccc")]
         assert actual == expected, f"custom batch {actual} != {expected}"
@@ -708,34 +731,49 @@ class TestCustomParams:
         # Build a packet with the custom CRC, then verify it with the same tuple.
         enc = _call("crc_encode", {"custom_params": self.CP, "data_text": "frame"})
         # encode_text default packet is "data hexcrc"; verify the text frame.
-        ver = _call("crc_verify",
-                    {"custom_params": self.CP, "packet_text": enc["packet_text"]})
+        ver = _call(
+            "crc_verify", {"custom_params": self.CP, "packet_text": enc["packet_text"]}
+        )
         assert ver["valid"] is True, "custom encode -> custom verify must round-trip"
 
     def test_reverse_then_verify_loop(self):
         # The headline workflow: recover a custom CRC, then validate a NEW frame
         # against the recovered parameters -- all via MCP.
         import random
+
         rng = random.Random(5)
-        msgs = [bytes(rng.randrange(256) for _ in range(n))
-                for n in ([8] * 12 + [9, 11, 13, 17])]
-        packets = [(m + generic_crc(m, Crc(16, 0x1009, 0xFFFF, True, True, 0))
-                    .to_bytes(2, "big")).hex() for m in msgs]
+        msgs = [
+            bytes(rng.randrange(256) for _ in range(n))
+            for n in ([8] * 12 + [9, 11, 13, 17])
+        ]
+        packets = [
+            (
+                m
+                + generic_crc(m, Crc(16, 0x1009, 0xFFFF, True, True, 0)).to_bytes(
+                    2, "big"
+                )
+            ).hex()
+            for m in msgs
+        ]
         rev = _call("crc_reverse", {"packets": packets, "std_algo_only": False})
         model = rev["candidates"][0]
-        cp = {k: model[k] for k in
-              ("width", "poly", "init", "refin", "refout", "xorout")}
+        cp = {
+            k: model[k] for k in ("width", "poly", "init", "refin", "refout", "xorout")
+        }
         # A fresh frame the recovery never saw, CRC'd with the true params.
         fresh = b"a brand new frame"
-        good = (fresh + generic_crc(fresh, Crc(16, 0x1009, 0xFFFF, True, True, 0))
-                .to_bytes(2, "big"))
+        good = fresh + generic_crc(
+            fresh, Crc(16, 0x1009, 0xFFFF, True, True, 0)
+        ).to_bytes(2, "big")
         ver = _call("crc_verify", {"custom_params": cp, "packet_hex": good.hex()})
         assert ver["valid"] is True, "recovered params must validate an unseen frame"
 
     def test_requires_exactly_one_source(self):
         with pytest.raises(Exception, match="exactly one of algorithm"):
-            _call("crc_compute",
-                  {"algorithm": "crc32", "custom_params": self.CP, "data_text": "x"})
+            _call(
+                "crc_compute",
+                {"algorithm": "crc32", "custom_params": self.CP, "data_text": "x"},
+            )
 
     def test_custom_params_needs_width_and_poly(self):
         with pytest.raises(Exception, match="width.*poly|requires"):
@@ -745,8 +783,14 @@ class TestCustomParams:
         """An LLM quoting poly / init in hex from a datasheet ("0x1009")
         is accepted, not just bare ints -- bare int() used to reject it."""
         # Arrange -- the same CRC as self.CP but every numeric field as hex.
-        hex_cp = {"width": 16, "poly": "0x1009", "init": "0xFFFF",
-                  "refin": True, "refout": True, "xorout": "0x0"}
+        hex_cp = {
+            "width": 16,
+            "poly": "0x1009",
+            "init": "0xFFFF",
+            "refin": True,
+            "refout": True,
+            "xorout": "0x0",
+        }
 
         # Act
         out = _call("crc_compute", {"custom_params": hex_cp, "data_text": "hello"})
@@ -761,22 +805,27 @@ class TestCustomParams:
         # Regression: a missing width used to surface as the engine's opaque
         # "negative shift count"; it must now name the missing field.
         with pytest.raises(Exception, match=r"missing required field.*width"):
-            _call("crc_compute",
-                  {"custom_params": {"poly": 0x1009}, "data_text": "x"})
+            _call("crc_compute", {"custom_params": {"poly": 0x1009}, "data_text": "x"})
 
     def test_unparseable_numeric_gives_clean_error(self):
         with pytest.raises(Exception, match="integer or hex string"):
-            _call("crc_compute",
-                  {"custom_params": {"width": 16, "poly": "nope"}, "data_text": "x"})
+            _call(
+                "crc_compute",
+                {"custom_params": {"width": 16, "poly": "nope"}, "data_text": "x"},
+            )
 
     @pytest.mark.parametrize("bad_width", [0, -4, 65, 200])
     def test_out_of_range_width_rejected(self, bad_width):
         # Regression: width=200 used to SUCCEED and emit a nonsense source file
         # (no upper-bound check); the engine guard now rejects it cleanly.
         with pytest.raises(Exception, match="width must be in"):
-            _call("crc_generate",
-                  {"language": "c",
-                   "custom_params": {"width": bad_width, "poly": 0x1009}})
+            _call(
+                "crc_generate",
+                {
+                    "language": "c",
+                    "custom_params": {"width": bad_width, "poly": 0x1009},
+                },
+            )
 
 
 # ---------------------------------------------------------------------------
@@ -792,8 +841,17 @@ class TestCrcGenerate:
     @pytest.mark.parametrize(
         "language",
         [
-            "c", "csharp", "go", "java", "lua", "python", "rust",
-            "typescript", "verilog", "vhdl", "zig",
+            "c",
+            "csharp",
+            "go",
+            "java",
+            "lua",
+            "python",
+            "rust",
+            "typescript",
+            "verilog",
+            "vhdl",
+            "zig",
         ],
     )
     def test_each_language_emits_files(self, language):
@@ -819,12 +877,16 @@ class TestCrcGenerate:
         assert c8["variant"] == "table", "c crc8 (width 8) default should be table"
         # A mixed-width bundle takes the fastest valid for ALL members: slice8 is
         # invalid for crc8, so the bundle settles on table.
-        bundle = _call("crc_generate", {"language": "c", "algorithm": ["crc32", "crc8"]})
+        bundle = _call(
+            "crc_generate", {"language": "c", "algorithm": ["crc32", "crc8"]}
+        )
         assert bundle["variant"] == "table", "bundle default = fastest common variant"
 
     def test_explicit_bitwise_still_smallest(self):
-        out = _call("crc_generate",
-                    {"language": "rust", "algorithm": "crc32", "variant": "bitwise"})
+        out = _call(
+            "crc_generate",
+            {"language": "rust", "algorithm": "crc32", "variant": "bitwise"},
+        )
         assert out["variant"] == "bitwise", "explicit bitwise must be honoured"
         assert "slice" not in out["files"][0]["content"].lower(), "no slice table"
 
@@ -909,8 +971,12 @@ class TestCrcGenerate:
             {
                 "language": "c",
                 "custom_params": {
-                    "width": 16, "poly": 0x1021, "init": 0x0000,
-                    "refin": False, "refout": False, "xorout": 0x0000,
+                    "width": 16,
+                    "poly": 0x1021,
+                    "init": 0x0000,
+                    "refin": False,
+                    "refout": False,
+                    "xorout": 0x0000,
                     "name": "my_xmodem",
                     "desc": "custom xmodem-equivalent",
                 },
@@ -1024,9 +1090,7 @@ class TestCrcCredits:
         assert "reveng" in out["attribution"].lower(), (
             "attribution should mention reveng"
         )
-        assert "zlib" in out["attribution"].lower(), (
-            "attribution should mention zlib"
-        )
+        assert "zlib" in out["attribution"].lower(), "attribution should mention zlib"
 
 
 class TestToolAnnotations:
@@ -1069,8 +1133,11 @@ class TestSteering:
 
     def test_design_a_crc_renders_with_use_case(self):
         # Act -- render the prompt with a greenfield use case.
-        got = _run(build_server().get_prompt(
-            "design-a-crc", {"use_case": "a new serial link between two MCUs"}))
+        got = _run(
+            build_server().get_prompt(
+                "design-a-crc", {"use_case": "a new serial link between two MCUs"}
+            )
+        )
         msg = got.messages[0]
         text = getattr(msg.content, "text", str(msg.content))
         # Assert -- it walks the fork and interpolates the use case.
@@ -1090,6 +1157,7 @@ class TestSteering:
         assert "crc32" in text and "stdlib" in text, "external hardware path missing"
         # The per-variant fact is sourced from VariantInfo, not restated here.
         from crcglot import variant_info
+
         assert variant_info("bitwise").description.rstrip(".") in text, (
             "bitwise blurb should come from VariantInfo, keeping one source of truth"
         )
@@ -1103,8 +1171,11 @@ class TestSteering:
 
     def test_generate_crc_code_walks_conditional_picker(self):
         # Act -- render with an algorithm so the interpolation path is covered.
-        got = _run(build_server().get_prompt(
-            "generate-crc-code", {"algorithm": "crc16-modbus"}))
+        got = _run(
+            build_server().get_prompt(
+                "generate-crc-code", {"algorithm": "crc16-modbus"}
+            )
+        )
         text = getattr(got.messages[0].content, "text", str(got.messages[0].content))
 
         # Assert -- the ordered language/naming/style picker + the generate call.
@@ -1114,6 +1185,7 @@ class TestSteering:
         # Data-driven gating: every language appears, and the single-option
         # axes are marked "(only)" so the model knows not to ask.
         from crcglot import LANGUAGES
+
         for code in LANGUAGES:
             assert code in text, f"language {code!r} missing from picker map"
         assert "(only)" in text, (
@@ -1180,8 +1252,7 @@ class TestCrossAlgorithmCoverage:
         actual = (out["width"], out["check"], out["poly"], out["init"])
         expected = (algo.width, algo.check, algo.poly, algo.init)
         assert actual == expected, (
-            f"{name}: crc_info fields drift from catalogue: "
-            f"{actual} vs {expected}"
+            f"{name}: crc_info fields drift from catalogue: {actual} vs {expected}"
         )
 
     @pytest.mark.parametrize("name", _REPRESENTATIVE_ALGOS)
@@ -1222,9 +1293,7 @@ class TestCrossAlgorithmCoverage:
         # least match SOMETHING -- guards against silent transport
         # failures even when first-mode happens to pick a different
         # algorithm in the same equivalence class.
-        assert det["matched"], (
-            f"{name}: detect(match='first') failed on encoded packet"
-        )
+        assert det["matched"], f"{name}: detect(match='first') failed on encoded packet"
 
     @pytest.mark.parametrize(
         "name,expected_width",
@@ -1239,9 +1308,7 @@ class TestCrossAlgorithmCoverage:
         # Act
         data = _read_resource("crcglot://catalogue.json")
         # Assert -- the resource serializes every width band.
-        assert name in data["algorithms"], (
-            f"catalogue resource missing {name}"
-        )
+        assert name in data["algorithms"], f"catalogue resource missing {name}"
         assert data["algorithms"][name]["width"] == expected_width, (
             f"{name}: resource width mismatch"
         )
@@ -1266,14 +1333,12 @@ class TestCrossAlgorithmCoverage:
         # Assert
         assert out["files"], f"{language}/{name}: generator returned no files"
         for f in out["files"]:
-            assert f["content"], (
-                f"{language}/{name}: empty file content"
-            )
+            assert f["content"], f"{language}/{name}: empty file content"
 
     @pytest.mark.parametrize(
         "name,crc_byte_order",
         [
-            ("crc8-maxim", "big"),    # 1-byte CRC: BE / LE byte-identical
+            ("crc8-maxim", "big"),  # 1-byte CRC: BE / LE byte-identical
             ("crc16-usb", "big"),
             ("crc16-usb", "little"),
             ("crc32", "big"),
@@ -1283,7 +1348,9 @@ class TestCrossAlgorithmCoverage:
         ],
     )
     def test_encode_byte_order_round_trips_through_detect(
-        self, name, crc_byte_order,
+        self,
+        name,
+        crc_byte_order,
     ):
         # Arrange / Act -- binary mode covers the byte-order question
         # cleanly (text-mode hex obscures it).
@@ -1303,15 +1370,16 @@ class TestCrossAlgorithmCoverage:
         # Assert -- the algorithm we encoded surfaces; its
         # crc_byte_order matches what we asked for.
         candidates = [
-            c for c in det["candidates"]
-            if c["algorithm"] == name
-            and c["crc_byte_order"] == crc_byte_order
+            c
+            for c in det["candidates"]
+            if c["algorithm"] == name and c["crc_byte_order"] == crc_byte_order
         ]
         # For width-1 algos (crc8-*), the byte ordering is moot and
         # detect collapses to "big" regardless of the input flag.
         if ALGORITHMS[name].width == 8:
             candidates = [
-                c for c in det["candidates"]
+                c
+                for c in det["candidates"]
                 if c["algorithm"] == name and c["crc_byte_order"] == "big"
             ]
         assert candidates, (
@@ -1377,7 +1445,9 @@ class TestResources:
             f"python styles: {names('python')}"
         )
         # Each record carries human-readable label + description for the UI.
-        google = next(s for s in langs["python"]["comment_styles"] if s["name"] == "google")
+        google = next(
+            s for s in langs["python"]["comment_styles"] if s["name"] == "google"
+        )
         assert google["label"] == "Google", f"google label: {google}"
         assert google["description"], "google must carry a description"
 
@@ -1415,7 +1485,9 @@ class TestResources:
 
         # Assert
         assert default["naming"] == "pascal", "go default naming is pascal"
-        assert "func Crc16ModbusUpdate(" in default["files"][0]["content"], "pascal funcs"
+        assert "func Crc16ModbusUpdate(" in default["files"][0]["content"], (
+            "pascal funcs"
+        )
         assert "func crc16ModbusUpdate(" in camel["files"][0]["content"], "camel funcs"
         with pytest.raises(Exception, match="not valid for language"):
             _call(
@@ -1507,7 +1579,9 @@ class TestLazyImport:
         init_src = Path(crcglot.mcp.__file__).read_text(encoding="utf-8")
         for line in init_src.splitlines():
             stripped = line.strip()
-            if stripped.startswith(("from crcglot.mcp.server", "import crcglot.mcp.server")):
+            if stripped.startswith(
+                ("from crcglot.mcp.server", "import crcglot.mcp.server")
+            ):
                 # The lazy import inside main() lives indented; bare
                 # top-level forms shouldn't appear.
                 assert "    " in line[: line.find(stripped[0]) + 1] or "\t" in line, (
@@ -1524,6 +1598,7 @@ class TestLazyImport:
         monkeypatch.setitem(sys.modules, "mcp.server", None)
         # Act
         import crcglot.mcp as mcp_pkg
+
         # Assert
         assert hasattr(mcp_pkg, "main"), "crcglot.mcp must export main"
 
@@ -1538,6 +1613,7 @@ class TestLazyImport:
         monkeypatch.setitem(sys.modules, "mcp.server", None)
         monkeypatch.setitem(sys.modules, "mcp.types", None)
         import crcglot.mcp as mcp_pkg
+
         # Act / Assert
         with pytest.raises(SystemExit) as excinfo:
             mcp_pkg.main()
@@ -1554,6 +1630,7 @@ class TestLazyImport:
                 monkeypatch.delitem(sys.modules, name, raising=False)
         monkeypatch.setitem(sys.modules, "crcglot.mcp.server", None)
         import crcglot.mcp as mcp_pkg
+
         # Act / Assert -- propagates as ModuleNotFoundError, not SystemExit.
         with pytest.raises(ModuleNotFoundError):
             mcp_pkg.main()
@@ -1680,34 +1757,35 @@ class TestVerbManifestDrift:
 
     def test_wire_surface_matches_the_1x_golden(self):
         """The 2.0 port must not move the wire: every tool schema,
-        description, and annotation byte-matches the snapshot captured
-        from the last mcp 1.x build (tests/goldens/mcp_wire.json).
+                description, and annotation byte-matches the snapshot captured
+                from the last mcp 1.x build (tests/goldens/mcp_wire.json).
 
-Deliberate deltas are asserted explicitly instead of loosely, so the
-        snapshot keeps recording what 1.x actually shipped rather than being
-        regenerated whenever the wire moves on purpose:
+        Deliberate deltas are asserted explicitly instead of loosely, so the
+                snapshot keeps recording what 1.x actually shipped rather than being
+                regenerated whenever the wire moves on purpose:
 
-        - the instructions gained Zig and Lua (a v0.29 sweep miss);
-        - mcp 2.0's PromptArgument model added an optional ``title`` field
-          (additive; compared on the golden's own keys);
-        - ``crc_detect`` gained ``packets`` / ``packet_format``, checked as a
-          strict superset below: every 1.x property byte-identical, the
-          required set untouched, and exactly those two names added.
+                - the instructions gained Zig and Lua (a v0.29 sweep miss);
+                - mcp 2.0's PromptArgument model added an optional ``title`` field
+                  (additive; compared on the golden's own keys);
+                - ``crc_detect`` gained ``packets`` / ``packet_format``, checked as a
+                  strict superset below: every 1.x property byte-identical, the
+                  required set untouched, and exactly those two names added.
 
-        Before adding a fourth entry to that list, read the "Frames off a live
-        link" section of ``DECISIONS.md``.  It records what asserting a delta
-        buys over recapturing the snapshot, what it costs (the added
-        parameters have no independent pin, only manifest-to-schema
-        agreement), and the intended exit: a second golden captured at the
-        current version, with this one frozen as a compatibility floor.
+                Before adding a fourth entry to that list, read the "Frames off a live
+                link" section of ``DECISIONS.md``.  It records what asserting a delta
+                buys over recapturing the snapshot, what it costs (the added
+                parameters have no independent pin, only manifest-to-schema
+                agreement), and the intended exit: a second golden captured at the
+                current version, with this one frozen as a compatibility floor.
         """
         # Arrange
         import json as _json
         from pathlib import Path as _Path
 
         golden = _json.loads(
-            (_Path(__file__).parent / "goldens" / "mcp_wire.json")
-            .read_text(encoding="utf-8")
+            (_Path(__file__).parent / "goldens" / "mcp_wire.json").read_text(
+                encoding="utf-8"
+            )
         )
         mcp = build_server()
         tools = {t.name: t for t in _run(mcp.list_tools())}

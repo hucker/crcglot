@@ -428,14 +428,13 @@ def verify(
 
         parsed = _parse_text(packet, encoding)
         if parsed is None:
-            raise ValueError(
-                f"not a text frame ('data <sep> hexcrc'): {packet!r}")
+            raise ValueError(f"not a text frame ('data <sep> hexcrc'): {packet!r}")
         message, _tf, _hex_len, hex_str = parsed
         read = _read_hex_crc(hex_str, endianness)
         if read is None:
             raise ValueError(
-                "little-endian needs an even-nibble hex field; "
-                f"got {hex_str!r}")
+                f"little-endian needs an even-nibble hex field; got {hex_str!r}"
+            )
         actual = read
     else:
         pkt = bytes(packet)
@@ -449,6 +448,8 @@ def verify(
         actual = int.from_bytes(field, endianness)
     expected = generic_crc(message, algo)
     return VerifyResult(
-        valid=expected == actual, expected=expected, actual=actual,
+        valid=expected == actual,
+        expected=expected,
+        actual=actual,
         width=algo.width,
     )

@@ -240,8 +240,7 @@ def _render_variant(variant: str) -> str:
     return _details_block(
         _variant_anchor(variant),
         vi.label,
-        f"crcglot {_VARIANT_LANGUAGE} {_VARIANT_ALGORITHM} "
-        f"{_VARIANT_FLAG[variant]}",
+        f"crcglot {_VARIANT_LANGUAGE} {_VARIANT_ALGORITHM} {_VARIANT_FLAG[variant]}",
         _VARIANT_LANGUAGE,
         _VARIANT_ALGORITHM,
         subtitle=vi.description,
@@ -288,25 +287,26 @@ def _style_owners() -> dict[str, list[str]]:
 def _quick_links(owners: dict[str, list[str]]) -> str:
     """Build the Quick links TOC: one line per tour."""
     langs = " · ".join(
-        f"[{LANGUAGES[c].display_name}](#{_lang_anchor(c)})"
-        for c in sorted(LANGUAGES)
+        f"[{LANGUAGES[c].display_name}](#{_lang_anchor(c)})" for c in sorted(LANGUAGES)
     )
     variants = " · ".join(
-        f"[{variant_info(v).label}](#{_variant_anchor(v)})"
-        for v in VARIANT_ORDER
+        f"[{variant_info(v).label}](#{_variant_anchor(v)})" for v in VARIANT_ORDER
     )
     styles = " · ".join(
         f"[{style_info(s).label}](#{_style_anchor(c, s)})"
         for c in sorted(owners)
         for s in owners[c]
     )
-    return "\n".join([
-        "## Quick links", "",
-        f"- **Every language**: {langs}",
-        f"- **Implementation variants**: {variants}",
-        f"- **Documentation styles**: {styles}",
-        "",
-    ])
+    return "\n".join(
+        [
+            "## Quick links",
+            "",
+            f"- **Every language**: {langs}",
+            f"- **Implementation variants**: {variants}",
+            f"- **Documentation styles**: {styles}",
+            "",
+        ]
+    )
 
 
 def render() -> str:

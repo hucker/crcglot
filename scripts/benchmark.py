@@ -60,6 +60,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 from crcglot import ALGORITHMS, LANGUAGES, generic_crc  # noqa: E402
+
 # catalogue.py already resolves the C accelerator: ``_c_generic_crc``
 # is the C function when the extension is built, else None.  We read
 # it straight from there rather than re-doing the optional import.
@@ -98,10 +99,7 @@ def _fix_windows_path() -> None:
     if os.path.isdir(msys2_bin):
         norm_msys2 = os.path.normcase(msys2_bin)
         if path_parts and os.path.normcase(path_parts[0]) != norm_msys2:
-            path_parts = [
-                p for p in path_parts
-                if os.path.normcase(p) != norm_msys2
-            ]
+            path_parts = [p for p in path_parts if os.path.normcase(p) != norm_msys2]
             path_parts.insert(0, msys2_bin)
             norm_set.add(norm_msys2)
 
@@ -113,9 +111,7 @@ def _fix_windows_path() -> None:
         r"C:\Program Files\Go\bin",
     ]
     if local_appdata:
-        appended.append(
-            os.path.join(local_appdata, "Microsoft", "WinGet", "Links")
-        )
+        appended.append(os.path.join(local_appdata, "Microsoft", "WinGet", "Links"))
         appended.append(os.path.join(local_appdata, "Programs", "Lua", "bin"))
     if appdata:
         appended.append(os.path.join(appdata, "npm"))
@@ -141,15 +137,15 @@ _INNER_LOOP_TARGET_MS = 500
 
 # Languages and which variants to bench, in display order.
 _MATRIX: dict[str, list[str]] = {
-    "c":          ["bitwise", "table", "slice8"],
-    "rust":       ["bitwise", "table", "slice8"],
-    "go":         ["bitwise", "table", "slice8"],
-    "csharp":     ["bitwise", "table", "slice8"],
-    "java":       ["bitwise", "table", "slice8"],
+    "c": ["bitwise", "table", "slice8"],
+    "rust": ["bitwise", "table", "slice8"],
+    "go": ["bitwise", "table", "slice8"],
+    "csharp": ["bitwise", "table", "slice8"],
+    "java": ["bitwise", "table", "slice8"],
     "typescript": ["bitwise", "table", "slice8"],
-    "zig":        ["bitwise", "table", "slice8"],
-    "lua":        ["bitwise", "table"],
-    "python":     ["bitwise", "table"],
+    "zig": ["bitwise", "table", "slice8"],
+    "lua": ["bitwise", "table"],
+    "python": ["bitwise", "table"],
 }
 
 # Resolve tool binaries via the same path search the test suite uses.
@@ -157,20 +153,16 @@ _MATRIX: dict[str, list[str]] = {
 # shells; if a binary is on disk but `shutil.which` can't find it,
 # point this script at the right dir or run from a fresh shell.
 _TOOL_BINS = {
-    "gcc":     shutil.which("gcc"),
-    "rustc":   shutil.which("rustc"),
-    "go":      shutil.which("go"),
-    "dotnet":  shutil.which("dotnet"),
-    "javac":   shutil.which("javac"),
-    "java":    shutil.which("java"),
-    "python":  shutil.which("python") or sys.executable,
-    "tsx":     (
-        shutil.which("tsx")
-        or shutil.which("tsx.cmd")
-        or shutil.which("tsx.CMD")
-    ),
-    "zig":     shutil.which("zig"),
-    "lua":     shutil.which("lua"),
+    "gcc": shutil.which("gcc"),
+    "rustc": shutil.which("rustc"),
+    "go": shutil.which("go"),
+    "dotnet": shutil.which("dotnet"),
+    "javac": shutil.which("javac"),
+    "java": shutil.which("java"),
+    "python": shutil.which("python") or sys.executable,
+    "tsx": (shutil.which("tsx") or shutil.which("tsx.cmd") or shutil.which("tsx.CMD")),
+    "zig": shutil.which("zig"),
+    "lua": shutil.which("lua"),
 }
 
 _BENCH_ROOT = Path(__file__).parent.parent / "benchmarks"
@@ -289,7 +281,9 @@ fn main() {{
 def _emit_go(cell_dir: Path, variant: str, size: int) -> None:
     code = LANGUAGES["go"].generator(_ALGORITHM, **_gen_kwargs(variant))
     # Convert `package crc` to `package main` and add imports.
-    code = code.replace("package crc", "package main\n\nimport (\n\t\"fmt\"\n\t\"time\"\n)", 1)
+    code = code.replace(
+        "package crc", 'package main\n\nimport (\n\t"fmt"\n\t"time"\n)', 1
+    )
     bench_main = f"""
 
 func main() {{
@@ -548,15 +542,15 @@ console.log(`typescript,{variant},${{SIZE_BENCH}},${{mbps.toFixed(3)}},${{iters}
 
 
 _EMITTERS = {
-    "c":          _emit_c,
-    "rust":       _emit_rust,
-    "go":         _emit_go,
-    "csharp":     _emit_csharp,
-    "java":       _emit_java,
-    "python":     _emit_python,
+    "c": _emit_c,
+    "rust": _emit_rust,
+    "go": _emit_go,
+    "csharp": _emit_csharp,
+    "java": _emit_java,
+    "python": _emit_python,
     "typescript": _emit_typescript,
-    "zig":        _emit_zig,
-    "lua":        _emit_lua,
+    "zig": _emit_zig,
+    "lua": _emit_lua,
 }
 
 
@@ -581,9 +575,9 @@ def _tool(name: str) -> str:
 def _compile_c(cell_dir: Path) -> Path | None:
     out = cell_dir / "bench.exe"
     r = subprocess.run(
-        [_tool("gcc"), "-O3", "-DNDEBUG",
-         "bench.c", "crc32.c", "-o", str(out)],
-        capture_output=True, cwd=cell_dir,
+        [_tool("gcc"), "-O3", "-DNDEBUG", "bench.c", "crc32.c", "-o", str(out)],
+        capture_output=True,
+        cwd=cell_dir,
     )
     if r.returncode != 0:
         print(f"  ! gcc failed:\n{r.stderr.decode(errors='replace')}", file=sys.stderr)
@@ -594,13 +588,26 @@ def _compile_c(cell_dir: Path) -> Path | None:
 def _compile_rust(cell_dir: Path) -> Path | None:
     out = cell_dir / "bench.exe"
     r = subprocess.run(
-        [_tool("rustc"), "-C", "opt-level=3", "-C", "codegen-units=1",
-         "--edition=2021", "-A", "warnings",
-         "-o", str(out), "bench.rs"],
-        capture_output=True, cwd=cell_dir,
+        [
+            _tool("rustc"),
+            "-C",
+            "opt-level=3",
+            "-C",
+            "codegen-units=1",
+            "--edition=2021",
+            "-A",
+            "warnings",
+            "-o",
+            str(out),
+            "bench.rs",
+        ],
+        capture_output=True,
+        cwd=cell_dir,
     )
     if r.returncode != 0:
-        print(f"  ! rustc failed:\n{r.stderr.decode(errors='replace')}", file=sys.stderr)
+        print(
+            f"  ! rustc failed:\n{r.stderr.decode(errors='replace')}", file=sys.stderr
+        )
         return None
     return out
 
@@ -610,12 +617,15 @@ def _compile_go(cell_dir: Path) -> Path | None:
     # Initialize a tiny module so `go build` doesn't complain.
     (cell_dir / "go.mod").write_text("module bench\n\ngo 1.21\n")
     r = subprocess.run(
-        [_tool("go"), "build", "-ldflags=-s -w",
-         "-o", str(out), "."],
-        capture_output=True, cwd=cell_dir,
+        [_tool("go"), "build", "-ldflags=-s -w", "-o", str(out), "."],
+        capture_output=True,
+        cwd=cell_dir,
     )
     if r.returncode != 0:
-        print(f"  ! go build failed:\n{r.stderr.decode(errors='replace')}", file=sys.stderr)
+        print(
+            f"  ! go build failed:\n{r.stderr.decode(errors='replace')}",
+            file=sys.stderr,
+        )
         return None
     return out
 
@@ -623,12 +633,22 @@ def _compile_go(cell_dir: Path) -> Path | None:
 def _compile_zig(cell_dir: Path) -> Path | None:
     out = cell_dir / "bench.exe"
     r = subprocess.run(
-        [_tool("zig"), "build-exe", "-O", "ReleaseFast",
-         "-femit-bin=" + str(out), "bench.zig"],
-        capture_output=True, cwd=cell_dir,
+        [
+            _tool("zig"),
+            "build-exe",
+            "-O",
+            "ReleaseFast",
+            "-femit-bin=" + str(out),
+            "bench.zig",
+        ],
+        capture_output=True,
+        cwd=cell_dir,
     )
     if r.returncode != 0:
-        print(f"  ! zig build-exe failed:\n{r.stderr.decode(errors='replace')}", file=sys.stderr)
+        print(
+            f"  ! zig build-exe failed:\n{r.stderr.decode(errors='replace')}",
+            file=sys.stderr,
+        )
         return None
     return out
 
@@ -636,9 +656,19 @@ def _compile_zig(cell_dir: Path) -> Path | None:
 def _compile_csharp(cell_dir: Path) -> Path | None:
     publish_dir = cell_dir / "publish"
     r = subprocess.run(
-        [_tool("dotnet"), "publish", "-c", "Release",
-         "-o", str(publish_dir), "--nologo", "-v", "quiet"],
-        capture_output=True, cwd=cell_dir,
+        [
+            _tool("dotnet"),
+            "publish",
+            "-c",
+            "Release",
+            "-o",
+            str(publish_dir),
+            "--nologo",
+            "-v",
+            "quiet",
+        ],
+        capture_output=True,
+        cwd=cell_dir,
     )
     if r.returncode != 0:
         print(
@@ -655,10 +685,13 @@ def _compile_csharp(cell_dir: Path) -> Path | None:
 def _compile_java(cell_dir: Path) -> Path | None:
     r = subprocess.run(
         [_tool("javac"), "-d", str(cell_dir), "CrcGlot.java"],
-        capture_output=True, cwd=cell_dir,
+        capture_output=True,
+        cwd=cell_dir,
     )
     if r.returncode != 0:
-        print(f"  ! javac failed:\n{r.stderr.decode(errors='replace')}", file=sys.stderr)
+        print(
+            f"  ! javac failed:\n{r.stderr.decode(errors='replace')}", file=sys.stderr
+        )
         return None
     cls = cell_dir / "CrcGlot.class"
     # No single binary -- the run is `java -cp <dir> CrcGlot` (see
@@ -667,12 +700,12 @@ def _compile_java(cell_dir: Path) -> Path | None:
 
 
 _COMPILERS = {
-    "c":      _compile_c,
-    "rust":   _compile_rust,
-    "go":     _compile_go,
+    "c": _compile_c,
+    "rust": _compile_rust,
+    "go": _compile_go,
     "csharp": _compile_csharp,
-    "java":   _compile_java,
-    "zig":    _compile_zig,
+    "java": _compile_java,
+    "zig": _compile_zig,
 }
 
 
@@ -784,14 +817,21 @@ def _run_cell(lang: str, variant: str, size: int) -> CellResult:
         exe = _COMPILERS[lang](cell_dir)
         if exe is None:
             return CellResult(
-                lang, variant, size, [],
+                lang,
+                variant,
+                size,
+                [],
                 skipped_reason="compile failed (see stderr)",
             )
 
     args = _exec_args(lang, cell_dir, exe)
     if args is None:
         return CellResult(
-            lang, variant, size, [], skipped_reason="no exec args",
+            lang,
+            variant,
+            size,
+            [],
+            skipped_reason="no exec args",
         )
 
     runs: list[float] = []
@@ -1018,7 +1058,8 @@ def _fmt_bytes(n: int) -> str:
 
 
 def _render_table(
-    results: list[CellResult], runtime_results: list[CellResult],
+    results: list[CellResult],
+    runtime_results: list[CellResult],
 ) -> str:
     """Render the gallery + crcglot's own Python runtime engines as one table.
 
@@ -1041,14 +1082,19 @@ def _render_table(
     for lang, variants in _MATRIX.items():
         for variant in variants:
             r1k = next(
-                (r for r in results
-                 if r.lang == lang and r.variant == variant and r.size == 1024),
+                (
+                    r
+                    for r in results
+                    if r.lang == lang and r.variant == variant and r.size == 1024
+                ),
                 None,
             )
             r1m = next(
-                (r for r in results
-                 if r.lang == lang and r.variant == variant
-                 and r.size == 1024 * 1024),
+                (
+                    r
+                    for r in results
+                    if r.lang == lang and r.variant == variant and r.size == 1024 * 1024
+                ),
                 None,
             )
             v_label = {
@@ -1170,12 +1216,12 @@ def _run_runtime_engines() -> list[CellResult]:
       delegates to hardware-accelerated ``zlib.crc32``.
     """
     algo = ALGORITHMS[_ALGORITHM]
-    tail = (algo.width, algo.poly, algo.init,
-            algo.refin, algo.refout, algo.xorout)
+    tail = (algo.width, algo.poly, algo.init, algo.refin, algo.refout, algo.xorout)
     # The raw engines take the parameter tail; the public dispatcher takes
     # a Crc value object (the boundary-validation refactor, v0.26.0).
-    crc_obj = Crc(algo.width, algo.poly, algo.init,
-                  algo.refin, algo.refout, algo.xorout)
+    crc_obj = Crc(
+        algo.width, algo.poly, algo.init, algo.refin, algo.refout, algo.xorout
+    )
     engines: list[tuple[str, object, tuple]] = [
         ("python-runtime", _generic_crc_python, tail),
     ]
@@ -1187,8 +1233,7 @@ def _run_runtime_engines() -> list[CellResult]:
     for lang, fn, fn_args in engines:
         for size in _SIZES:
             buf = _make_buffer(size)
-            print(f"  runtime/{lang}/{size} ...", end="", flush=True,
-                  file=sys.stderr)
+            print(f"  runtime/{lang}/{size} ...", end="", flush=True, file=sys.stderr)
             runs = [_time_inproc(fn, buf, fn_args) for _ in range(_REPEATS)]
             r = CellResult(lang, "runtime", size, runs)
             print(f" {r.median_mbps:,.1f} MB/s", file=sys.stderr)
@@ -1225,8 +1270,7 @@ def main() -> int:
                 else:
                     runs_fmt = "/".join(f"{x:.1f}" for x in r.mbps_runs)
                     print(
-                        f" {r.median_mbps:,.1f} MB/s "
-                        f"(runs: {runs_fmt}) [{dt:.1f}s]",
+                        f" {r.median_mbps:,.1f} MB/s (runs: {runs_fmt}) [{dt:.1f}s]",
                         file=sys.stderr,
                     )
                 results.append(r)

@@ -514,9 +514,12 @@ A custom (non-catalogue) polynomial has no independent reference, so its self-te
 
 ```python
 from crcglot import Crc, generic_crc, ALGORITHMS
-generic_crc(b"123456789", ALGORITHMS["crc16-modbus"])          # catalogue
-generic_crc(b"123456789", Crc(width=16, poly=0x8005, init=0xFFFF,
-                              refin=True, refout=True, xorout=0))  # custom
+
+generic_crc(b"123456789", ALGORITHMS["crc16-modbus"])  # catalogue
+generic_crc(
+    b"123456789",
+    Crc(width=16, poly=0x8005, init=0xFFFF, refin=True, refout=True, xorout=0),
+)  # custom
 ```
 
 `generic_crc_many` changes the same way.  The compute functions that took `str | AlgorithmInfo` (`encode_int`, `encode`, `verify`) now take `str | Crc` (an `AlgorithmInfo` still works), and `CrcStream.from_crc(crc)` builds a stream from any `Crc`.  Constructing `Crc` by keyword removes the six-positional-int foot-gun, where the two adjacent bools were easy to transpose.
@@ -686,11 +689,12 @@ The runtime counterpart to the generated `init → update* → finalize` triple.
 
 ```python
 from crcglot import crc_stream
+
 s = crc_stream("crc32")
 for chunk in chunks:
     s.update(chunk)
-s.digest()      # 0xCBF43926 — non-destructive int
-s.hexdigest()   # 'cbf43926'
+s.digest()  # 0xCBF43926 — non-destructive int
+s.hexdigest()  # 'cbf43926'
 ```
 
 hashlib-style (`update` / `digest` / `reset` / `copy` / `hexdigest`), with `CrcStream.from_name` / `.from_info` / a raw keyword constructor for custom CRCs.  Backend dispatch mirrors `generic_crc`: stdlib `zlib.crc32` (streamed incrementally) for IEEE crc32 / jamcrc, the C extension when built, pure-Python otherwise — so chunked data runs at compiled speed and always works.  Results are byte-identical to `generic_crc` no matter how the input is split.
@@ -756,6 +760,7 @@ The (language, style) compatibility matrix is derived from self-describing style
 
 ```python
 from crcglot.comments import comment_styles_for_language
+
 comment_styles_for_language("python")
 # (StyleInfo(name='plain',  label='Plain',  description='…'),
 #  StyleInfo(name='google', label='Google', description='…'), …)
@@ -879,8 +884,9 @@ USB Token / Data packet CRC.  Identical to `crc16-modbus` except for the final X
 from crcglot import ALGORITHMS, generic_crc
 
 algo = ALGORITHMS["crc16-usb"]
-generic_crc(b"123456789", algo.width, algo.poly, algo.init,
-            algo.refin, algo.refout, algo.xorout)  # 0xB4C8
+generic_crc(
+    b"123456789", algo.width, algo.poly, algo.init, algo.refin, algo.refout, algo.xorout
+)  # 0xB4C8
 ```
 
 Catalogue size: 69 → 70.  All language generators and the runtime engine pick it up automatically.
@@ -911,13 +917,13 @@ Now the path tries both readings per algorithm — the integer as-is (big-endian
 from crcglot import detect
 
 # Natural BE reading of the bytes (unchanged behavior).
-detect(b"123456789", target_crc=0xCBF43926).endianness   # 'big'
+detect(b"123456789", target_crc=0xCBF43926).endianness  # 'big'
 
 # LE reading of the same bytes (now matches; previously didn't).
-detect(b"123456789", target_crc=0x2639F4CB).endianness   # 'little'
+detect(b"123456789", target_crc=0x2639F4CB).endianness  # 'little'
 
 # endian= narrows the reading set, same as on the binary / text paths.
-detect(b"123456789", target_crc=0x2639F4CB, endian="big").matched     # False
+detect(b"123456789", target_crc=0x2639F4CB, endian="big").matched  # False
 detect(b"123456789", target_crc=0xCBF43926, endian="little").matched  # False
 ```
 
@@ -933,7 +939,7 @@ Width-8 algorithms still dedup (BE and LE are byte-wise identical under a single
 from crcglot import detect
 
 # Default: try both byte orders (current behavior).
-detect(packet)                       # "big" + "little" considered
+detect(packet)  # "big" + "little" considered
 
 # Narrow the scan: useful when the wire format is known, or when you
 # want to rule out coincidental matches under the wrong endianness.
@@ -950,7 +956,7 @@ For protocols where the CRC arrives in a separate header field, separate file, o
 ```python
 # Whole packet is data; the integer is the externally-known CRC.
 result = detect(b"123456789", target_crc=0xCBF43926)
-result.algorithm    # 'crc32'
+result.algorithm  # 'crc32'
 ```
 
 For each catalogue algorithm whose width can hold `target_crc`, the computed CRC of `packet` is compared to `target_crc` directly — no slicing of the tail.  Multi-packet input requires every packet's CRC under the same algorithm to equal `target_crc`.
@@ -961,11 +967,13 @@ For each catalogue algorithm whose width can hold `target_crc`, the computed CRC
 
 ```python
 # All of these resolve to the same 13-byte packet and match crc32:
-detect("313233343536373839cbf43926")                                       # no separators
-detect("31 32 33 34 35 36 37 38 39 cb f4 39 26")                           # wireshark-style
-detect("0x31 0x32 0x33 0x34 0x35 0x36 0x37 0x38 0x39 0xcb 0xf4 0x39 0x26")  # 0x per byte
-detect("31:32:33:34:35:36:37:38:39:CB:F4:39:26")                           # xxd / MAC style
-detect("0x31,0x32,0x33,...,0xcb,0xf4,0x39,0x26")                           # C-array style
+detect("313233343536373839cbf43926")  # no separators
+detect("31 32 33 34 35 36 37 38 39 cb f4 39 26")  # wireshark-style
+detect(
+    "0x31 0x32 0x33 0x34 0x35 0x36 0x37 0x38 0x39 0xcb 0xf4 0x39 0x26"
+)  # 0x per byte
+detect("31:32:33:34:35:36:37:38:39:CB:F4:39:26")  # xxd / MAC style
+detect("0x31,0x32,0x33,...,0xcb,0xf4,0x39,0x26")  # C-array style
 ```
 
 The surface format is captured in a new `HexFormat` dataclass on the match's `padding` slot, so `encode_match(data, match)` reproduces the exact same string byte-for-byte.  Plain `"data <whitespace> hex"` text packets fall through the original parser unchanged.
@@ -982,12 +990,12 @@ The two boolean kwargs collapse into one Literal-typed string:
 
 ```python
 # Before (v0.8.x)
-generate_c("crc32")                       # bitwise
+generate_c("crc32")  # bitwise
 generate_c("crc32", table=True)
 generate_c("crc32", slice8=True)
 
 # Now (v0.9.0)
-generate_c("crc32")                       # bitwise (default)
+generate_c("crc32")  # bitwise (default)
 generate_c("crc32", variant="table")
 generate_c("crc32", variant="slice8")
 ```
@@ -1001,9 +1009,9 @@ Python keeps `("bitwise", "table")` (per-int overhead eats the slice8 win); Veri
 Returns the canonical-ordered tuple of variants that work at a given algorithm width — pushes the "slice8 only at width 32 / 64" magic number out of consumer code:
 
 ```python
-LANGUAGES["c"].variants_for_width(32)     # ('bitwise', 'table', 'slice8')
-LANGUAGES["c"].variants_for_width(16)     # ('bitwise', 'table')        slice8 dropped
-LANGUAGES["python"].variants_for_width(32) # ('bitwise', 'table')
+LANGUAGES["c"].variants_for_width(32)  # ('bitwise', 'table', 'slice8')
+LANGUAGES["c"].variants_for_width(16)  # ('bitwise', 'table')        slice8 dropped
+LANGUAGES["python"].variants_for_width(32)  # ('bitwise', 'table')
 LANGUAGES["vhdl"].variants_for_width(32)  # ('bitwise',)
 ```
 
@@ -1202,8 +1210,14 @@ from crcglot import AlgorithmInfo, LANGUAGES, generic_crc
 
 check = generic_crc(b"123456789", 16, 0x1234, 0xFFFF, True, True, 0x0000)
 algo = AlgorithmInfo(
-    name="my_crc16", width=16, poly=0x1234, init=0xFFFF,
-    refin=True, refout=True, xorout=0x0000, check=check,
+    name="my_crc16",
+    width=16,
+    poly=0x1234,
+    init=0xFFFF,
+    refin=True,
+    refout=True,
+    xorout=0x0000,
+    check=check,
     desc="Vendor-defined CRC-16",
 )
 code = LANGUAGES["rust"].generator_from_entry("my_crc16", algo, table=True)

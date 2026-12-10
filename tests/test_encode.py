@@ -40,7 +40,9 @@ class TestEncodeBinary:
         # Assert -- last 4 bytes are the BE encoding of the standard crc32 check value.
         actual = packet[-4:].hex()
         expected = "cbf43926"
-        assert actual == expected, f"crc32 BE check mismatch: actual={actual} expected={expected}"
+        assert actual == expected, (
+            f"crc32 BE check mismatch: actual={actual} expected={expected}"
+        )
         assert packet[:-4] == CHECK_INPUT_BYTES, "data prefix changed"
 
     def test_canonical_crc32_little_endian(self) -> None:
@@ -49,7 +51,9 @@ class TestEncodeBinary:
         # Assert -- LE byte order of 0xCBF43926.
         actual = packet[-4:].hex()
         expected = "2639f4cb"
-        assert actual == expected, f"crc32 LE check mismatch: actual={actual} expected={expected}"
+        assert actual == expected, (
+            f"crc32 LE check mismatch: actual={actual} expected={expected}"
+        )
 
     def test_unknown_algorithm_raises_value_error(self) -> None:
         # Act / Assert
@@ -98,7 +102,8 @@ class TestEncodeText:
     def test_custom_fmt_reorders_tokens(self) -> None:
         # Act -- "{crc}{sep}{data}" puts the CRC first.
         actual = encode_text(
-            CHECK_INPUT_TEXT, "crc32",
+            CHECK_INPUT_TEXT,
+            "crc32",
             fmt="{crc}{sep}{data}",
         )
         expected = "cbf43926 123456789"
@@ -131,7 +136,9 @@ class TestEncodeMatch:
         # Act
         rebuilt = encode_match(CHECK_INPUT_TEXT, match)
         # Assert
-        assert rebuilt == original, f"text round-trip: rebuilt={rebuilt!r} original={original!r}"
+        assert rebuilt == original, (
+            f"text round-trip: rebuilt={rebuilt!r} original={original!r}"
+        )
 
     def test_text_round_trip_with_tab_and_0x(self) -> None:
         # Arrange
@@ -140,7 +147,9 @@ class TestEncodeMatch:
         # Act
         rebuilt = encode_match(CHECK_INPUT_TEXT, match)
         # Assert
-        assert rebuilt == original, f"tab/0x round-trip: rebuilt={rebuilt!r} original={original!r}"
+        assert rebuilt == original, (
+            f"tab/0x round-trip: rebuilt={rebuilt!r} original={original!r}"
+        )
 
     def test_text_round_trip_uppercase(self) -> None:
         # Arrange
@@ -149,7 +158,9 @@ class TestEncodeMatch:
         # Act
         rebuilt = encode_match(CHECK_INPUT_TEXT, match)
         # Assert
-        assert rebuilt == original, f"uppercase round-trip: rebuilt={rebuilt!r} original={original!r}"
+        assert rebuilt == original, (
+            f"uppercase round-trip: rebuilt={rebuilt!r} original={original!r}"
+        )
 
     def test_binary_match_with_str_data_raises(self) -> None:
         # Arrange
@@ -205,8 +216,10 @@ def _hex_format_cases() -> list[tuple[HexFormat, str]]:
             for per_byte in per_byte_options:
                 for upper in (False, True):
                     fmt = HexFormat(
-                        separator=sep, prefix=prefix,
-                        prefix_per_byte=per_byte, uppercase=upper,
+                        separator=sep,
+                        prefix=prefix,
+                        prefix_per_byte=per_byte,
+                        uppercase=upper,
                     )
                     label = (
                         f"sep={sep!r}-prefix={prefix or 'none'}"
@@ -312,8 +325,11 @@ class TestRoundTripText:
     def test_round_trip_combinations(self, sep: str, leader: str, upper: bool) -> None:
         # Arrange
         packet = encode_text(
-            CHECK_INPUT_TEXT, "crc32",
-            sep=sep, leader=leader, uppercase=upper,
+            CHECK_INPUT_TEXT,
+            "crc32",
+            sep=sep,
+            leader=leader,
+            uppercase=upper,
         )
         # Act
         result = detect(packet)
@@ -332,10 +348,12 @@ class TestEncodeCli:
     def test_text_encode_default(self) -> None:
         import subprocess
         import sys
+
         # Act
         proc = subprocess.run(
             [sys.executable, "-m", "crcglot.cli", "encode", "crc32", "123456789"],
-            capture_output=True, text=True,
+            capture_output=True,
+            text=True,
         )
         # Assert
         assert proc.returncode == 0, f"exit={proc.returncode} stderr={proc.stderr}"
@@ -346,19 +364,25 @@ class TestEncodeCli:
     def test_encode_pipe_detect(self) -> None:
         import subprocess
         import sys
+
         # Arrange -- encode crc32, pipe stdout into detect --text -.
         enc = subprocess.run(
             [sys.executable, "-m", "crcglot.cli", "encode", "crc32", "123456789"],
-            capture_output=True, text=True,
+            capture_output=True,
+            text=True,
         )
         # Act
         det = subprocess.run(
             [sys.executable, "-m", "crcglot.cli", "detect", "--text", "-"],
-            input=enc.stdout, capture_output=True, text=True,
+            input=enc.stdout,
+            capture_output=True,
+            text=True,
         )
         # Assert
         assert det.returncode == 0, f"detect exit={det.returncode} stderr={det.stderr}"
-        assert "crc32" in det.stdout, f"crc32 missing from detect stdout: {det.stdout!r}"
+        assert "crc32" in det.stdout, (
+            f"crc32 missing from detect stdout: {det.stdout!r}"
+        )
 
 
 class TestEncodeInt:
@@ -503,8 +527,7 @@ _MODBUS_PAYLOADS = [
 def _modbus_frames(trail=b""):
     algo = ALGORITHMS["crc16-modbus"]
     return [
-        p + generic_crc(p, algo).to_bytes(2, "little") + trail
-        for p in _MODBUS_PAYLOADS
+        p + generic_crc(p, algo).to_bytes(2, "little") + trail for p in _MODBUS_PAYLOADS
     ]
 
 

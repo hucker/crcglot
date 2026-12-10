@@ -158,9 +158,14 @@ class TestGenerateLuaFromEntryRefoutBranch:
     def test_refout_differs_from_refin_emits_reflect_loop(self):
         # Arrange
         algo = AlgorithmInfo(
-            width=16, poly=0x1021, init=0x0000,
-            refin=False, refout=True, xorout=0x0000,
-            check=0x0000, desc="synthetic refout!=refin probe",
+            width=16,
+            poly=0x1021,
+            init=0x0000,
+            refin=False,
+            refout=True,
+            xorout=0x0000,
+            check=0x0000,
+            desc="synthetic refout!=refin probe",
             source="custom",
         )
 
@@ -168,9 +173,7 @@ class TestGenerateLuaFromEntryRefoutBranch:
         code = generate_lua_from_entry("synthetic_refout", algo)
 
         # Assert
-        assert "reflect output (refout != refin)" in code, (
-            "reflection comment present"
-        )
+        assert "reflect output (refout != refin)" in code, "reflection comment present"
         assert "local reflected = 0" in code, "reflect accumulator declared"
 
 
@@ -206,26 +209,29 @@ class TestGeneratedLuaExecutes:
         (tmp_path / "mod.lua").write_text(code, encoding="utf-8")
         driver = textwrap.dedent(f"""
             local M = dofile("mod.lua")
-            if not M.{names['self_test']}() then os.exit(1) end
-            local s = M.{names['init']}()
-            s = M.{names['update']}(s, "1234")
-            s = M.{names['update']}(s, "56789")
-            if M.{names['finalize']}(s) ~= {expected} then os.exit(2) end
-            s = M.{names['init']}()
-            s = M.{names['update']}(s, "")
-            s = M.{names['update']}(s, "123456789")
-            if M.{names['finalize']}(s) ~= {expected} then os.exit(3) end
-            s = M.{names['init']}()
-            s = M.{names['update']}(s, "123456789")
-            s = M.{names['update']}(s, "")
-            if M.{names['finalize']}(s) ~= {expected} then os.exit(4) end
+            if not M.{names["self_test"]}() then os.exit(1) end
+            local s = M.{names["init"]}()
+            s = M.{names["update"]}(s, "1234")
+            s = M.{names["update"]}(s, "56789")
+            if M.{names["finalize"]}(s) ~= {expected} then os.exit(2) end
+            s = M.{names["init"]}()
+            s = M.{names["update"]}(s, "")
+            s = M.{names["update"]}(s, "123456789")
+            if M.{names["finalize"]}(s) ~= {expected} then os.exit(3) end
+            s = M.{names["init"]}()
+            s = M.{names["update"]}(s, "123456789")
+            s = M.{names["update"]}(s, "")
+            if M.{names["finalize"]}(s) ~= {expected} then os.exit(4) end
         """)
         (tmp_path / "driver.lua").write_text(driver, encoding="utf-8")
 
         # Act
         result = subprocess.run(
             ["lua", "driver.lua"],
-            capture_output=True, text=True, timeout=60, cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            cwd=tmp_path,
         )
 
         # Assert
@@ -314,7 +320,10 @@ def lua_batch_results(tmp_path_factory) -> dict[str, str]:
     )
     proc = subprocess.run(
         ["lua", "driver.lua"],
-        capture_output=True, text=True, timeout=300, cwd=d,
+        capture_output=True,
+        text=True,
+        timeout=300,
+        cwd=d,
     )
     if proc.returncode != 0:
         pytest.fail(
@@ -377,7 +386,10 @@ class TestAsymmetricCustomExecution:
         # Act
         result = subprocess.run(
             ["lua", "driver.lua"],
-            capture_output=True, text=True, timeout=60, cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            cwd=tmp_path,
         )
 
         # Assert

@@ -86,8 +86,7 @@ def _format_table_ts(table: list[int], width: int, ttype: str) -> str:
     lines = [f"const CRC_TABLE: {ttype}[] = ["]
     for row in range(0, 256, 8):
         vals = ", ".join(
-            f"0x{table[i]:0{hex_w}X}{suffix}"
-            for i in range(row, min(row + 8, 256))
+            f"0x{table[i]:0{hex_w}X}{suffix}" for i in range(row, min(row + 8, 256))
         )
         lines.append(f"    {vals},")
     lines.append("];")
@@ -95,7 +94,9 @@ def _format_table_ts(table: list[int], width: int, ttype: str) -> str:
 
 
 def _format_slice8_tables_ts(
-    tables: list[list[int]], width: int, ttype: str,
+    tables: list[list[int]],
+    width: int,
+    ttype: str,
 ) -> str:
     """Format the 8 slice-by-8 tables as a TypeScript 2D ``const``."""
     hex_w = (width + 3) // 4
@@ -106,8 +107,7 @@ def _format_slice8_tables_ts(
         lines.append(f"    [")
         for row in range(0, 256, 8):
             vals = ", ".join(
-                f"0x{table[i]:0{hex_w}X}{suffix}"
-                for i in range(row, min(row + 8, 256))
+                f"0x{table[i]:0{hex_w}X}{suffix}" for i in range(row, min(row + 8, 256))
             )
             lines.append(f"        {vals},")
         lines.append(f"    ],")
@@ -435,8 +435,12 @@ def generate_typescript(
     if algo is None:
         return None
     return generate_typescript_from_entry(
-        name, algo, symbol=symbol, variant=variant,
-        comment_style=comment_style, naming=naming,
+        name,
+        algo,
+        symbol=symbol,
+        variant=variant,
+        comment_style=comment_style,
+        naming=naming,
     )
 
 
@@ -499,13 +503,27 @@ def generate_typescript_from_entry(
 
     style = comment_style_for("typescript", comment_style)
     provenance = build_prov(
-        algo_source=algo.source, algorithm=name, target="typescript",
-        variant=resolved, comment=comment_style, symbol=base, naming=naming,
+        algo_source=algo.source,
+        algorithm=name,
+        target="typescript",
+        variant=resolved,
+        comment=comment_style,
+        symbol=base,
+        naming=naming,
     )
     meta = AlgoMeta(
-        name=name, desc=desc, width=w, poly=poly, init=init, refin=refin,
-        refout=refout, xorout=xorout, check=check, variant=variant,
-        provenance=provenance, custom=algo.source == "custom",
+        name=name,
+        desc=desc,
+        width=w,
+        poly=poly,
+        init=init,
+        refin=refin,
+        refout=refout,
+        xorout=xorout,
+        check=check,
+        variant=variant,
+        provenance=provenance,
+        custom=algo.source == "custom",
     )
     goldens = goldens_for(algo)
     usage = UsageExample(
@@ -518,16 +536,22 @@ def generate_typescript_from_entry(
         selftest=f"{names['self_test']}()",
         selftest_returns="returns true on success",
         caveats=(
-            ("Variant: slice-by-8 (8 tables, ~10x throughput vs a plain "
-             "table for large buffers).",)
-            if slice8 else ()
+            (
+                "Variant: slice-by-8 (8 tables, ~10x throughput vs a plain "
+                "table for large buffers).",
+            )
+            if slice8
+            else ()
         ),
     )
     docs = standard_doc_blocks(
-        names, state_type=ttype,
+        names,
+        state_type=ttype,
         data_params=(DocParam("data", "the message bytes."),),
         selftest_returns="true",
-        refin=refin, refout=refout, xorout=xorout,
+        refin=refin,
+        refout=refout,
+        xorout=xorout,
         independent_refs=goldens is not None,
     )
 
@@ -570,25 +594,19 @@ def generate_typescript_from_entry(
 
     # ----- <fname>_finalize(state) -----
     lines += style.doc_block(docs["finalize"])
-    lines.append(
-        f"export function {names['finalize']}(state: {ttype}): {ttype} {{"
-    )
+    lines.append(f"export function {names['finalize']}(state: {ttype}): {ttype} {{")
     if refout != refin:
         # Emit a bit-reflection loop matching the language idiom.
         if ttype == "bigint":
             lines.append(f"    let reflected: bigint = 0n;")
             lines.append(f"    for (let k = 0n; k < {w}n; k++) {{")
-            lines.append(
-                f"        reflected |= ((state >> k) & 1n) << ({w - 1}n - k);"
-            )
+            lines.append(f"        reflected |= ((state >> k) & 1n) << ({w - 1}n - k);")
             lines.append(f"    }}")
             lines.append(f"    state = reflected;")
         else:
             lines.append(f"    let reflected: number = 0;")
             lines.append(f"    for (let k = 0; k < {w}; k++) {{")
-            lines.append(
-                f"        reflected |= ((state >>> k) & 1) << ({w - 1} - k);"
-            )
+            lines.append(f"        reflected |= ((state >>> k) & 1) << ({w - 1} - k);")
             lines.append(f"    }}")
             # For w=32 the assignment can produce a negative int32 if
             # the high bit is set; coerce via >>> 0.
@@ -619,18 +637,14 @@ def generate_typescript_from_entry(
 
     # ----- one-shot wrapper -----
     lines += style.doc_block(docs["oneshot"])
-    lines.append(
-        f"export function {names['oneshot']}(data: Uint8Array): {ttype} {{"
-    )
+    lines.append(f"export function {names['oneshot']}(data: Uint8Array): {ttype} {{")
     lines.append(
         f"    return {names['finalize']}({names['update']}({names['init']}(), data));"
     )
     lines.append(f"}}")
 
     # ----- self-test -----
-    lines.extend(
-        _self_test_ts(names, check, w, ttype, style, docs, goldens)
-    )
+    lines.extend(_self_test_ts(names, check, w, ttype, style, docs, goldens))
 
     module = "\n".join(lines)
     # Namespace the lookup-table identifiers per symbol so multiple
