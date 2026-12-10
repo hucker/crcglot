@@ -69,6 +69,7 @@ CI runs two workflows on every push.  The fast tier (`tests.yml`, across the Pyt
 | ------ | -------- | ------ | ------- |
 | [2026-06-18-independent.md](2026-06-18-independent.md) | Claude (external check) | 0.23.0, re-run against 0.25.0 | 3 findings (C# compile, HDL self-test scope, width guard); all resolved by 0.25.1 |
 | [2026-07-02-fable.md](2026-07-02-fable.md) | Claude Fable 5 | 0.25.1 | 7 boundary / accuracy findings, none touching computed values; all resolved same day |
+| [2026-12-10-fable-text.md](2026-12-10-fable-text.md) | Claude Fable 5.2 | 0.33.4 plus unreleased comment changes; crcglot's own text only (docs, help, docstrings, MCP descriptions, error messages) | 17 findings; one reaches computed values (`crc8-bacnet` uses the wrong polynomial), the rest are text, defaults and error paths; open |
 
 ## Conventions
 
