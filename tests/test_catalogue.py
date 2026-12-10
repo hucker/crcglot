@@ -36,6 +36,8 @@ Zero toolchain calls -- all assertions run in-process.
 from __future__ import annotations
 
 import array
+import re
+from pathlib import Path
 
 import pytest
 
@@ -693,8 +695,8 @@ class TestAlgorithmMetadata:
     """
 
     def test_size_matches_catalogue(self):
-        # Assert -- 113 algorithms: the full reveng catalogue (72 byte-aligned
-        # + 41 sub-byte / non-byte-aligned / CRC-24 reveng models).
+        # Assert -- 113 algorithms: 111 reveng models plus the two BACnet
+        # CRCs, which reveng does not list.
         assert len(ALGORITHMS) == 113, f"expected 113 entries, got {len(ALGORITHMS)}"
 
     def test_count_within_prose_claim(self):
@@ -752,6 +754,64 @@ class TestAlgorithmMetadata:
             assert 0 <= algo.init <= mask, f"{name}: init overflows width"
             assert 0 <= algo.xorout <= mask, f"{name}: xorout overflows width"
             assert 0 <= algo.check <= mask, f"{name}: check overflows width"
+
+
+_ROOT = Path(__file__).resolve().parent.parent
+
+#: End-user prose that states how many languages crcglot targets.  The dated
+#: verification reports are excluded: they are kept as reviewed, never edited.
+_PROSE = sorted(
+    [_ROOT / "README.md", _ROOT / "llms.txt", _ROOT / "BENCHMARKS.md"]
+    + list((_ROOT / "docs").glob("*.md"))
+    + [_ROOT / "docs" / "verification" / "index.md"]
+)
+_NUMBER_WORDS = {
+    "eight": 8,
+    "nine": 9,
+    "ten": 10,
+    "eleven": 11,
+    "twelve": 12,
+    "thirteen": 13,
+    "fourteen": 14,
+    "fifteen": 15,
+}
+_LANGUAGE_COUNT = re.compile(
+    r"\b(eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|\d+)\s+"
+    r"(?:target\s+)?(?:languages|generators)\b"
+    r"|\*\*Languages\*\*\s*\((\w+)\)",
+    re.IGNORECASE,
+)
+
+
+class TestLanguageCountInProse:
+    """Every stated language count in the docs equals ``len(LANGUAGES)``.
+
+    Regression for Finding 7 of the 2026-12-10 Fable review of crcglot's own
+    text (docs/verification/2026-12-10-fable-text.md): "nine languages" and
+    "the nine generators" survived in the CLI help, llms.txt, docs/index.md,
+    docs/ARCHITECTURE.md and the verification page after Lua and Zig made it
+    eleven.  Generated text now derives its lists from ``LANGUAGES``; this
+    guards the hand-written prose.
+    """
+
+    @pytest.mark.parametrize("path", _PROSE, ids=lambda p: p.name)
+    def test_stated_counts_match_the_registry(self, path):
+        # Arrange
+        text = path.read_text(encoding="utf-8")
+        expected = len(LANGUAGES)
+
+        # Act -- every "<n> languages" / "<n> generators" / "**Languages** (n)".
+        actual = [
+            (m.group(0), _NUMBER_WORDS.get(word.lower(), word))
+            for m in _LANGUAGE_COUNT.finditer(text)
+            for word in [m.group(1) or m.group(2)]
+        ]
+        wrong = [phrase for phrase, n in actual if str(n) != str(expected)]
+
+        # Assert
+        assert wrong == [], (
+            f"{path.name} states a language count other than {expected}: {wrong}"
+        )
 
 
 class TestZlibFastPaths:

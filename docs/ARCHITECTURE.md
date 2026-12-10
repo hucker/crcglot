@@ -7,7 +7,7 @@ You can read crcglot's internal structure straight off its feature list. Whereve
 | User-visible axis (many options)        | First-class entity behind it                | Add one by…                 |
 | --------------------------------------- | ------------------------------------------- | --------------------------- |
 | **Algorithms** (100+)                   | `ALGORITHMS: dict[str, AlgorithmInfo]`      | adding a catalogue row      |
-| **Languages** (nine)                    | `LANGUAGES: dict[str, LanguageInfo]`        | registering a generator     |
+| **Languages** (eleven)                  | `LANGUAGES: dict[str, LanguageInfo]`        | registering a generator     |
 | **Variants** (bitwise / table / slice8) | `VARIANT_ORDER` + `VariantInfo`             | a generator branch + record |
 | **Comment styles** (per language)       | `comment_styles_for_language` + `StyleInfo` | a style record              |
 | **Naming** (snake / camel / pascal)     | `NAMING_ORDER` + `NamingInfo`               | a naming record             |

@@ -257,7 +257,7 @@ _register(
         summary="Browse the catalogue of more than 100 named CRC algorithms.",
         description=(
             "Browse the crcglot CRC algorithm catalogue.  Returns more than "
-            "100 named algorithms from the reveng catalogue (crc32, "
+            "100 named algorithms, nearly all from the reveng catalogue (crc32, "
             "crc16-modbus, crc8-cdma2000, ...).  Use this when the user "
             "mentions a CRC by partial name or family, or to disambiguate "
             "before crc_generate.  Filter with a shell glob like "
@@ -941,6 +941,13 @@ _register(
     )
 )
 
+#: Targets with no slice-by-8, named in the generate description.  Derived:
+#: the hand-written list said "not on Python / Verilog / VHDL" after Lua
+#: landed without slice8 (Fable 2026-12-10, text review Finding 7).
+_NO_SLICE8 = " / ".join(
+    info.display_name for info in LANGUAGES.values() if "slice8" not in info.variants
+)
+
 _register(
     VerbSpec(
         name="generate",
@@ -951,8 +958,8 @@ _register(
             "Python, Rust, TypeScript, Verilog, VHDL, Zig.  Variants: 'auto' (DEFAULT -- "
             "the fastest the target + width support), 'bitwise' (smallest "
             "code, zero RAM table), 'table' (256-entry LUT), 'slice8' (8 "
-            "tables, fastest, width 32/64 only, not on Python / Verilog / "
-            "VHDL).  The default is fast, not small: pass variant='bitwise' "
+            f"tables, fastest, width 32/64 only, not on {_NO_SLICE8}).  "
+            "The default is fast, not small: pass variant='bitwise' "
             "for the smallest code (embedded / tiny MCUs).  When the user "
             "hasn't said, size the choice to payload x frequency: bitwise for "
             "tiny / infrequent payloads or code-constrained targets, the fast "
@@ -960,8 +967,11 @@ _register(
             "algorithm both ends control prefer crc32 via the stdlib hardware "
             "path (see advisories / PERFORMANCE STEER below); ask if unsure.  "
             "The design-a-crc prompt walks this.  "
-            "Every emitted file embeds a _self_test() against the reveng "
-            "canonical vector for b'123456789'.\n"
+            "Every emitted file embeds a self-test against reference CRCs "
+            "from two independent engines: four fixed inputs (b'123456789' "
+            "among them) on software targets, two on Verilog / VHDL, and, "
+            "for a custom polynomial outside the catalogue, only its own "
+            "computed check value.\n"
             "\n"
             "PERFORMANCE STEER: for IEEE crc32 -- and crc32-jamcrc "
             "which crcglot routes through the same zlib path -- prefer "

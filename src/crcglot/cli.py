@@ -873,14 +873,24 @@ def _cmd_codegen(args: argparse.Namespace, lang: str) -> int:
     return 0
 
 
+def _language_list() -> str:
+    """Every target's display name as an English list, from ``LANGUAGES``.
+
+    Derived so the help text cannot fall behind the registry: it once named
+    nine languages after Lua and Zig had landed (Fable 2026-12-10, text
+    review Finding 7).
+    """
+    names = [info.display_name for info in LANGUAGES.values()]
+    return ", ".join(names[:-1]) + ", and " + names[-1]
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the argparse tree for the crcglot CLI."""
     parser = argparse.ArgumentParser(
         prog="crcglot",
         description=(
-            "Verified CRC source-code generator for C, C#, Go, Java, "
-            "Python, Rust, TypeScript, Verilog, and VHDL.  Catalogue-driven, "
-            "self-test embedded."
+            "Verified CRC source-code generator for "
+            f"{_language_list()}.  Catalogue-driven, self-test embedded."
         ),
     )
     subs = parser.add_subparsers(dest="command", required=True)
@@ -1179,7 +1189,9 @@ def build_parser() -> argparse.ArgumentParser:
     # [--table|--slice8] [file=STEM] [symbol=NAME]
     # Or: crcglot c --custom width=... poly=... ...
     for lang in LANGUAGES:
-        p = subs.add_parser(lang, help=f"Generate {lang.upper()} source code")
+        p = subs.add_parser(
+            lang, help=f"Generate {LANGUAGES[lang].display_name} source code"
+        )
         # Intent front door (pick one): --small / --fast.  crcglot maps
         # them to the right implementation for the language and width.
         p.add_argument(
@@ -1246,9 +1258,8 @@ def build_parser() -> argparse.ArgumentParser:
         )
         # Only the naming conventions THIS language offers, ordered simplest
         # first.  argparse rejects e.g. `rust --naming=pascal` up front; the
-        # default is each language's idiomatic convention (snake for
-        # C / Rust / Python / Verilog / VHDL, pascal for Go / C#, camel for
-        # Java / TypeScript).
+        # default is each language's idiomatic convention
+        # (LanguageInfo.default_naming).
         p.add_argument(
             "--naming",
             choices=[n for n in NAMING_ORDER if n in LANGUAGES[lang].naming],

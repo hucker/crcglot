@@ -2,7 +2,7 @@
 
 The [README](../README.md) is the overview; the reference lives here, one section per file:
 
-- **[CLI reference](cli.md)**: every subcommand (`list`, `info`, `detect`, `identify`, `encode`, `compute`, the nine generators, `--custom`) with all options and examples.
+- **[CLI reference](cli.md)**: every subcommand (`list`, `info`, `detect`, `identify`, `encode`, `compute`, one generator per target language, `--custom`) with all options and examples.
 - **[Programmatic API](api.md)**: the `LANGUAGES` / `ALGORITHMS` registries, custom polynomials, the runtime engine, streaming (`CrcStream`) and batch (`generic_crc_many`).
 - **[Generated code style](generated-code.md)**: documentation-comment styles per language, naming conventions, provenance, and the embedded self-test.
 - **[MCP server](MCP.md)**: exposing crcglot's tools to LLM clients (Claude Desktop, Cursor, …): setup, every tool, resources, prompts.

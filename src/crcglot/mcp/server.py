@@ -84,7 +84,8 @@ def build_server() -> MCPServer:
     mcp = MCPServer(
         "crcglot",
         instructions=(
-            "crcglot exposes the reveng CRC catalogue (more than 100 algorithms), "
+            "crcglot exposes a catalogue of more than 100 CRC algorithms (nearly all "
+            "from reveng), "
             "a multi-language code generator (C / C# / Go / Java / Lua / Python / "
             "Rust / TypeScript / Zig / Verilog / VHDL), and a runtime CRC engine.  "
             "Use crc_list / crc_info to browse.  The packet tools all take the "
@@ -316,9 +317,14 @@ def build_server() -> MCPServer:
             "variant) combination before calling crc_generate, instead "
             "of risking a structured error from the tool.  Example: "
             "Python supports {bitwise, table} at every width; "
-            "Verilog / VHDL support {bitwise} only; the slice8 variant "
-            "appears only on the compiled-software languages and only "
-            "for widths 32 and 64."
+            "Verilog / VHDL support {bitwise} only; slice8 appears only "
+            "for widths 32 and 64, and never on "
+            + " / ".join(
+                info.display_name
+                for info in LANGUAGES.values()
+                if "slice8" not in info.variants
+            )
+            + "."
         ),
         mime_type="application/json",
     )

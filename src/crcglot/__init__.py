@@ -1,13 +1,14 @@
 """crcglot -- a multi-language CRC toolkit: generate, compute, detect, reverse.
 
-Generate ready-to-compile CRC source code in C, C#, Go, Java, Python,
-Rust, TypeScript, Verilog, or VHDL for any of the reveng catalogue's
-more than 100 named algorithms, or any custom Rocksoft/Williams polynomial.  Three
-implementation shapes per target (where supported): bit-by-bit
-(smallest, generally slowest), table-driven (one table, in between), and
-slice-by-8 (eight tables, generally fastest, CRC-32/64 only).  Actual
-speed depends on the processor, compiler, load and threading; measure on
-your hardware if it matters.
+Generate ready-to-compile CRC source code in C, C#, Go, Java, Lua,
+Python, Rust, TypeScript, Zig, Verilog, or VHDL for any of the
+catalogue's more than 100 named algorithms (nearly all from reveng), or
+any custom Rocksoft/Williams polynomial.  Three implementation shapes per
+target (where supported): bit-by-bit (smallest, generally slowest),
+table-driven (one table, in between), and slice-by-8 (eight tables,
+generally fastest, CRC-32/64 only).  Actual speed depends on the
+processor, compiler, load and threading; measure on your hardware if it
+matters.
 
 Public API:
     Typed registries (recommended for downstream tooling):
@@ -16,7 +17,7 @@ Public API:
           set of supported variants, and references to the generator
           callables.
         - ALGORITHMS: dict[str, AlgorithmInfo] -- one entry per
-          algorithm in the reveng catalogue.
+          catalogue algorithm (``info.source`` names where it comes from).
         - VERBS: dict[str, VerbSpec] -- the verb manifest: every crcglot
           verb with its parameters, choices, defaults, and result fields
           as plain data, for frontends that render typed tools.

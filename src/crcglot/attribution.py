@@ -14,13 +14,21 @@ from __future__ import annotations
 from types import MappingProxyType
 from typing import Mapping
 
+from crcglot.catalogue import ALGORITHMS
 
-ATTRIBUTION: str = """\
+# Counted, not written down: the text once said "70 of 72" while the
+# catalogue held 113 (Fable 2026-12-10, text review Finding 6).
+_REVENG_ENTRIES = sum(1 for a in ALGORITHMS.values() if a.source == "reveng")
+_REVENG_ROLE = (
+    f"source of {_REVENG_ENTRIES} of crcglot's {len(ALGORITHMS)} catalogue entries"
+)
+
+ATTRIBUTION: str = f"""\
 crcglot stands on the shoulders of:
 
 - The reveng CRC catalogue by Greg Cook
   <https://reveng.sourceforge.io/crc-catalogue/all.htm>
-  -- source of 70 of crcglot's 72 catalogue entries (every algorithm
+  -- {_REVENG_ROLE} (every algorithm
   whose ``info.source == "reveng"``); the remaining entries cite their
   own primary documentation in the per-entry ``source`` field.
 
@@ -47,7 +55,7 @@ ACKNOWLEDGMENTS: tuple[Mapping[str, str], ...] = (
             "name": "reveng CRC catalogue",
             "author": "Greg Cook",
             "url": "https://reveng.sourceforge.io/crc-catalogue/all.htm",
-            "role": "source of 70 of crcglot's 72 catalogue entries",
+            "role": _REVENG_ROLE,
         }
     ),
     MappingProxyType(

@@ -80,6 +80,32 @@ class TestAcknowledgmentsStructured:
         assert any("Rocksoft" in n for n in names), f"missing Rocksoft: {names}"
 
 
+class TestRevengCountMatchesTheCatalogue:
+    """The credits count reveng's entries from the catalogue, not from memory.
+
+    Regression for Finding 6 of the 2026-12-10 Fable review of crcglot's own
+    text (docs/verification/2026-12-10-fable-text.md): the credits said
+    "source of 70 of crcglot's 72 catalogue entries" while the catalogue held
+    113, 111 of them from reveng.
+    """
+
+    def test_string_and_record_carry_the_live_count(self) -> None:
+        # Arrange
+        from crcglot import ALGORITHMS
+
+        reveng = sum(1 for a in ALGORITHMS.values() if a.source == "reveng")
+        expected = (
+            f"source of {reveng} of crcglot's {len(ALGORITHMS)} catalogue entries"
+        )
+
+        # Act
+        actual_role = ACKNOWLEDGMENTS[0]["role"]
+
+        # Assert
+        assert expected in ATTRIBUTION, f"ATTRIBUTION should say {expected!r}"
+        assert actual_role == expected, f"role {actual_role!r} != {expected!r}"
+
+
 class TestCreditsCli:
     """The ``crcglot credits`` subcommand prints ATTRIBUTION verbatim."""
 

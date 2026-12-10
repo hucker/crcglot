@@ -300,6 +300,52 @@ class TestInfoCommand:
 # ─────────────────────────────────────────────────────────────────────
 
 
+class TestHelpNamesEveryLanguage:
+    """The top-level help and the generator subcommands name every target.
+
+    Regression for Finding 7 of the 2026-12-10 Fable review of crcglot's own
+    text (docs/verification/2026-12-10-fable-text.md): ``crcglot --help``
+    opened with nine languages, missing Lua and Zig, and the subcommand list
+    read "Generate CSHARP source code".  Both now come from ``LANGUAGES``.
+    """
+
+    def test_description_lists_every_display_name(self):
+        # Arrange
+        from crcglot.cli import build_parser
+
+        # Act -- argparse rewraps the text, so compare with whitespace folded.
+        actual = " ".join((build_parser().description or "").split())
+
+        # Assert
+        missing = [
+            i.display_name for i in LANGUAGES.values() if i.display_name not in actual
+        ]
+        assert missing == [], f"--help description omits {missing}: {actual!r}"
+
+    def test_generator_subcommands_use_the_display_name(self):
+        # Arrange
+        import argparse
+
+        from crcglot.cli import build_parser
+
+        subs = next(
+            a
+            for a in build_parser()._actions
+            if isinstance(a, argparse._SubParsersAction)
+        )
+        helps = {c.dest: c.help for c in subs._choices_actions}
+
+        # Act
+        actual = {code: helps.get(code) for code in LANGUAGES}
+
+        # Assert
+        expected = {
+            code: f"Generate {info.display_name} source code"
+            for code, info in LANGUAGES.items()
+        }
+        assert actual == expected, f"subcommand help {actual} != {expected}"
+
+
 class TestVectorsCommand:
     """`crcglot vectors <name>` surfaces the four self-test goldens."""
 

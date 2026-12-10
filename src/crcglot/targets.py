@@ -120,7 +120,7 @@ NAMING_ORDER: tuple[str, ...] = ("snake", "camel", "pascal")
 """Canonical scan / display order for naming conventions.
 
 ``"snake"`` first (the universal lowest-common-denominator and the default for
-C / Rust / Python / Verilog / VHDL), then ``"camel"``, then ``"pascal"``.  UIs
+C / Lua / Python / Rust / Verilog / VHDL), then ``"camel"``, then ``"pascal"``.  UIs
 list conventions in this order so the simplest reads first.
 """
 
@@ -391,8 +391,8 @@ class LanguageInfo:
     callers don't have to encode that magic number themselves.
 
     Attributes:
-        code: CLI identifier and dispatch key ("c", "csharp", "go",
-            "python", "rust", "typescript", "verilog", "vhdl").
+        code: CLI identifier and dispatch key, one per key of
+            ``LANGUAGES`` (e.g. "c", "csharp", "rust", "vhdl").
         extensions: File extension tuple.  ``(".h", ".c")`` for C
             (header + source); single-element tuple for every other
             language.
@@ -402,8 +402,8 @@ class LanguageInfo:
             offers for its public function/method names.  Each language is
             "a mess" (C: all three) or "clean" (Rust / Python: snake only).
         default_naming: The idiomatic convention emitted when ``--naming``
-            is not given -- snake for C / Rust / Python / Verilog / VHDL,
-            pascal for Go / C#, camel for Java / TypeScript.
+            is not given -- snake for C / Lua / Python / Rust / Verilog /
+            VHDL, pascal for Go / C#, camel for Java / TypeScript / Zig.
         module: Dotted path of the language's generator module
             (``"crcglot.lang.c"``).  It exports ``generate_<code>``,
             ``generate_<code>_from_entry`` and ``combine_<code>``, reached

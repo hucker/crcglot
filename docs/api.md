@@ -77,7 +77,7 @@ Each entry is a frozen `LanguageInfo` dataclass with:
 
 Every generated file header carries a `Reproduce with crcglot` provenance block (the producing crcglot version, then the resolved request values; details in [generated-code.md](generated-code.md#provenance)).  On the API side the record is the public `ProvInfo` dataclass in `crcglot.comments` (built via `build_prov(...)`, carried on `AlgoMeta.provenance`), and its `version` is `crcglot.__version__`.
 
-## `ALGORITHMS`: the reveng CRC catalogue
+## `ALGORITHMS`: the CRC catalogue
 
 ```python
 from crcglot import ALGORITHMS
