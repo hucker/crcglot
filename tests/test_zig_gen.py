@@ -574,13 +574,9 @@ _MULTI_ALGOS = ["crc32", "crc16-modbus", "crc8"]
 def test_zig_combined_multi_algorithm_compiles_and_runs(tmp_path):
     """The CLI's multi-algorithm bundle (combine_concat) must produce one
     valid .zig file whose self-tests all pass."""
-    # Arrange -- combine several algorithms exactly as the CLI does.
-    outputs = []
-    for name in _MULTI_ALGOS:
-        out = generate_zig(name)
-        assert out is not None, f"generate_zig({name!r}) returned None"
-        outputs.append(out)
-    combined = LANGUAGES["zig"].combiner(outputs, None)
+    # Arrange -- bundle several algorithms through generate_files, as the
+    # CLI does, so the bundle header and member banners are compiled too.
+    combined = LANGUAGES["zig"].generate_files(_MULTI_ALGOS)[0].content
     # generate_zig(n) has no symbol= override, so the self-tests use the
     # Zig default camelCase names; the call sites must match.
     checks = "\n".join(

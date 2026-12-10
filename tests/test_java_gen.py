@@ -400,12 +400,7 @@ def test_java_combined_multi_algorithm_compiles_and_runs(tmp_path):
     """The CLI's multi-algorithm bundle (combine_java) compiles as one
     container and every self_test passes -- proves mixed int[]/long[]
     tables coexist in one class."""
-    outputs = []
-    for name in _MULTI_ALGOS:
-        out = generate_java(name)
-        assert out is not None, f"generate_java({name!r}) returned None"
-        outputs.append(out)
-    container = LANGUAGES["java"].combiner(outputs, "Bundle")
+    container = LANGUAGES["java"].generate_files(_MULTI_ALGOS, name="Bundle")[0].content
     checks = "\n".join(
         f"        if (!{crc_function_names(_func_name(n), 'camel')['self_test']}())"
         f" System.exit({i + 1});"

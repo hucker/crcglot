@@ -101,7 +101,9 @@ def crc_function_names(
     }
 
 
-def combine_concat(outputs: list[str], stem: str | None = None) -> str:
+def combine_concat(
+    outputs: list[str], stem: str | None = None, header: str | None = None
+) -> str:
     """Combine several single-file generator outputs by concatenation.
 
     For languages whose output is self-contained top-level items (Rust,
@@ -114,16 +116,19 @@ def combine_concat(outputs: list[str], stem: str | None = None) -> str:
     Args:
         outputs: Individual ``generate_<lang>`` results, one per algorithm.
         stem: Unused here; present for signature parity with ``combine_c``.
+        header: The bundle's own header (from
+            :meth:`~crcglot.comments.base.CommentStyle.bundle_header`), placed
+            ahead of the members; ``None`` for a plain concatenation.
 
     Returns:
-        The outputs joined with a blank line between them.
+        The header and outputs joined with a blank line between them.
 
     Examples:
         >>> combine_concat(["fn a() {}", "fn b() {}"])
         'fn a() {}\\n\\nfn b() {}'
     """
     del stem  # only C's combiner needs the output stem
-    return "\n\n".join(outputs)
+    return "\n\n".join([header, *outputs] if header else outputs)
 
 
 def _hex(value: int, width: int) -> str:

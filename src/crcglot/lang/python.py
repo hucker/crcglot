@@ -224,6 +224,7 @@ def generate_python_from_entry(
     comment_style: str = "plain",
     naming: str = "snake",
     stem: str | None = None,
+    section: bool = False,
 ) -> str:
     """Generate Python source from an :class:`AlgorithmInfo`.
 
@@ -237,6 +238,9 @@ def generate_python_from_entry(
             unlike the verbatim ``symbol``); ``name`` still labels the code.
         variant: ``"auto"`` (default -- fastest valid) or ``"bitwise"`` or ``"table"`` (256-entry
             lookup, generally faster).  No ``"slice8"``.
+        section: Render the file header as a plain section banner with no
+            reproduce block: this CRC is one member of a bundle, whose own
+            header (set by the combiner) covers the file.
 
     Returns:
         Python source code string.
@@ -265,6 +269,8 @@ def generate_python_from_entry(
     init_state = _reflect(init, w) if refin else init
 
     style = comment_style_for("python", comment_style)
+    if section:
+        style = style.as_bundle_member()
     provenance = build_prov(
         algo=algo,
         algorithm=name,

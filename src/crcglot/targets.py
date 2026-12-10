@@ -584,6 +584,38 @@ class LanguageInfo:
         """
         return self.variants_for_width(width)[-1]
 
+    def _bundle_header(
+        self,
+        items: list[tuple[str, AlgorithmInfo]],
+        *,
+        title: str,
+        variant: str,
+        comment_style: str,
+        naming: str,
+        name: str | None,
+    ) -> str:
+        """The one header of a bundle: its members and the command that
+        regenerates the whole file, in the requested comment style."""
+        from crcglot._helpers import resolve_variant
+        from crcglot.comments import comment_style_for
+        from crcglot.comments.model import ProvInfo, _tool_version, bundle_command
+
+        command = bundle_command(
+            target=self.code,
+            algorithms=[disp for disp, _ in items],
+            variants=[resolve_variant(self.code, a.width, variant) for _, a in items],
+            comment=comment_style,
+            naming=naming,
+            name=name,
+        )
+        style = comment_style_for(self.code, comment_style)
+        lines = style.bundle_header(
+            title,
+            [(disp, a.desc) for disp, a in items],
+            ProvInfo(_tool_version(), command),
+        )
+        return "\n".join(lines)
+
     def validate_symbol(self, stem: str) -> str:
         """Sanitize a desired name/stem to this target's identifier base.
 
@@ -788,12 +820,13 @@ class LanguageInfo:
         else:
             file_base = default_stem(display0)
 
-        def _gen(disp, algo, *, sym=None, nm=None):
+        def _gen(disp, algo, *, sym=None, nm=None, section=False):
             # ``disp`` (the catalogue / display name) is always the algorithm
             # label -- it drives the header title, the ``reveng/`` line, and the
             # provenance ``algorithm`` field.  ``nm`` (the file stem from
             # ``name=`` / ``file=``) only retargets the in-code identifier, via
-            # ``stem``; it must not relabel the algorithm.
+            # ``stem``; it must not relabel the algorithm.  ``section`` marks a
+            # bundle member, whose header becomes a plain banner.
             return self.generator_from_entry(
                 disp,
                 algo,
@@ -802,14 +835,21 @@ class LanguageInfo:
                 variant=variant,
                 comment_style=comment_style,
                 naming=naming_resolved,
+                section=section,
             )
 
         if multi:
-            outputs = [_gen(d, a) for d, a in items]
-            if self.code == "java":
-                result = self.combiner(outputs, stem=_pascal_base(file_base))
-            else:
-                result = self.combiner(outputs, file_base)
+            outputs = [_gen(d, a, section=True) for d, a in items]
+            stem = _pascal_base(file_base) if self.code == "java" else file_base
+            header = self._bundle_header(
+                items,
+                title=self.format_filename(file_base),
+                variant=variant,
+                comment_style=comment_style,
+                naming=naming_resolved,
+                name=name,
+            )
+            result = self.combiner(outputs, stem, header=header)
         else:
             disp, algo = items[0]
             if self.code == "java":

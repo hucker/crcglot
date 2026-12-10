@@ -223,7 +223,9 @@ def _self_test_lua(names, check, width, style, docs, goldens) -> str:
     return "\n".join(lines)
 
 
-def combine_lua(outputs: list[str], stem: str | None = None) -> str:
+def combine_lua(
+    outputs: list[str], stem: str | None = None, header: str | None = None
+) -> str:
     """Combine several single-module generator outputs into one module.
 
     Each output opens with ``local M = {}`` and closes with ``return M``;
@@ -234,6 +236,9 @@ def combine_lua(outputs: list[str], stem: str | None = None) -> str:
     Args:
         outputs: Individual ``generate_lua`` results, one per algorithm.
         stem: Unused; present for signature parity with ``combine_c``.
+        header: The bundle's own header (from
+            :meth:`~crcglot.comments.base.CommentStyle.bundle_header`), placed
+            ahead of the members; ``None`` for a plain concatenation.
 
     Returns:
         One valid Lua module exposing every algorithm's functions.
@@ -251,6 +256,8 @@ def combine_lua(outputs: list[str], stem: str | None = None) -> str:
             head, sep, _tail = body.rpartition(footer)
             body = head if sep else body
         parts.append(body.strip("\n"))
+    if header:
+        parts.insert(0, header)
     return "\n\n".join(parts) + "\n"
 
 
@@ -293,6 +300,7 @@ def generate_lua_from_entry(
     comment_style: str = "plain",
     naming: str = "snake",
     stem: str | None = None,
+    section: bool = False,
 ) -> str:
     """Generate Lua source from an :class:`AlgorithmInfo`.
 
@@ -310,6 +318,9 @@ def generate_lua_from_entry(
             style, and the default) or ``"camel"``.
         stem: Optional identifier-base override (cased per ``naming``,
             unlike the verbatim ``symbol``); ``name`` still labels the code.
+        section: Render the file header as a plain section banner with no
+            reproduce block: this CRC is one member of a bundle, whose own
+            header (set by the combiner) covers the file.
 
     Returns:
         Lua source code string (a ``local M = {} ... return M`` module).
@@ -341,6 +352,8 @@ def generate_lua_from_entry(
     init_state = _reflect(init, w) if refin else init
 
     style = comment_style_for("lua", comment_style)
+    if section:
+        style = style.as_bundle_member()
     provenance = build_prov(
         algo=algo,
         algorithm=name,

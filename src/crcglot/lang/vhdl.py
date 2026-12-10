@@ -169,6 +169,7 @@ def generate_vhdl_from_entry(
     comment_style: str = "plain",
     naming: str = "snake",
     stem: str | None = None,
+    section: bool = False,
 ) -> str:
     """Generate a VHDL package from an :class:`AlgorithmInfo`.
 
@@ -184,6 +185,9 @@ def generate_vhdl_from_entry(
             shape this generator emits) -- accepted for API symmetry with
             the other generators.  Passing ``"table"`` or ``"slice8"``
             raises ``ValueError`` (table-driven VHDL deferred).
+        section: Render the file header as a plain section banner with no
+            reproduce block: this CRC is one member of a bundle, whose own
+            header (set by the combiner) covers the file.
 
     Returns:
         VHDL source string.
@@ -214,6 +218,8 @@ def generate_vhdl_from_entry(
         poly_val = poly
 
     style = comment_style_for("vhdl", comment_style)
+    if section:
+        style = style.as_bundle_member()
     provenance = build_prov(
         algo=algo,
         algorithm=name,

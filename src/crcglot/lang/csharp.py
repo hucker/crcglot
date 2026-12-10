@@ -473,7 +473,9 @@ def _self_test_csharp(names, check, width, cstype, style, docs, goldens) -> list
     ]
 
 
-def combine_csharp(outputs: list[str], stem: str | None = None) -> str:
+def combine_csharp(
+    outputs: list[str], stem: str | None = None, header: str | None = None
+) -> str:
     """Combine several C# class outputs into one file.
 
     Each output is ``using System;`` + a uniquely-named
@@ -487,6 +489,9 @@ def combine_csharp(outputs: list[str], stem: str | None = None) -> str:
     Args:
         outputs: Individual :func:`generate_csharp` results, one per algorithm.
         stem: Unused; present for signature parity with the C combiner.
+        header: The bundle's own header (from
+            :meth:`~crcglot.comments.base.CommentStyle.bundle_header`), placed
+            ahead of the members; ``None`` for a plain concatenation.
 
     Returns:
         One compilable C# source string with one ``using System;`` and all
@@ -500,7 +505,8 @@ def combine_csharp(outputs: list[str], stem: str | None = None) -> str:
     """
     del stem
     classes = [o.replace("using System;\n", "", 1).strip("\n") for o in outputs]
-    return "using System;\n\n" + "\n\n".join(classes) + "\n"
+    lead = f"{header}\n\n" if header else ""
+    return lead + "using System;\n\n" + "\n\n".join(classes) + "\n"
 
 
 def generate_csharp(
@@ -542,6 +548,7 @@ def generate_csharp_from_entry(
     comment_style: str = "plain",
     naming: str = "pascal",
     stem: str | None = None,
+    section: bool = False,
 ) -> str:
     """Generate a C# source file from an :class:`AlgorithmInfo`.
 
@@ -558,6 +565,9 @@ def generate_csharp_from_entry(
             ``"table"`` (256-entry lookup), or ``"slice8"`` (8 tables;
             requires ``algo.width`` to be 32 or 64; ``ValueError``
             otherwise).
+        section: Render the file header as a plain section banner with no
+            reproduce block: this CRC is one member of a bundle, whose own
+            header (set by the combiner) covers the file.
 
     Returns:
         C# source code string declaring a ``public static class``.
@@ -584,6 +594,8 @@ def generate_csharp_from_entry(
     init_state = _reflect(init, w) if refin else init
 
     style = comment_style_for("csharp", comment_style)
+    if section:
+        style = style.as_bundle_member()
     provenance = build_prov(
         algo=algo,
         algorithm=name,

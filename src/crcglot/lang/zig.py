@@ -434,6 +434,7 @@ def generate_zig_from_entry(
     comment_style: str = "plain",
     naming: str = "camel",
     stem: str | None = None,
+    section: bool = False,
 ) -> str:
     """Generate Zig source from an :class:`AlgorithmInfo`.
 
@@ -451,6 +452,9 @@ def generate_zig_from_entry(
             default) or ``"snake"``.
         stem: Optional identifier-base override (cased per ``naming``,
             unlike the verbatim ``symbol``); ``name`` still labels the code.
+        section: Render the file header as a plain section banner with no
+            reproduce block: this CRC is one member of a bundle, whose own
+            header (set by the combiner) covers the file.
 
     Returns:
         Zig source code string.
@@ -482,6 +486,8 @@ def generate_zig_from_entry(
     init_state = _reflect(init, w) if refin else init
 
     style = comment_style_for("zig", comment_style)
+    if section:
+        style = style.as_bundle_member()
     provenance = build_prov(
         algo=algo,
         algorithm=name,

@@ -14,6 +14,8 @@ we assert naming + structure only.
 
 from __future__ import annotations
 
+import ast
+
 import pytest
 
 from crcglot import (
@@ -450,3 +452,85 @@ class TestExplicitVariantIsHonouredOrRefused:
             assert "valid here: 'bitwise'" in str(exc.value), (
                 f"refusal must list the valid variants; got {exc.value}"
             )
+
+
+_BUNDLE = ["crc32", "crc16-modbus", "crc8"]
+_BUNDLE_CELLS = [
+    (lang, style) for lang in sorted(LANGUAGES) for style in LANGUAGES[lang].styles
+]
+
+
+class TestBundleHeaders:
+    """A bundle has one header for the file, and every member keeps its own.
+
+    Regression for Findings 3 and 7 of the Fable 2026-12-10 generated-comments
+    review (docs/verification/2026-12-10-fable-generated.md).  The Go combiner
+    kept only the first algorithm's header, so a five-CRC file described
+    itself as crc32 (Finding 3).  Elsewhere every member's header was a
+    file-level doc comment: javadoc kept only the last before the class,
+    Python showed only the first as the module docstring (the rest were bare
+    strings), and doxygen merged five ``@file`` blocks into one brief
+    (Finding 7).  Now the file opens with one header in the requested style,
+    listing the members and carrying the one reproduce command, and each
+    member's header is an ordinary comment above its functions.
+    """
+
+    @pytest.mark.parametrize(
+        ("lang", "style"), [(lang, s.name) for lang, s in _BUNDLE_CELLS]
+    )
+    def test_one_reproduce_block_and_every_members_parameters(self, lang, style):
+        # Act
+        files = generate_files(lang, _BUNDLE, comment_style=style)
+
+        # Assert
+        for f in files:
+            actual_blocks = f.content.count("Reproduce with crcglot ")
+            assert actual_blocks == 1, (
+                f"{f.filename}: expected one reproduce block, got {actual_blocks}"
+            )
+            actual_params = f.content.count("Parameters: width=")
+            assert actual_params == len(_BUNDLE), (
+                f"{f.filename}: expected {len(_BUNDLE)} members' parameters, "
+                f"got {actual_params}"
+            )
+
+    def test_javadoc_class_doc_is_the_bundle_header(self):
+        # Act
+        text = generate_files("java", _BUNDLE, comment_style="javadoc")[0].content
+        before_class = text.split("public final class", 1)[0]
+
+        # Assert
+        actual = before_class.count("/**")
+        assert actual == 1, f"expected one javadoc block before the class, got {actual}"
+        for name in _BUNDLE:
+            assert f" {name} " in before_class, f"class doc must name {name}"
+
+    @pytest.mark.parametrize("style", ["plain", "google", "numpy", "rest"])
+    def test_python_module_docstring_names_every_member(self, style):
+        # Act
+        tree = ast.parse(
+            generate_files("python", _BUNDLE, comment_style=style)[0].content
+        )
+        doc = ast.get_docstring(tree) or ""
+        bare = [
+            node.lineno
+            for node in tree.body[1:]
+            if isinstance(node, ast.Expr)
+            and isinstance(node.value, ast.Constant)
+            and isinstance(node.value.value, str)
+        ]
+
+        # Assert
+        for name in _BUNDLE:
+            assert f" {name} " in doc, f"{style}: module docstring must name {name}"
+        assert bare == [], f"{style}: bare string statements at lines {bare}"
+
+    @pytest.mark.parametrize("lang", ["c", "csharp", "java"])
+    def test_doxygen_has_one_file_block_per_file(self, lang):
+        # Act
+        files = generate_files(lang, _BUNDLE, comment_style="doxygen")
+
+        # Assert
+        for f in files:
+            actual = f.content.count("@file")
+            assert actual <= 1, f"{f.filename}: {actual} @file blocks merge in doxygen"

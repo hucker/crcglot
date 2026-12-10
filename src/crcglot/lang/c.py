@@ -511,6 +511,7 @@ def _header_c(base, names, ctype, style, meta, usage, docs) -> str:
 def combine_c(
     outputs: list[tuple[str, str]],
     stem: str | None = None,
+    header: str | None = None,
 ) -> tuple[str, str]:
     """Combine several C ``(header, source)`` outputs into one .h + one .c.
 
@@ -533,6 +534,9 @@ def combine_c(
         stem: Output file stem; the combined ``.c`` does
             ``#include "<stem>.h"``.  Defaults to ``"crcglot"`` (used for
             stdout, where no file stem is supplied).
+        header: The bundle's own header (from
+            :meth:`~crcglot.comments.base.CommentStyle.bundle_header`), placed
+            at the top of both files; ``None`` for a plain concatenation.
 
     Returns:
         ``(combined_header, combined_source)``.
@@ -546,7 +550,8 @@ def combine_c(
         1
     """
     stem = stem or "crcglot"
-    combined_header = "\n\n".join(h for h, _ in outputs)
+    lead = [header] if header else []
+    combined_header = "\n\n".join([*lead, *(h for h, _ in outputs)])
     bodies = []
     for _header, source in outputs:
         kept = [
@@ -555,7 +560,8 @@ def combine_c(
             if not (ln.startswith('#include "') and ln.endswith('.h"'))
         ]
         bodies.append("\n".join(kept).strip("\n"))
-    combined_source = f'#include "{stem}.h"\n\n' + "\n\n".join(bodies) + "\n"
+    include = f'#include "{stem}.h"'
+    combined_source = "\n\n".join([*lead, include, *bodies]) + "\n"
     return combined_header, combined_source
 
 
@@ -597,6 +603,7 @@ def generate_c_from_entry(
     comment_style: str = "plain",
     naming: str = "snake",
     stem: str | None = None,
+    section: bool = False,
 ) -> tuple[str, str]:
     """Generate a C ``.h`` + ``.c`` pair from an :class:`AlgorithmInfo`.
 
@@ -621,6 +628,9 @@ def generate_c_from_entry(
             table, in between), or ``"slice8"`` (8 tables, generally
             fastest on large buffers; requires ``algo.width`` to be 32 or
             64).  Speed varies with compiler and processor.
+        section: Render the file header as a plain section banner with no
+            reproduce block: this CRC is one member of a bundle, whose own
+            header (set by the combiner) covers the file.
 
     Returns:
         ``(header_source, impl_source)`` tuple of strings.
@@ -657,6 +667,8 @@ def generate_c_from_entry(
     init_state = _reflect(init, w) if refin else init
 
     style = comment_style_for("c", comment_style)
+    if section:
+        style = style.as_bundle_member()
     provenance = build_prov(
         algo=algo,
         algorithm=name,

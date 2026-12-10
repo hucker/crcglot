@@ -423,6 +423,7 @@ def generate_rust_from_entry(
     comment_style: str = "plain",
     naming: str = "snake",
     stem: str | None = None,
+    section: bool = False,
 ) -> str:
     """Generate Rust source from an :class:`AlgorithmInfo`.
 
@@ -437,6 +438,9 @@ def generate_rust_from_entry(
             ``"table"`` (256-entry lookup), or ``"slice8"`` (8 tables;
             requires ``algo.width`` to be 32 or 64; ``ValueError``
             otherwise).
+        section: Render the file header as a plain section banner with no
+            reproduce block: this CRC is one member of a bundle, whose own
+            header (set by the combiner) covers the file.
 
     Returns:
         Rust source code string.
@@ -471,6 +475,8 @@ def generate_rust_from_entry(
     init_state = _reflect(init, w) if refin else init
 
     style = comment_style_for("rust", comment_style)
+    if section:
+        style = style.as_bundle_member()
     provenance = build_prov(
         algo=algo,
         algorithm=name,

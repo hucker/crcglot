@@ -319,18 +319,25 @@ def _self_test_go(names, check, width, gtype, style, docs, goldens) -> list[str]
     ]
 
 
-def combine_go(outputs: list[str], stem: str | None = None) -> str:
+def combine_go(
+    outputs: list[str], stem: str | None = None, header: str | None = None
+) -> str:
     """Combine several Go outputs into one ``package crc`` file.
 
-    Go allows exactly one ``package`` clause per file, so the first
-    output is kept intact (banner + ``package crc`` + body) and only the
-    body (everything after ``package crc``) of the rest is appended.
-    Per-symbol table names (``_<sym>_table``) keep the merged package
-    collision-free.
+    Go allows exactly one ``package`` clause per file.  With a ``header``
+    the file opens with it and the one ``package crc``, and each output
+    follows as its banner (whatever precedes its ``package`` clause) and its
+    body.  Without one, the first output is kept intact and only the body of
+    the rest is appended, which dropped every header but the first (Fable
+    2026-12-10 generated-comments review, Finding 3).  Per-symbol table names
+    (``_<sym>_table``) keep the merged package collision-free.
 
     Args:
         outputs: Individual :func:`generate_go` results, one per algorithm.
         stem: Unused; present for signature parity with the C combiner.
+        header: The bundle's own header (from
+            :meth:`~crcglot.comments.base.CommentStyle.bundle_header`), placed
+            ahead of the members; ``None`` for a plain concatenation.
 
     Returns:
         One valid ``package crc`` Go source string with all algorithms.
@@ -342,9 +349,16 @@ def combine_go(outputs: list[str], stem: str | None = None) -> str:
         1
     """
     del stem
-    first = outputs[0]
-    rest = [o.partition("package crc")[2] for o in outputs[1:]]
-    return first.rstrip("\n") + "\n" + "".join(rest)
+    if header is None:
+        first = outputs[0]
+        rest = [o.partition("package crc")[2] for o in outputs[1:]]
+        return first.rstrip("\n") + "\n" + "".join(rest)
+    members = []
+    for o in outputs:
+        banner, _sep, body = o.partition("package crc\n")
+        parts = [banner.strip("\n"), body.strip("\n")]
+        members.append("\n\n".join(p for p in parts if p))
+    return f"{header}\n\npackage crc\n\n" + "\n\n".join(members) + "\n"
 
 
 def generate_go(
@@ -386,6 +400,7 @@ def generate_go_from_entry(
     comment_style: str = "plain",
     naming: str = "pascal",
     stem: str | None = None,
+    section: bool = False,
 ) -> str:
     """Generate a Go source file from an :class:`AlgorithmInfo`.
 
@@ -401,6 +416,9 @@ def generate_go_from_entry(
             ``"table"`` (256-entry lookup), or ``"slice8"`` (8 tables;
             requires ``algo.width`` to be 32 or 64; ``ValueError``
             otherwise).
+        section: Render the file header as a plain section banner with no
+            reproduce block: this CRC is one member of a bundle, whose own
+            header (set by the combiner) covers the file.
 
     Returns:
         Go source code string declaring ``package crc``.
@@ -435,6 +453,8 @@ def generate_go_from_entry(
     init_state = _reflect(init, w) if refin else init
 
     style = comment_style_for("go", comment_style)
+    if section:
+        style = style.as_bundle_member()
     provenance = build_prov(
         algo=algo,
         algorithm=name,

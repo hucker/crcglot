@@ -672,13 +672,9 @@ _MULTI_ALGOS = ["crc32", "crc16-modbus", "crc8"]
 def test_rust_combined_multi_algorithm_compiles_and_runs(tmp_path):
     """The CLI's multi-algorithm bundle (combine_concat) must produce a
     single crate that compiles and whose self_tests all pass."""
-    # Arrange -- combine several algorithms exactly as the CLI does.
-    outputs = []
-    for name in _MULTI_ALGOS:
-        out = generate_rust(name)
-        assert out is not None, f"generate_rust({name!r}) returned None"
-        outputs.append(out)
-    combined = LANGUAGES["rust"].combiner(outputs, None)
+    # Arrange -- bundle several algorithms through generate_files, as the
+    # CLI does, so the bundle header and member banners are compiled too.
+    combined = LANGUAGES["rust"].generate_files(_MULTI_ALGOS)[0].content
     driver = (
         "\n\nfn main() {\n"
         + "\n".join(

@@ -897,13 +897,11 @@ def test_c_combined_multi_algorithm_compiles_and_runs(tmp_path):
     """The CLI's multi-algorithm bundle (combine_c) must produce a .h/.c
     pair that compiles as one TU and whose self_tests all pass -- proving
     the header merge + self-include rewrite + per-symbol tables."""
-    # Arrange -- combine several algorithms exactly as the CLI does.
-    outputs = []
-    for name in _MULTI_ALGOS:
-        out = generate_c(name)
-        assert out is not None, f"generate_c({name!r}) returned None"
-        outputs.append(out)
-    header, source = LANGUAGES["c"].combiner(outputs, "bundle")
+    # Arrange -- bundle several algorithms through generate_files, as the
+    # CLI does, so the bundle header and member banners are compiled too.
+    header, source = (
+        f.content for f in LANGUAGES["c"].generate_files(_MULTI_ALGOS, name="bundle")
+    )
     (tmp_path / "bundle.h").write_text(header)
     (tmp_path / "bundle.c").write_text(source)
     calls = "\n".join(

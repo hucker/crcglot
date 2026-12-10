@@ -1536,8 +1536,10 @@ def _replay_requests() -> list:
     """(language, generate_files kwargs) cases whose block must replay.
 
     Every language, with each naming knob the CLI has (``name=``,
-    ``symbol=`` + ``name=``, a non-default style and variant) and customs
-    with and without a description and a name.
+    ``symbol=`` + ``name=``, a non-default style and variant), customs with
+    and without a description and a name, and two bundles: one whose members
+    resolve to different variants (the command says ``--fast``) and one named,
+    in a doc style, whose members share a variant.
     """
     from crcglot.catalogue import custom_algorithm
 
@@ -1565,6 +1567,15 @@ def _replay_requests() -> list:
             (lang, {"algorithm": "crc16-xmodem", "name": "my-widget"}),
             (lang, {"custom": quoted, "name": "frame_crc"}),
             (lang, {"custom": plain}),
+            (lang, {"algorithm": ["crc32", "crc8"]}),
+            (
+                lang,
+                {
+                    "algorithm": ["crc16-xmodem", "crc16-modbus"],
+                    "name": "my-bundle",
+                    "comment_style": styles_for_language(lang)[-1],
+                },
+            ),
         ]
         if lang != "java":  # Java refuses symbol=
             cases.append(
@@ -1574,6 +1585,10 @@ def _replay_requests() -> list:
 
 
 _REPLAY = _replay_requests()
+
+
+def _replay_id(value) -> str:
+    return "+".join(value) if isinstance(value, list) else str(value)
 
 
 class TestReproduceCommandReplays:
@@ -1594,7 +1609,10 @@ class TestReproduceCommandReplays:
         _REPLAY,
         ids=[
             f"{lang}-"
-            + "-".join(f"{k}={'custom' if k == 'custom' else v}" for k, v in kw.items())
+            + "-".join(
+                f"{k}={_replay_id(v) if k != 'custom' else 'custom'}"
+                for k, v in kw.items()
+            )
             for lang, kw in _REPLAY
         ],
     )

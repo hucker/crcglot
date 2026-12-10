@@ -514,12 +514,7 @@ def test_go_combined_multi_algorithm_compiles_and_runs(tmp_path):
     valid `package crc` file whose self_tests all pass."""
     # Arrange -- combine several algorithms exactly as the CLI does, then
     # swap the package clause for an executable main (as the exec tests do).
-    outputs = []
-    for name in _MULTI_ALGOS:
-        out = generate_go(name)
-        assert out is not None, f"generate_go({name!r}) returned None"
-        outputs.append(out)
-    combined = LANGUAGES["go"].combiner(outputs, None)
+    combined = LANGUAGES["go"].generate_files(_MULTI_ALGOS)[0].content
     assert combined.count("package crc") == 1, "exactly one package clause"
     src = combined.replace("package crc", 'package main\n\nimport "os"', 1)
     src += (

@@ -397,7 +397,9 @@ def _self_test_java(names, check, width, jtype, style, docs, goldens) -> list[st
     ]
 
 
-def combine_java(outputs: list[str], stem: str | None = None) -> str:
+def combine_java(
+    outputs: list[str], stem: str | None = None, header: str | None = None
+) -> str:
     """Combine several Java outputs into one flat container class.
 
     Each output is a file header (carrying its ``Reproduce with crcglot``
@@ -406,16 +408,22 @@ def combine_java(outputs: list[str], stem: str | None = None) -> str:
     each output are lifted out (everything between the class's opening ``{``
     and its closing ``}``) and re-emitted under ONE ``public final class
     <stem>``.  Each output's header is preserved, with ``CrcGlot`` renamed to
-    the container so the usage examples match, so every algorithm keeps its
-    provenance block -- the same per-algorithm-header shape the other
-    languages' bundles use.  Per-symbol table names and algorithm-named methods
-    keep the members collision-free.  Used for every Java emission (single
-    algorithm too), so the container name flows from one place.
+    the container so the usage examples match.  With a ``header`` (a bundle)
+    it is the class's doc comment, and each output's header (a plain banner)
+    moves inside the class above that algorithm's members: stacked ``/** */``
+    headers before the class left javadoc showing only the last one (Fable
+    2026-12-10 generated-comments review, Finding 7).  Per-symbol table names
+    and algorithm-named methods keep the members collision-free.  Used for
+    every Java emission (single algorithm too), so the container name flows
+    from one place.
 
     Args:
         outputs: Individual :func:`generate_java` results, one per algorithm.
         stem: Container class name (Java requires it to match the file name);
             defaults to ``"CrcGlot"``.
+        header: The bundle's own header (from
+            :meth:`~crcglot.comments.base.CommentStyle.bundle_header`), placed
+            ahead of the members; ``None`` for a plain concatenation.
 
     Returns:
         One ``public final class <stem>`` source string with every algorithm.
@@ -437,6 +445,13 @@ def combine_java(outputs: list[str], stem: str | None = None) -> str:
         head, _sep, rest = o.replace(_DEFAULT_CLASS, cls).partition(decl)
         headers.append(head.rstrip("\n"))
         members.append(rest.rsplit("}", 1)[0].strip("\n"))
+    if header is not None:
+        sections = [
+            "\n".join(f"    {ln}" if ln else "" for ln in h.strip("\n").split("\n"))
+            + f"\n\n{m}"
+            for h, m in zip(headers, members, strict=True)
+        ]
+        return f"{header}\n{decl}\n" + "\n\n".join(sections) + "\n}\n"
     return (
         "\n\n".join(h for h in headers if h)
         + f"\n\n{decl}\n"
@@ -488,6 +503,7 @@ def generate_java_from_entry(
     comment_style: str = "plain",
     naming: str = "camel",
     stem: str | None = None,
+    section: bool = False,
 ) -> str:
     """Generate Java source from an :class:`AlgorithmInfo`.
 
@@ -502,6 +518,9 @@ def generate_java_from_entry(
         variant: ``"auto"`` (default -- fastest valid), ``"bitwise"``, ``"table"`` (256-entry lookup),
             or ``"slice8"`` (8 tables; width 32 / 64 only, else
             ``ValueError``).
+        section: Render the file header as a plain section banner with no
+            reproduce block: this CRC is one member of a bundle, whose own
+            header (set by the combiner) covers the file.
 
     Returns:
         Java source declaring a ``public final class`` (named ``CrcGlot``;
@@ -544,6 +563,8 @@ def generate_java_from_entry(
             "value.",
         )
     style = comment_style_for("java", comment_style)
+    if section:
+        style = style.as_bundle_member()
     provenance = build_prov(
         algo=algo,
         algorithm=name,

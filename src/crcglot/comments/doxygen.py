@@ -7,10 +7,13 @@ generators already build -- no generator changes.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from crcglot._helpers import _hex
 
 from .base import (
     _BLOCKDOC_SYNTAX,
+    _bundle_body,
     CommentStyle,
     _code_lines,
     _generated_by_line,
@@ -18,7 +21,7 @@ from .base import (
     _prov_block_lines,
     _render,
 )
-from .model import AlgoMeta, DocBlock, UsageExample
+from .model import AlgoMeta, DocBlock, ProvInfo, UsageExample
 
 
 def _doxy_block_body(block: DocBlock) -> list[str]:
@@ -84,6 +87,13 @@ class DoxygenStyle(CommentStyle):
 
     def file_header(self, meta: AlgoMeta, usage: UsageExample) -> list[str]:
         return _render(_BLOCKDOC_SYNTAX, _doxy_header_body(meta, usage), indent=0)
+
+    def bundle_header(
+        self, title: str, members: Sequence[tuple[str, str]], prov: ProvInfo
+    ) -> list[str]:
+        first, *rest = _bundle_body(title, members, prov)
+        body = ["@file", f"@brief {first}", *rest]
+        return _render(_BLOCKDOC_SYNTAX, body, indent=0)
 
     def doc_block(self, block: DocBlock, indent: int = 0) -> list[str]:
         return _render(_BLOCKDOC_SYNTAX, _doxy_block_body(block), indent)

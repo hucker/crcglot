@@ -166,6 +166,50 @@ def reproduce_command(
     return " ".join(_shell_token(t) for t in tokens)
 
 
+def bundle_command(
+    *,
+    target: str,
+    algorithms: list[str],
+    variants: list[str],
+    comment: str,
+    naming: str,
+    name: str | None = None,
+) -> str:
+    """The ``crcglot`` command that regenerates a multi-CRC file (a bundle).
+
+    One variant flag covers the bundle.  When every member resolved to the
+    same variant that flag is named; when they differ (``auto`` picking
+    slice-by-8 for a 32-bit member and a table for an 8-bit one) only
+    ``--fast`` asks for the same mix, so the command says ``--fast``.
+
+    Args:
+        target: The target language code.
+        algorithms: The catalogue names, in file order.
+        variants: Each member's resolved variant, in the same order.
+        comment: The comment style.
+        naming: The resolved naming convention.
+        name: The ``name=`` stem the request set, if any.
+
+    Returns:
+        One shell line.
+
+    Examples:
+        >>> bundle_command(target="rust", algorithms=["crc32", "crc8"],
+        ...                variants=["slice8", "table"], comment="plain",
+        ...                naming="snake")
+        'crcglot rust crc32 crc8 --fast --comment=plain --naming=snake'
+    """
+    from crcglot._helpers import _func_name
+
+    flags = {_VARIANT_FLAG[v] for v in variants}
+    flag = flags.pop() if len(flags) == 1 else "--fast"
+    tokens = ["crcglot", target, *algorithms, flag]
+    tokens += [f"--comment={comment}", f"--naming={naming}"]
+    if name is not None:
+        tokens.append(f"name={_func_name(name)}")
+    return " ".join(_shell_token(t) for t in tokens)
+
+
 def build_prov(
     *,
     algo: AlgorithmInfo,
