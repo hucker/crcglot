@@ -9,3 +9,4 @@
 # so a comparison across the 2026-12-09 formatting commit shows real changes
 # only.  Inert until a command opts in with -c diff.ruff-format.textconv=...
 *.py diff=ruff-format
+*.pyi diff=ruff-format
