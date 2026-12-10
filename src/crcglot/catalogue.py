@@ -720,15 +720,18 @@ ALGORITHMS: dict[str, AlgorithmInfo] = {
         desc="AUTOSAR automotive E2E profiles",
         source="reveng",
     ),
+    # Anchored to published frames, not to a hand-written reference: the
+    # entry shipped as 0x03 (X^8 + X + 1) until 2026-12-10, which shares the
+    # 0x89 check value by coincidence.  See tests/test_external_vectors.py.
     "crc8-bacnet": AlgorithmInfo(
         width=8,
-        poly=0x03,
+        poly=0x81,
         init=0xFF,
         refin=True,
         refout=True,
         xorout=0xFF,
         check=0x89,
-        desc="BACnet MS/TP frame header (X^8 + X + 1; ANSI/ASHRAE 135 Annex G.1)",
+        desc="BACnet MS/TP frame header (X^8 + X^7 + 1; ANSI/ASHRAE 135 Annex G.1)",
         source="ietf:draft-lynn-6lo-rfc8163-bis-01",
     ),
     "crc8-bluetooth": AlgorithmInfo(

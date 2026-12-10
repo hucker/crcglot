@@ -517,7 +517,7 @@ VECTORS: dict[str, dict[str, int]] = {
         "all_bytes": 0x06,
         "binary_1k": 0xD7,
     },
-    "crc8-bacnet": {"empty": 0x00, "check": 0x89, "all_bytes": 0x4C, "binary_1k": 0x86},
+    "crc8-bacnet": {"empty": 0x00, "check": 0x89, "all_bytes": 0xB9, "binary_1k": 0xC0},
     "crc8-bluetooth": {
         "empty": 0x00,
         "check": 0x26,

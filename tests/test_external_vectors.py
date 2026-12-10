@@ -20,13 +20,14 @@ algorithm**.  The two strongest authorities we have:
    ``(width=32, poly=0x04C11DB7, refin=True, refout=True,
    xorout=0xFFFFFFFF)``.
 
-2. Hardcoded vectors for the new ``crc32-bacnet`` and ``crc8-bacnet``
-   entries, derived by porting the BACnet MS/TP reference C
-   implementation (``bacnet-stack/src/bacnet/datalink/crc.c``, which
-   the file itself states is "copied directly from the BACnet
-   standard") and running it over a fixed input set.  This is the only
-   independent verification we have for the two BACnet entries; their
-   primary source (ANSI/ASHRAE 135 Annex G.1 / G.3.2) is paywalled.
+2. The two BACnet entries, which reveng does not list.  Their primary
+   source (ANSI/ASHRAE 135 Annex G.1 / G.3.2) is paywalled, so each is
+   anchored to values published outside crcglot: the Annex G.1 header
+   example (via bacnet-stack's unit test), the header CRC printed in
+   RFC 8163 Appendix D, and the residues published by bacnet-stack and
+   RFC 8163 Appendix C.  A line-for-line port of bacnet-stack's
+   ``CRC_Calc_Header`` then widens ``crc8-bacnet`` to more inputs, but
+   only after it reproduces the published Annex G walk.
 
 The reveng ``check`` cross-check at ``b"123456789"`` is also
 parametrized here over *every* catalogue entry -- a redundant but
@@ -41,10 +42,11 @@ signal we can write without paying for ASHRAE or licensing AUTOSAR.
 from __future__ import annotations
 
 import zlib
+from dataclasses import replace
 
 import pytest
 
-from crcglot import ALGORITHMS, generic_crc
+from crcglot import ALGORITHMS, AlgorithmInfo, generic_crc
 
 
 # ---------------------------------------------------------------------------
@@ -177,30 +179,51 @@ class TestEveryAlgorithmReproducesCatalogueCheck:
 # ---------------------------------------------------------------------------
 
 
-def _bacnet_calc_crc8_header(data: bytes) -> int:
-    """Port of CRC_Calc_Header from bacnet-stack/src/bacnet/datalink/crc.c.
+def _bacnet_crc_calc_header(data_value: int, crc_value: int) -> int:
+    """``CRC_Calc_Header`` from bacnet-stack src/bacnet/datalink/crc.c, line for line.
 
-    The source file's comment states: "This function is copied directly
-    from the BACnet standard."  We mirror the byte-step exactly here so
-    we have an independent (non-engine) reference for the crc8-bacnet
-    check.
-
-    Per the BACnet MS/TP spec Annex G.1: 8-bit CRC over the header
-    octets, poly X^8+X^7+1, init 0xFF; final result is complemented
-    (xorout 0xFF).  Implemented in the spec as bit-by-bit reflected
-    processing.
+    Upstream says the function "is copied directly from the BACnet
+    standard".  Keep it a transcription: the earlier helper here was a
+    generic reflected loop built from crcglot's own polynomial, so it
+    agreed with the engine by construction and moved ``crc8-bacnet`` to
+    the wrong polynomial (Fable 2026-12-10 text review, Finding 1).
     """
-    crc_value = 0xFF
+    crc = crc_value ^ data_value  # XOR C7..C0 with D7..D0
+    # Exclusive OR the terms in the table (top down)
+    crc = (
+        crc
+        ^ (crc << 1)
+        ^ (crc << 2)
+        ^ (crc << 3)
+        ^ (crc << 4)
+        ^ (crc << 5)
+        ^ (crc << 6)
+        ^ (crc << 7)
+    )
+    # Combine bits shifted out left hand end
+    return ((crc & 0xFE) ^ ((crc >> 8) & 1)) & 0xFF
+
+
+def _bacnet_header_crc(data: bytes) -> int:
+    """The header CRC octet a BACnet MS/TP sender transmits for ``data``."""
+    crc = 0xFF
     for octet in data:
-        crc = (crc_value ^ octet) & 0xFF
-        for _ in range(8):
-            if crc & 0x01:
-                crc = (crc >> 1) ^ 0xC0
-            else:
-                crc >>= 1
-            crc &= 0xFF
-        crc_value = crc
-    return (~crc_value) & 0xFF
+        crc = _bacnet_crc_calc_header(octet, crc)
+    return ~crc & 0xFF
+
+
+def _residue(algo: AlgorithmInfo, message: bytes) -> int:
+    """The register after ``message`` plus its own transmitted CRC.
+
+    For a CRC with a final XOR this is a constant of the algorithm, and
+    specs publish it so a receiver can check a frame in one pass.  The
+    CRC goes on the wire least-significant byte first for a reflected
+    CRC, as both BACnet CRCs are.
+    """
+    crc = generic_crc(message, algo)
+    order = "little" if algo.refout else "big"
+    raw = replace(algo, xorout=0)
+    return generic_crc(message + crc.to_bytes(algo.width // 8, order), raw)
 
 
 def _bacnet_calc_crc32k_data(data: bytes) -> int:
@@ -238,12 +261,44 @@ _BACNET_INPUTS = [
 
 
 class TestCrc8BacnetAgainstReferenceImpl:
-    """Cross-check ``crc8-bacnet`` against a Python port of the
+    """Cross-check ``crc8-bacnet`` against a transcription of the
     bacnet-stack reference C function ``CRC_Calc_Header``, which the
     upstream file declares as "copied directly from the BACnet
-    standard".  Independent of our generic_crc engine; bug in either
-    surfaces a disagreement.
+    standard".
+
+    The transcription has to earn its role first: it must reproduce the
+    Annex G.1 example that bacnet-stack's own unit test walks.  A
+    reference that only agrees with the engine says nothing about
+    BACnet; that is how ``crc8-bacnet`` shipped with the wrong
+    polynomial (Fable 2026-12-10 text review, Finding 1).
     """
+
+    def test_reference_reproduces_the_annex_g_walk(self):
+        """bacnet-stack test/bacnet/datalink/crc/src/main.c, ``testCRC8``.
+
+        Its docstring: "Test CRC8 from Annex G 1.0 of BACnet Standard".
+        It asserts the register after each header octet, the transmitted
+        CRC (the ones' complement), and the receiver's residue 0x55.
+        """
+        # Arrange
+        header = [0x00, 0x10, 0x05, 0x00, 0x00]
+        expected_registers = [0x55, 0xC2, 0xBC, 0x95, 0x73]
+        # Act
+        registers = []
+        crc = 0xFF
+        for octet in header:
+            crc = _bacnet_crc_calc_header(octet, crc)
+            registers.append(crc)
+        frame_crc = ~crc & 0xFF
+        residue = _bacnet_crc_calc_header(frame_crc, crc)
+        # Assert
+        assert registers == expected_registers, (
+            f"transcribed CRC_Calc_Header walks Annex G as "
+            f"{[hex(r) for r in registers]}; bacnet-stack asserts "
+            f"{[hex(r) for r in expected_registers]}"
+        )
+        assert frame_crc == 0x8C, f"transmitted CRC 0x{frame_crc:02X}; Annex G: 0x8C"
+        assert residue == 0x55, f"receiver residue 0x{residue:02X}; Annex G: 0x55"
 
     @pytest.mark.parametrize(
         "label,data", _BACNET_INPUTS, ids=lambda v: v if isinstance(v, str) else ""
@@ -253,7 +308,7 @@ class TestCrc8BacnetAgainstReferenceImpl:
         algo = ALGORITHMS["crc8-bacnet"]
         # Act
         actual = generic_crc(data, algo)
-        expected = _bacnet_calc_crc8_header(data)
+        expected = _bacnet_header_crc(data)
         # Assert
         assert actual == expected, (
             f"crc8-bacnet disagrees with bacnet-stack reference on "
@@ -281,6 +336,50 @@ class TestCrc32BacnetAgainstReferenceImpl:
             f"crc32-bacnet disagrees with IETF draft reference on "
             f"{label!r}: engine=0x{actual:08X}, "
             f"reference=0x{expected:08X}"
+        )
+
+
+# Published receiver residues: name -> (residue, source).
+_PUBLISHED_RESIDUES = {
+    "crc8-bacnet": (
+        0x55,
+        "bacnet-stack testCRC8 (Annex G.1): 'the resulting CRC will always equal 0x55'",
+    ),
+    "crc32-bacnet": (0x0843323B, "RFC 8163 Appendix C: CRC32K_RESIDUE (0x0843323B)"),
+}
+
+_RESIDUE_MESSAGES = [
+    ("empty", b""),
+    ("123456789", b"123456789"),
+    ("annex_g_header", bytes.fromhex("0010050000")),
+    ("seq_50", bytes(range(50))),
+]
+
+
+class TestBacnetPublishedResidues:
+    """Each BACnet CRC, appended to its own message, leaves the residue
+    its spec publishes.  The residue depends on the polynomial, the
+    reflection and the final XOR, so it checks the parameters against
+    BACnet itself, not against a reference written here.
+    """
+
+    @pytest.mark.parametrize("name", sorted(_PUBLISHED_RESIDUES))
+    @pytest.mark.parametrize(
+        "label,message", _RESIDUE_MESSAGES, ids=[m[0] for m in _RESIDUE_MESSAGES]
+    )
+    def test_residue_matches_the_published_value(
+        self, name: str, label: str, message: bytes
+    ):
+        # Arrange
+        algo = ALGORITHMS[name]
+        expected, source = _PUBLISHED_RESIDUES[name]
+        hex_w = algo.width // 4
+        # Act
+        actual = _residue(algo, message)
+        # Assert
+        assert actual == expected, (
+            f"{name}: residue after {label!r} plus its CRC is "
+            f"0x{actual:0{hex_w}X}; {source}"
         )
 
 
@@ -408,8 +507,26 @@ _VECTORS_CRC64_XZ_AUTOSAR = list(
 )
 
 
+# Source: BACnet MS/TP header CRC (ANSI/ASHRAE 135 Annex G.1, paywalled).
+# (1) The Annex G.1 example as bacnet-stack's unit test walks it:
+#     test/bacnet/datalink/crc/src/main.c, testCRC8 ("Test CRC8 from Annex G
+#     1.0 of BACnet Standard"), header 00 10 05 00 00, transmitted CRC 0x8C.
+# (2) RFC 8163 Appendix D, "Example 6LoBAC Frame Decode": frame type 34,
+#     destination 1, source 2, length 537 (bytes 22 01 02 02 19),
+#     "Header CRC: 0x1c [correct]".
+# https://github.com/bacnet-stack/bacnet-stack  https://www.rfc-editor.org/rfc/rfc8163
+_VECTORS_CRC8_BACNET_HEADER = [
+    (bytes.fromhex("0010050000"), 0x8C),
+    (bytes.fromhex("2201020219"), 0x1C),
+]
+
+
 # Lookup: name -> (vectors, source_label)
 _PUBLISHED_VECTOR_SUITES = {
+    "crc8-bacnet": (
+        _VECTORS_CRC8_BACNET_HEADER,
+        "BACnet Annex G.1 (bacnet-stack testCRC8) / RFC 8163 Appendix D",
+    ),
     "crc32-iscsi": (_VECTORS_CRC32_ISCSI_RFC7143, "RFC 7143 / RFC 3720"),
     "crc8-sae-j1850": (
         _VECTORS_CRC8_SAE_J1850_AUTOSAR,
@@ -446,9 +563,11 @@ class TestEngineAgainstPublishedVectors:
     """Parametrized cross-check against vectors that real specifications
     publish.  Where these disagree with the engine, the failure is the
     interesting result -- either the engine has a bug, the catalogue
-    parameters are subtly wrong (the bug that surfaced for crc8-bacnet
-    earlier), or the published vector itself is wrong (the Modbus spec
-    contradicts itself; CRC vector sites occasionally publish errata).
+    parameters are subtly wrong, or the published vector itself is wrong
+    (the Modbus spec contradicts itself; CRC vector sites occasionally
+    publish errata).  ``crc8-bacnet`` shipped with the wrong polynomial
+    because, until these frames were added, its only "published" check
+    was a hand-written reference built from crcglot's own guess.
     """
 
     @pytest.mark.parametrize(
@@ -475,4 +594,25 @@ class TestEngineAgainstPublishedVectors:
             f"engine=0x{actual:0{hex_w}X}, published=0x{expected:0{hex_w}X}.  "
             f"Triangulate before silently fixing -- the published vector "
             f"may itself be wrong, or our catalogue params may be subtly off."
+        )
+
+
+class TestEveryNonRevengEntryHasAPublishedAnchor:
+    """A catalogue entry reveng does not list has no outside check value,
+    so it must carry at least one value published by its own spec: a
+    frame with its CRC, or a receiver residue.  Without one, nothing but
+    crcglot's own transcription vouches for its parameters (Fable
+    2026-12-10 text review, Finding 1).
+    """
+
+    def test_each_non_reveng_entry_is_anchored(self):
+        # Arrange
+        non_reveng = {n for n, a in ALGORITHMS.items() if a.source != "reveng"}
+        anchored = set(_PUBLISHED_VECTOR_SUITES) | set(_PUBLISHED_RESIDUES)
+        # Act
+        unanchored = sorted(non_reveng - anchored)
+        # Assert
+        assert unanchored == [], (
+            f"catalogue entries outside reveng with no published vector or "
+            f"residue: {unanchored}; add one from the entry's own spec"
         )
