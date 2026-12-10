@@ -220,13 +220,17 @@ def generate_verilog_from_entry(
             "Simulator reference (verified under ghdl / iverilog), not a "
             "drop-in synthesizable RTL core.",
         ),
+        per_byte=True,
     )
     docs = standard_doc_blocks(
         names,
         state_type=f"{w}-bit",
         data_params=(DocParam("byte_in", "the next message byte (8 bits)."),),
         oneshot_params=(
-            DocParam("data", "the packed message as a byte-unsigned array."),
+            DocParam(
+                "data",
+                "the message as a dynamic array of bytes (byte unsigned data[]).",
+            ),
         ),
         selftest_returns="1'b1",
         refin=refin,
@@ -234,10 +238,8 @@ def generate_verilog_from_entry(
         xorout=xorout,
         selftest_inputs_note=HDL_SELFTEST_INPUTS_NOTE,
         independent_refs=goldens is not None,
-        extra_notes={
-            "update": ("Consumes one byte per call -- loop over your message bytes.",),
-        },
         update_example=usage.streaming,
+        per_byte=True,
     )
 
     lines: list[str] = []

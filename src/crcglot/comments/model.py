@@ -134,7 +134,9 @@ class UsageExample:
     whole message once", which is the one thing streaming exists to avoid.
     The same lines are the ``update`` doc block's example.  ``oneshot`` /
     ``selftest`` are the call expressions; ``caveats`` are extra notes
-    (signed-int, one-byte update, ...).
+    (signed-int, one-byte update, ...).  ``per_byte`` marks a target whose
+    ``update`` takes exactly one byte (Verilog), so the header describes
+    bytes, not chunks.
     """
 
     streaming: tuple[str, ...]
@@ -142,6 +144,7 @@ class UsageExample:
     selftest: str
     selftest_returns: str
     caveats: tuple[str, ...] = ()
+    per_byte: bool = False
 
 
 @dataclass(frozen=True)
@@ -185,6 +188,13 @@ _CALL_ORDER = (
     "order (passing in the state the previous call returned), then finalize "
     "once.  How the message is split into chunks does not change the result: "
     "it equals the one-shot over the whole message."
+)
+
+#: The same contract for a target whose ``update`` takes exactly one byte
+#: (Verilog): there are no chunks and no choice of split.
+_CALL_ORDER_PER_BYTE = (
+    "For each message, call init once, then update once per message byte in "
+    "order (passing in the state the previous call returned), then finalize once."
 )
 
 
@@ -292,6 +302,7 @@ def standard_doc_blocks(
     selftest_inputs_note: str = DEFAULT_SELFTEST_INPUTS_NOTE,
     independent_refs: bool = True,
     update_example: tuple[str, ...] = (),
+    per_byte: bool = False,
 ) -> dict[str, DocBlock]:
     """Build the five standard :class:`DocBlock`s for a generated algorithm.
 
@@ -324,11 +335,19 @@ def standard_doc_blocks(
         update_example: Code lines for ``update``'s example block; pass the
             generator's :attr:`UsageExample.streaming` so the doc block and
             the file header show the same loop.
+        per_byte: True when ``update`` takes exactly one byte (Verilog), so
+            the calling contract and the one-shot describe bytes, not chunks.
 
     Returns:
         Dict keyed by ``init|update|finalize|oneshot|self_test``.
     """
     notes = extra_notes or {}
+    call_order = _CALL_ORDER_PER_BYTE if per_byte else _CALL_ORDER
+    oneshot_steps = (
+        "init, one update per byte, finalize."
+        if per_byte
+        else "init + a single update + finalize."
+    )
     if oneshot_params is None:
         oneshot_params = data_params
     selftest_against = (
@@ -357,7 +376,7 @@ def standard_doc_blocks(
             "state.",
             params=(state_param,) + data_params,
             returns=f"the updated {state_type} state (not yet finalized).",
-            notes=(_CALL_ORDER,) + notes.get("update", ()),
+            notes=(call_order,) + notes.get("update", ()),
             symbol=names["update"],
             example=update_example,
         ),
@@ -371,8 +390,8 @@ def standard_doc_blocks(
             symbol=names["finalize"],
         ),
         "oneshot": DocBlock(
-            summary="One-shot convenience: init + a single update + finalize.",
-            predicate="is the one-shot convenience: init + a single update + finalize.",
+            summary=f"One-shot convenience: {oneshot_steps}",
+            predicate=f"is the one-shot convenience: {oneshot_steps}",
             params=oneshot_params,
             returns="the finished CRC value.",
             notes=notes.get("oneshot", ()),

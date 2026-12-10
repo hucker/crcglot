@@ -12,8 +12,14 @@ from .model import DocBlock
 
 
 def _rustdoc_block_body(block: DocBlock) -> list[str]:
-    """A function doc in rustdoc Markdown (``# Arguments`` / ``# Returns``)."""
+    """A function doc in rustdoc Markdown (``# Arguments`` / ``# Returns``).
+
+    Notes go between the summary and the first section: rustdoc renders
+    everything after a ``# Returns`` heading as part of that section.
+    """
     body = [block.summary]
+    for note in block.notes:
+        body += ["", note]
     if block.params:
         body += ["", "# Arguments", ""]
         for p in block.params:
@@ -21,8 +27,6 @@ def _rustdoc_block_body(block: DocBlock) -> list[str]:
     if block.returns:
         ret = block.returns[0].upper() + block.returns[1:]
         body += ["", "# Returns", "", ret]
-    for note in block.notes:
-        body += ["", note]
     if block.example:
         body += ["", "# Examples", "", *_code_lines(block.example, _RUST_IGNORE_FENCE)]
     return body

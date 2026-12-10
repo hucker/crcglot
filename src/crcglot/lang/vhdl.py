@@ -244,7 +244,8 @@ def generate_vhdl_from_entry(
         selftest=f"{names['self_test']}",
         selftest_returns="returns true on success",
         caveats=(
-            "Input vectors are packed bytes; the length must be a multiple of 8 bits.",
+            "Input vectors are packed bytes, the first message byte in the "
+            "leftmost 8 bits; the length must be a multiple of 8 bits.",
             "Simulator reference (verified under ghdl), not a drop-in "
             "synthesizable RTL core.",
         ),
@@ -255,14 +256,15 @@ def generate_vhdl_from_entry(
         data_params=(
             DocParam(
                 "data",
-                "the next chunk of the message as a packed std_logic_vector "
-                "(length a multiple of 8).",
+                "the next chunk of the message as a packed std_logic_vector, "
+                "first byte in the leftmost 8 bits (length a multiple of 8).",
             ),
         ),
         oneshot_params=(
             DocParam(
                 "data",
-                "the message as a packed std_logic_vector (length a multiple of 8).",
+                "the message as a packed std_logic_vector, first byte in the "
+                "leftmost 8 bits (length a multiple of 8).",
             ),
         ),
         selftest_returns="true",

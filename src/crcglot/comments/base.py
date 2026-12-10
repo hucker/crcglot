@@ -171,8 +171,17 @@ def _header_body(meta: AlgoMeta, usage: UsageExample) -> list[str]:
         f"Parameters: {params}.",
         f'check: {usage.oneshot} over "123456789" == {_hex(meta.check, meta.width)}',
         "",
-        "Streaming (init -> update -> finalize); update may be called any",
-        "number of times over successive chunks of the message:",
+        *(
+            (
+                "Streaming (init -> update -> finalize); update takes one",
+                "message byte per call, in message order:",
+            )
+            if usage.per_byte
+            else (
+                "Streaming (init -> update -> finalize); update may be called any",
+                "number of times over successive chunks of the message:",
+            )
+        ),
         "",
     ]
     body += ["    " + ln for ln in usage.streaming]

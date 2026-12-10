@@ -643,6 +643,75 @@ class TestStreamingExampleLoops:
         assert f"s := {init};" in src, "VHDL example must call init bare"
 
 
+class TestStreamingContractMatchesTheTarget:
+    """The calling contract around the example says what each target's
+    ``update`` actually takes (Fable 2026-12-10 generated-comments review,
+    Findings 6, 10 and 11).
+
+    Verilog's ``update`` takes one byte, so "once per chunk" and "a single
+    update" were wrong there.  VHDL packs bytes into one vector, so the
+    reader needs to know which end is first.  C# and Java ``update`` take a
+    whole array, so a partly filled read buffer must be cut to its count.
+    rustdoc renders prose after ``# Returns`` as part of that section.
+    """
+
+    @pytest.mark.parametrize("algorithm", ["crc32", "crc8", "crc12-umts", "crc64-xz"])
+    def test_verilog_comments_describe_bytes_not_chunks(self, algorithm):
+        # Act
+        src = "\n".join(f.content for f in generate_files("verilog", algorithm))
+
+        # Assert
+        assert "chunk" not in src, f"verilog/{algorithm}: a comment mentions chunks"
+        assert "update once per message byte in order" in src, (
+            f"verilog/{algorithm}: update's contract does not say one byte per call"
+        )
+        assert "init, one update per byte, finalize." in src, (
+            f"verilog/{algorithm}: the one-shot is not described as a byte loop"
+        )
+        assert "packed message" not in src, (
+            f"verilog/{algorithm}: 'packed' names the opposite SystemVerilog type"
+        )
+
+    def test_vhdl_comments_name_the_first_byte(self):
+        # Act
+        src = _files_text("vhdl", "plain")
+
+        # Assert -- the header caveat, update's data and the one-shot's data
+        actual = src.count("leftmost 8 bits")
+        assert actual >= 3, (
+            f"VHDL names the first byte's position {actual} times; expected the "
+            "header caveat and both data parameters"
+        )
+
+    @pytest.mark.parametrize(
+        ("lang", "trim"), [("csharp", "buf[..n]"), ("java", "Arrays.copyOf(buf, n)")]
+    )
+    def test_array_update_example_cuts_the_read_buffer(self, lang, trim):
+        # Act
+        src = _files_text(lang, "plain")
+
+        # Assert
+        assert "only the bytes read" in src and trim in src, (
+            f"{lang}: the example does not say to cut a read buffer to its count"
+        )
+        assert "e.g. from a Stream" not in src and "from an InputStream" not in src, (
+            f"{lang}: the bare stream hint invites folding in stale bytes"
+        )
+
+    def test_rustdoc_puts_the_contract_before_the_sections(self):
+        # Act
+        src = _files_text("rust", "rustdoc")
+        start = src.index("/// Fold input into the running CRC state")
+        block = src[start : src.index("/// # Examples", start)]
+
+        # Assert
+        contract = block.index("For each message, call init once")
+        arguments = block.index("/// # Arguments")
+        assert contract < arguments, (
+            "rustdoc: the calling contract renders inside a section, not before it"
+        )
+
+
 @pytest.mark.parametrize(
     ("lang", "style"), _EXAMPLE_CELLS, ids=[f"{lg}-{st}" for lg, st in _EXAMPLE_CELLS]
 )

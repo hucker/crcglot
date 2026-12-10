@@ -574,7 +574,10 @@ def generate_java_from_entry(
     usage = UsageExample(
         streaming=(
             f"{jtype} s = {cls}.{names['init']}();",
-            "for (byte[] chunk : chunks) {  // in message order, e.g. from an InputStream",
+            # update takes a whole array, so an InputStream.read buffer must be
+            # cut to the count it returned or stale bytes get folded in.
+            "for (byte[] chunk : chunks) {  // in message order; each holds only "
+            "the bytes read, e.g. Arrays.copyOf(buf, n)",
             f"    s = {cls}.{names['update']}(s, chunk);",
             "}",
             f"{jtype} crc = {cls}.{names['finalize']}(s);",

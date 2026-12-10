@@ -614,7 +614,10 @@ def generate_csharp_from_entry(
     usage = UsageExample(
         streaming=(
             f"{cstype} s = {cls}.{names['init']}();",
-            "foreach (byte[] chunk in chunks) {  // in message order, e.g. from a Stream",
+            # Update takes a whole array, so a Stream.Read buffer must be cut
+            # to the count it returned or stale bytes get folded in.
+            "foreach (byte[] chunk in chunks) {  // in message order; each holds "
+            "only the bytes read, e.g. buf[..n]",
             f"    s = {cls}.{names['update']}(s, chunk);",
             "}",
             f"{cstype} crc = {cls}.{names['finalize']}(s);",

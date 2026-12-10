@@ -325,7 +325,7 @@ crcglot csharp crc16-ibm-sdlc
 // number of times over successive chunks of the message:
 //
 //     ushort s = Crc16IbmSdlc.Init();
-//     foreach (byte[] chunk in chunks) {  // in message order, e.g. from a Stream
+//     foreach (byte[] chunk in chunks) {  // in message order; each holds only the bytes read, e.g. buf[..n]
 //         s = Crc16IbmSdlc.Update(s, chunk);
 //     }
 //     ushort crc = Crc16IbmSdlc.Finalize(s);
@@ -402,7 +402,7 @@ public static class Crc16IbmSdlc
     // Example:
     //
     //     ushort s = Crc16IbmSdlc.Init();
-    //     foreach (byte[] chunk in chunks) {  // in message order, e.g. from a Stream
+    //     foreach (byte[] chunk in chunks) {  // in message order; each holds only the bytes read, e.g. buf[..n]
     //         s = Crc16IbmSdlc.Update(s, chunk);
     //     }
     //     ushort crc = Crc16IbmSdlc.Finalize(s);
@@ -654,7 +654,7 @@ crcglot java crc16-ibm-sdlc
 // number of times over successive chunks of the message:
 //
 //     int s = Crc16IbmSdlc.crc16IbmSdlcInit();
-//     for (byte[] chunk : chunks) {  // in message order, e.g. from an InputStream
+//     for (byte[] chunk : chunks) {  // in message order; each holds only the bytes read, e.g. Arrays.copyOf(buf, n)
 //         s = Crc16IbmSdlc.crc16IbmSdlcUpdate(s, chunk);
 //     }
 //     int crc = Crc16IbmSdlc.crc16IbmSdlcFinalize(s);
@@ -728,7 +728,7 @@ public final class Crc16IbmSdlc {
     // Example:
     //
     //     int s = Crc16IbmSdlc.crc16IbmSdlcInit();
-    //     for (byte[] chunk : chunks) {  // in message order, e.g. from an InputStream
+    //     for (byte[] chunk : chunks) {  // in message order; each holds only the bytes read, e.g. Arrays.copyOf(buf, n)
     //         s = Crc16IbmSdlc.crc16IbmSdlcUpdate(s, chunk);
     //     }
     //     int crc = Crc16IbmSdlc.crc16IbmSdlcFinalize(s);
@@ -1463,8 +1463,8 @@ crcglot verilog crc16-ibm-sdlc
 // Parameters: width=16, poly=0x1021, init=0xFFFF, refin=true, refout=true, xorout=0xFFFF.
 // check: crc16_ibm_sdlc(data) over "123456789" == 0x906E
 //
-// Streaming (init -> update -> finalize); update may be called any
-// number of times over successive chunks of the message:
+// Streaming (init -> update -> finalize); update takes one
+// message byte per call, in message order:
 //
 //     state = crc16_ibm_sdlc_init();
 //     foreach (msg[i]) begin  // one byte per call, in message order
@@ -1509,9 +1509,7 @@ package crc16_ibm_sdlc_pkg;
     //
     // Returns the updated 16-bit state (not yet finalized).
     //
-    // For each message, call init once, then update once per chunk in message order (passing in the state the previous call returned), then finalize once.  How the message is split into chunks does not change the result: it equals the one-shot over the whole message.
-    //
-    // Consumes one byte per call -- loop over your message bytes.
+    // For each message, call init once, then update once per message byte in order (passing in the state the previous call returned), then finalize once.
     //
     // Example:
     //
@@ -1547,9 +1545,9 @@ package crc16_ibm_sdlc_pkg;
         crc16_ibm_sdlc_finalize = crc ^ 16'hFFFF;
     endfunction
 
-    // One-shot convenience: init + a single update + finalize.
+    // One-shot convenience: init, one update per byte, finalize.
     //
-    // data: the packed message as a byte-unsigned array.
+    // data: the message as a dynamic array of bytes (byte unsigned data[]).
     //
     // Returns the finished CRC value.
     function automatic [15:0] crc16_ibm_sdlc(input byte unsigned data[]);
@@ -1619,7 +1617,7 @@ crcglot vhdl crc16-ibm-sdlc
 -- Verify:   crc16_ibm_sdlc_self_test returns true on success; run it once on your
 --           toolchain to catch a compiler / endianness mismatch.
 --
--- Input vectors are packed bytes; the length must be a multiple of 8 bits.
+-- Input vectors are packed bytes, the first message byte in the leftmost 8 bits; the length must be a multiple of 8 bits.
 --
 -- Simulator reference (verified under ghdl), not a drop-in synthesizable RTL core.
 --
@@ -1647,7 +1645,7 @@ package crc16_ibm_sdlc_pkg is
     -- Fold input into the running CRC state and return the new state.
     --
     -- state: running 16-bit std_logic_vector state (from init or a prior update).
-    -- data: the next chunk of the message as a packed std_logic_vector (length a multiple of 8).
+    -- data: the next chunk of the message as a packed std_logic_vector, first byte in the leftmost 8 bits (length a multiple of 8).
     --
     -- Returns the updated 16-bit std_logic_vector state (not yet finalized).
     --
@@ -1673,7 +1671,7 @@ package crc16_ibm_sdlc_pkg is
 
     -- One-shot convenience: init + a single update + finalize.
     --
-    -- data: the message as a packed std_logic_vector (length a multiple of 8).
+    -- data: the message as a packed std_logic_vector, first byte in the leftmost 8 bits (length a multiple of 8).
     --
     -- Returns the finished CRC value.
     function crc16_ibm_sdlc(data: std_logic_vector) return std_logic_vector;
@@ -3467,7 +3465,7 @@ crcglot csharp crc16-ibm-sdlc --small --comment docfx
 // number of times over successive chunks of the message:
 //
 //     ushort s = Crc16IbmSdlc.Init();
-//     foreach (byte[] chunk in chunks) {  // in message order, e.g. from a Stream
+//     foreach (byte[] chunk in chunks) {  // in message order; each holds only the bytes read, e.g. buf[..n]
 //         s = Crc16IbmSdlc.Update(s, chunk);
 //     }
 //     ushort crc = Crc16IbmSdlc.Finalize(s);
@@ -3510,7 +3508,7 @@ public static class Crc16IbmSdlc
     /// <example>
     /// <code>
     /// ushort s = Crc16IbmSdlc.Init();
-    /// foreach (byte[] chunk in chunks) {  // in message order, e.g. from a Stream
+    /// foreach (byte[] chunk in chunks) {  // in message order; each holds only the bytes read, e.g. buf[..n]
     ///     s = Crc16IbmSdlc.Update(s, chunk);
     /// }
     /// ushort crc = Crc16IbmSdlc.Finalize(s);
@@ -3744,7 +3742,7 @@ crcglot java crc16-ibm-sdlc --small --comment javadoc
  * number of times over successive chunks of the message:
  *
  *     int s = Crc16IbmSdlc.crc16IbmSdlcInit();
- *     for (byte[] chunk : chunks) {  // in message order, e.g. from an InputStream
+ *     for (byte[] chunk : chunks) {  // in message order; each holds only the bytes read, e.g. Arrays.copyOf(buf, n)
  *         s = Crc16IbmSdlc.crc16IbmSdlcUpdate(s, chunk);
  *     }
  *     int crc = Crc16IbmSdlc.crc16IbmSdlcFinalize(s);
@@ -3778,7 +3776,7 @@ public final class Crc16IbmSdlc {
      *
      * <pre>{@code
      * int s = Crc16IbmSdlc.crc16IbmSdlcInit();
-     * for (byte[] chunk : chunks) {  // in message order, e.g. from an InputStream
+     * for (byte[] chunk : chunks) {  // in message order; each holds only the bytes read, e.g. Arrays.copyOf(buf, n)
      *     s = Crc16IbmSdlc.crc16IbmSdlcUpdate(s, chunk);
      * }
      * int crc = Crc16IbmSdlc.crc16IbmSdlcFinalize(s);
@@ -4344,6 +4342,8 @@ pub fn crc16_ibm_sdlc_init() -> u16 {
 
 /// Fold input into the running CRC state and return the new state.
 ///
+/// For each message, call init once, then update once per chunk in message order (passing in the state the previous call returned), then finalize once.  How the message is split into chunks does not change the result: it equals the one-shot over the whole message.
+///
 /// # Arguments
 ///
 /// * `state` - running u16 state (from init or a prior update).
@@ -4352,8 +4352,6 @@ pub fn crc16_ibm_sdlc_init() -> u16 {
 /// # Returns
 ///
 /// The updated u16 state (not yet finalized).
-///
-/// For each message, call init once, then update once per chunk in message order (passing in the state the previous call returned), then finalize once.  How the message is split into chunks does not change the result: it equals the one-shot over the whole message.
 ///
 /// # Examples
 ///
@@ -4381,6 +4379,8 @@ pub fn crc16_ibm_sdlc_update(state: u16, data: &[u8]) -> u16 {
 
 /// Apply the final XOR to produce the CRC.
 ///
+/// Do not feed the finalized value back into update.
+///
 /// # Arguments
 ///
 /// * `state` - accumulated u16 state from update.
@@ -4388,8 +4388,6 @@ pub fn crc16_ibm_sdlc_update(state: u16, data: &[u8]) -> u16 {
 /// # Returns
 ///
 /// The finished CRC value.
-///
-/// Do not feed the finalized value back into update.
 pub fn crc16_ibm_sdlc_finalize(state: u16) -> u16 {
     state ^ 0xFFFF
 }
@@ -4409,13 +4407,13 @@ pub fn crc16_ibm_sdlc(data: &[u8]) -> u16 {
 
 /// Self-test the implementation against independent reference CRCs.
 ///
-/// # Returns
-///
-/// True iff the generated CRC reproduces every embedded reference value.
-///
 /// Catalogue algorithms check four fixed inputs (the empty string, "123456789", all 256 byte values, and a 1 KiB pattern); the two large inputs are regenerated with a byte-at-a-time loop, so no big array is embedded.  The references come from two independent engines that had to agree.
 ///
 /// Run once on your target toolchain -- it is the cheapest way to catch a compiler / endianness / width mismatch before trusting the output.
+///
+/// # Returns
+///
+/// True iff the generated CRC reproduces every embedded reference value.
 pub fn crc16_ibm_sdlc_self_test() -> bool {
     if crc16_ibm_sdlc(b"") != 0x0000_u16 {
         return false;
