@@ -400,15 +400,12 @@ def _self_test_c(names, check: int, width: int, ctype: str, goldens) -> str:
 _PROV_GUARD = "CRCGLOT_NO_PROVENANCE"
 
 #: Field order of the emitted ``crcglot_provenance_t`` (mirrors ProvInfo).
-_PROV_FIELDS = (
-    "version",
-    "algorithm",
-    "target",
-    "variant",
-    "comment",
-    "symbol",
-    "naming",
-)
+_PROV_FIELDS = ("version", "command")
+
+
+def _c_string(value: str) -> str:
+    """``value`` as a C string literal (a custom's ``desc=`` may carry quotes)."""
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
 def _provenance_decl_c(base: str) -> list[str]:
@@ -439,21 +436,15 @@ def _provenance_decl_c(base: str) -> list[str]:
 def _provenance_def_c(base: str, prov: ProvInfo) -> list[str]:
     """The ``.c`` side: the ``const`` definition, designated-initializer style.
 
-    Values are constrained tokens (catalogue name / enums / identifier), so no
-    escaping is needed.  Guarded by ``CRCGLOT_NO_PROVENANCE`` to match the
-    declaration.
+    The same version and command the comment block shows, so firmware that
+    reports the record over a diagnostic channel reports the exact request.
+    Guarded by ``CRCGLOT_NO_PROVENANCE`` to match the declaration.
     """
-    values = {
-        "version": prov.version,
-        "algorithm": prov.algorithm,
-        "target": prov.target,
-        "variant": prov.variant,
-        "comment": prov.comment,
-        "symbol": prov.symbol,
-        "naming": prov.naming,
-    }
+    values = {"version": prov.version, "command": prov.command}
     width = max(len(field) for field in _PROV_FIELDS)
-    body = [f'    .{field:<{width}} = "{values[field]}",' for field in _PROV_FIELDS]
+    body = [
+        f"    .{field:<{width}} = {_c_string(values[field])}," for field in _PROV_FIELDS
+    ]
     return [
         f"#ifndef {_PROV_GUARD}",
         f"const crcglot_provenance_t {base}_provenance = {{",
@@ -667,13 +658,14 @@ def generate_c_from_entry(
 
     style = comment_style_for("c", comment_style)
     provenance = build_prov(
-        algo_source=algo.source,
+        algo=algo,
         algorithm=name,
         target="c",
         variant=resolved,
         comment=comment_style,
-        symbol=base,
         naming=naming,
+        name=stem,
+        symbol=symbol,
     )
     meta = AlgoMeta(
         name=name,

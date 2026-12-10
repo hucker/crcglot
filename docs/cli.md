@@ -229,7 +229,7 @@ Rules:
 - An expert flag that can't apply falls back to the fastest variant that can, with a note on stderr saying why: `--slice8` on Python (CPython's per-integer overhead cancels its gain) or at a width other than 32/64 gives `--table`; `--table` below width 8, or either flag on Verilog / VHDL, gives `--small`.  The variant stamped in the file is the one generated.  `--fast` never needs a fallback.
 - Without `file=`, output goes to stdout.  For C, header is emitted first, then source.
 - Every target embeds `<symbol>_self_test()` (C returns 0 on success; the rest return `bool` / `boolean` / `bit`).  In constrained embedded targets, standard toolchain flags (`-Wl,--gc-sections` for C, LTO for Rust) strip whatever you don't call.
-- Every file header carries a `Reproduce with crcglot` block (the producing crcglot version, then the resolved request values), and C additionally emits it as a linkable provenance record; details in [generated-code.md](generated-code.md#provenance).
+- Every file header carries a `Reproduce with crcglot` block (the producing crcglot version and the `crcglot` command that regenerates the file), and C additionally emits both as a linkable provenance record; details in [generated-code.md](generated-code.md#provenance).
 
 ## `--custom` (raw Rocksoft/Williams parameters)
 

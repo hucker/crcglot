@@ -1416,25 +1416,24 @@ def test_no_catalogue_description_contains_block_marker() -> None:
 
 # ── reproduce-with-crcglot provenance block ──────────────────────────────
 #
-# Every file header carries a "Reproduce with crcglot" block of the producing
-# version plus the resolved generation parameters (always on, no flag).  It
-# flows through the shared `_header_body` (plain / numpy / rest / rustdoc /
-# godoc / docfx / jsdoc / javadoc) and the two hand-written header bodies
-# (google, doxygen), so it must render in EVERY (language, style) cell with
-# balanced delimiters where the style is block-based.  The `version` is stamped
-# from `crcglot.__version__` so a reader knows which release to regenerate with;
-# C also carries it in the linkable `const` provenance record (see test_c_gen.py).
+# Every file header carries a "Reproduce with crcglot <version>:" block whose
+# second line is the exact command that regenerates the file (always on, no
+# flag).  It flows through the shared `_header_body` (plain / numpy / rest /
+# rustdoc / godoc / docfx / jsdoc / javadoc) and the two hand-written header
+# bodies (google, doxygen), so it must render in EVERY (language, style) cell
+# with balanced delimiters where the style is block-based.  C also carries the
+# version and command in the linkable `const` record (see test_c_gen.py).
 
-_PROV_MARKER = "Reproduce with crcglot:"
-_PROV_KEYS = (
-    "version",
-    "algorithm",
-    "target",
-    "variant",
-    "comment",
-    "symbol",
-    "naming",
-)
+_PROV_MARKER = "Reproduce with crcglot "
+
+
+def _prov_command(text: str) -> str:
+    """The command on the line after the block's lead, comment prefix removed."""
+    lines = text.splitlines()
+    lead = next(i for i, ln in enumerate(lines) if _PROV_MARKER in ln)
+    command_line = lines[lead + 1]
+    return command_line[command_line.index("crcglot ") :]
+
 
 # Every (language, style) pair, derived from the registry so a new style is
 # covered automatically (age-proof, per the project's cruft-audit guidance).
@@ -1465,28 +1464,25 @@ def test_prov_stamps_the_crcglot_version() -> None:
     # Act
     src = _prov_source("c", style="plain")
 
-    # Assert -- the block is present and carries a ``version:`` line equal to
-    # the installed crcglot version.
-    assert _PROV_MARKER in src, "header missing the reproduce-with block"
-    line = next(ln for ln in src.splitlines() if "version:" in ln)
-    actual = line.split("version:", 1)[1].strip()
-    expected = crcglot.__version__
-    assert actual == expected, (
-        f"block version should be the installed {expected!r}, got {actual!r}"
-    )
+    # Assert -- the block's lead line carries the installed crcglot version.
+    expected = f"Reproduce with crcglot {crcglot.__version__}:"
+    assert expected in src, f"header should open the block with {expected!r}"
 
 
 @pytest.mark.parametrize("lang, style", _PROV_STYLE_CELLS)
 def test_prov_block_present_in_every_style(lang: str, style: str) -> None:
-    """Every (language, style) cell emits the marker plus all six key lines,
-    and block-comment styles stay delimiter-balanced (no injection)."""
+    """Every (language, style) cell emits the block with its command, and
+    block-comment styles stay delimiter-balanced (no injection)."""
     # Act
     src = _prov_source(lang, style=style)
 
-    # Assert -- the block and each reconstruction key are present.
+    # Assert -- the block is present and its command names this request.
     assert _PROV_MARKER in src, f"{lang}/{style}: reproduce-with block missing"
-    for key in _PROV_KEYS:
-        assert f"{key}:" in src, f"{lang}/{style}: provenance block missing {key!r}"
+    actual = _prov_command(src)
+    expected = f"crcglot {lang} crc32 --small --comment={style} --naming="
+    assert actual.startswith(expected), (
+        f"{lang}/{style}: command {actual!r} should start {expected!r}"
+    )
 
     # Assert -- block-comment renderings remain balanced.
     actual_open, actual_close = src.count("/*"), src.count("*/")
@@ -1497,25 +1493,26 @@ def test_prov_block_present_in_every_style(lang: str, style: str) -> None:
 
 
 def test_prov_variant_is_canonical() -> None:
-    """The block records the resolved variant, not the raw flag or ``auto``.
+    """The command names the resolved variant's flag, never ``--fast``.
 
-    Rust ``crc32`` with ``variant="auto"`` resolves to slice-by-8; the block
-    must show ``slice8``, the load-bearing proof we emit ``resolved``.
+    Rust ``crc32`` with ``variant="auto"`` resolves to slice-by-8; the command
+    must say ``--slice8``, so a later release that changes what ``--fast``
+    means still regenerates the same file.
     """
     # Act
     src = _prov_source("rust", style="plain", name="crc32", variant="auto")
 
     # Assert
-    line = next(ln for ln in src.splitlines() if "variant:" in ln)
-    actual = line.split("variant:", 1)[1].strip()
-    expected = "slice8"
+    actual = _prov_command(src).split()[3]
+    expected = "--slice8"
     assert actual == expected, (
-        f"provenance variant should be the resolved {expected!r}, got {actual!r}"
+        f"provenance should name the resolved {expected!r}, got {actual!r}"
     )
 
 
-def test_prov_labels_custom_polynomial_as_custom() -> None:
-    """A custom (non-catalogue) polynomial is labelled ``algorithm: custom``."""
+def test_prov_spells_out_a_custom_polynomial() -> None:
+    """A custom's command carries its parameters (it used to say only
+    ``algorithm: custom``, which reproduces nothing)."""
     # Arrange
     from crcglot.catalogue import custom_algorithm
 
@@ -1523,15 +1520,103 @@ def test_prov_labels_custom_polynomial_as_custom() -> None:
 
     # Act
     files = LANGUAGES["rust"].generate_files(custom=cust)
-    src = files[0].content
+    actual = _prov_command(files[0].content)
 
     # Assert
-    line = next(ln for ln in src.splitlines() if "algorithm:" in ln)
-    actual = line.split("algorithm:", 1)[1].strip()
-    expected = "custom"
-    assert actual == expected, (
-        f"custom polynomial should be labelled {expected!r}, got {actual!r}"
+    expected = (
+        "crcglot rust --custom width=16 poly=0x1021 init=0x0000 refin=false "
+        'refout=false xorout=0x0000 "desc=a custom crc" --table'
     )
+    assert actual.startswith(expected), (
+        f"custom command {actual!r} should start {expected!r}"
+    )
+
+
+def _replay_requests() -> list:
+    """(language, generate_files kwargs) cases whose block must replay.
+
+    Every language, with each naming knob the CLI has (``name=``,
+    ``symbol=`` + ``name=``, a non-default style and variant) and customs
+    with and without a description and a name.
+    """
+    from crcglot.catalogue import custom_algorithm
+
+    quoted = custom_algorithm(
+        width=16,
+        poly=0x1021,
+        init=0xFFFF,
+        refin=True,
+        refout=True,
+        desc='a "quoted" crc',
+    )
+    plain = custom_algorithm(width=12, poly=0x80F)
+    cases = []
+    for lang in sorted(LANGUAGES):
+        cases += [
+            (lang, {"algorithm": "crc16-xmodem"}),
+            (
+                lang,
+                {
+                    "algorithm": "crc32",
+                    "variant": "bitwise",
+                    "comment_style": styles_for_language(lang)[-1],
+                },
+            ),
+            (lang, {"algorithm": "crc16-xmodem", "name": "my-widget"}),
+            (lang, {"custom": quoted, "name": "frame_crc"}),
+            (lang, {"custom": plain}),
+        ]
+        if lang != "java":  # Java refuses symbol=
+            cases.append(
+                (lang, {"algorithm": "crc32", "symbol": "crc32", "name": "out"})
+            )
+    return cases
+
+
+_REPLAY = _replay_requests()
+
+
+class TestReproduceCommandReplays:
+    """The command in a file's reproduce block regenerates that file.
+
+    Regression for Finding 2 of the Fable 2026-12-10 generated-comments review
+    (docs/verification/2026-12-10-fable-generated.md): the block was a list of
+    ``key: value`` fields whose ``symbol:`` held a base name, not what the
+    CLI's ``symbol=`` means, whose ``naming:`` was false once ``symbol=`` was
+    used, whose ``variant: bitwise`` named no flag, and which carried no
+    parameters for a custom.  Feeding it back gave a different file or an
+    error.  Each case here generates through the Python API, runs the block's
+    command through the real CLI, and requires the same bytes back.
+    """
+
+    @pytest.mark.parametrize(
+        ("lang", "kwargs"),
+        _REPLAY,
+        ids=[
+            f"{lang}-"
+            + "-".join(f"{k}={'custom' if k == 'custom' else v}" for k, v in kw.items())
+            for lang, kw in _REPLAY
+        ],
+    )
+    def test_block_command_regenerates_the_file(self, lang, kwargs, capsys):
+        # Arrange
+        import shlex
+
+        from crcglot.cli import main
+
+        files = LANGUAGES[lang].generate_files(**kwargs)
+        command = _prov_command(files[0].content)
+
+        # Act
+        rc = main(shlex.split(command)[1:])
+        out, err = capsys.readouterr()
+
+        # Assert
+        assert rc == 0, f"{command!r} failed: {err!r}"
+        for f in files:
+            assert f.content in out, (
+                f"{command!r} did not regenerate {f.filename} byte for byte"
+            )
 
 
 class TestCustomProvenanceScoping:

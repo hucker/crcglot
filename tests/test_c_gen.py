@@ -136,8 +136,8 @@ class TestCProvenanceRecord:
     ``CRCGLOT_NO_PROVENANCE`` guard so a toolchain without section GC can
     compile it out.  It is a *public* symbol, so it never trips
     ``-Wunused-const-variable``; a linker with ``--gc-sections`` drops it when
-    unused.  It mirrors the comment block, including the producing crcglot
-    ``version``, so firmware can report its CRC configuration at runtime.
+    unused.  It carries the comment block's version and command, so firmware
+    can report the exact request that generated its CRC code at runtime.
     """
 
     def _pair(self, name: str, **kw) -> tuple[str, str]:
@@ -149,7 +149,7 @@ class TestCProvenanceRecord:
     def _prov_value(self, source: str, field: str) -> str:
         """The string assigned to ``.field`` in the const initializer."""
         line = next(ln for ln in source.splitlines() if f".{field}" in ln)
-        return line.split('"')[1]
+        return line.split(" = ", 1)[1].rstrip(",")[1:-1].replace('\\"', '"')
 
     def test_header_declares_extern_record(self):
         # Act
@@ -164,17 +164,13 @@ class TestCProvenanceRecord:
         # Act
         _, source = self._pair("crc16-xmodem", variant="table")
 
-        # Assert -- the resolved generation parameters are in the const.
+        # Assert -- the resolved request is in the const, as a command.
         assert "const crcglot_provenance_t crc16_xmodem_provenance = {" in source, (
             "source defines the const record"
         )
-        actual = {
-            "algorithm": self._prov_value(source, "algorithm"),
-            "target": self._prov_value(source, "target"),
-            "variant": self._prov_value(source, "variant"),
-        }
-        expected = {"algorithm": "crc16-xmodem", "target": "c", "variant": "table"}
-        assert actual == expected, f"record params {actual} != {expected}"
+        actual = self._prov_value(source, "command")
+        expected = "crcglot c crc16-xmodem --table --comment=plain --naming=snake"
+        assert actual == expected, f"record command {actual!r} != {expected!r}"
 
     def test_record_is_macro_guarded_both_sides(self):
         # Act
@@ -203,25 +199,32 @@ class TestCProvenanceRecord:
         _, source = self._pair("crc32", variant="auto")
 
         # Assert
-        actual = self._prov_value(source, "variant")
-        expected = "slice8"
-        assert actual == expected, f"record variant {actual!r} != {expected!r}"
+        actual = self._prov_value(source, "command").split()[3]
+        expected = "--slice8"
+        assert actual == expected, f"record variant flag {actual!r} != {expected!r}"
 
-    def test_record_labels_custom_polynomial(self):
+    def test_record_carries_custom_parameters(self):
+        """A custom's record names its parameters, so at runtime it identifies
+        the CRC (it used to say only ``custom``).  The desc's quotes are
+        escaped for the C string."""
         # Arrange
         from crcglot.catalogue import custom_algorithm
 
-        cust = custom_algorithm(width=16, poly=0x1021, desc="a custom crc")
+        cust = custom_algorithm(width=16, poly=0x1021, desc='a "custom" crc')
 
         # Act
         from crcglot.lang.c import generate_c_from_entry
 
-        _, source = generate_c_from_entry("mycrc", cust)
+        _, source = generate_c_from_entry("mycrc", cust, variant="table")
 
         # Assert
-        actual = self._prov_value(source, "algorithm")
-        expected = "custom"
-        assert actual == expected, f"custom record algorithm {actual!r} != {expected!r}"
+        actual = self._prov_value(source, "command")
+        expected = (
+            "crcglot c --custom width=16 poly=0x1021 init=0x0000 refin=false "
+            "refout=false xorout=0x0000 'desc=a \"custom\" crc' --table "
+            "--comment=plain --naming=snake name=mycrc"
+        )
+        assert actual == expected, f"custom record command {actual!r} != {expected!r}"
 
 
 @pytest.mark.slow
@@ -242,7 +245,7 @@ def test_c_provenance_record_compiles_both_ways(tmp_path):
         f'#include "{fname}.h"\n'
         "int main(void) {\n"
         f"    if ({fname}_self_test() != 0) return 1;\n"
-        f"    return {fname}_provenance.algorithm[0] == 0;\n"
+        f"    return {fname}_provenance.command[0] == 0;\n"
         "}\n"
     )
     (tmp_path / "noref.c").write_text(

@@ -115,32 +115,16 @@ def _param_summary(meta: AlgoMeta) -> str:
 def _prov_block_lines(prov: ProvInfo) -> list[str]:
     """The always-on provenance block (pre-render), shared by every style.
 
-    Renders the reconstruction parameters as column-aligned ``key: value``
-    lines under a single lead, with the producing crcglot ``version`` first so a
-    reader knows which release to regenerate with.  All values are constrained
-    tokens, so the block is safe in any comment syntax.
+    The producing release on the lead line, then the command that regenerates
+    the file, on one line so it pastes into any shell.
 
     Examples:
-        >>> p = ProvInfo("0.21.0", "crc16-xmodem", "c", "table",
-        ...              "plain", "crc16_xmodem", "snake")
-        >>> _prov_block_lines(p)[0]
-        'Reproduce with crcglot:'
-        >>> _prov_block_lines(p)[1]
-        '    version:   0.21.0'
+        >>> p = ProvInfo("0.21.0", "crcglot c crc16-xmodem --table "
+        ...              "--comment=plain --naming=snake")
+        >>> _prov_block_lines(p)
+        ['Reproduce with crcglot 0.21.0:', '    crcglot c crc16-xmodem --table --comment=plain --naming=snake']
     """
-    fields = (
-        ("version", prov.version),
-        ("algorithm", prov.algorithm),
-        ("target", prov.target),
-        ("variant", prov.variant),
-        ("comment", prov.comment),
-        ("symbol", prov.symbol),
-        ("naming", prov.naming),
-    )
-    width = max(len(key) + 1 for key, _ in fields)  # +1 for the colon
-    return ["Reproduce with crcglot:"] + [
-        f"    {key + ':':<{width}} {value}" for key, value in fields
-    ]
+    return [f"Reproduce with crcglot {prov.version}:", f"    {prov.command}"]
 
 
 def _generated_by_line(meta: AlgoMeta) -> str:

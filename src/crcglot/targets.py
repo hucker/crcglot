@@ -819,7 +819,7 @@ class LanguageInfo:
                     [_gen(disp, algo, nm=name)], stem=_pascal_base(file_base)
                 )
             elif symbol is not None:
-                result = _gen(disp, algo, sym=symbol)
+                result = _gen(disp, algo, sym=symbol, nm=name)
             elif name is not None:
                 result = _gen(disp, algo, nm=name)
             else:

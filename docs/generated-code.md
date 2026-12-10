@@ -53,9 +53,16 @@ Layer an LLM on top when you want richer prose.  The point is that the *baseline
 
 ## Provenance
 
-Every file header carries a `Reproduce with crcglot` block: the producing crcglot `version`, then the resolved parameters (algorithm, target, variant, comment style, symbol, and naming).  It is always on (no flag), and it costs nothing once the compiler discards comments.  The version comes first because generators do change between releases (a fixed reflection bug, a new variant), so it is the one field that tells a reader which crcglot emitted a file and whether regenerating with a newer one would change it.  Everything else is fully reproducible: the same request on the same crcglot version produces the same bytes.
+Every file header carries a `Reproduce with crcglot` block: the crcglot version that produced the file, then the command that regenerates it.
 
-C goes one step further and emits the same record as **linkable data**: a public `const crcglot_provenance_t <symbol>_provenance` that a program can read at runtime, e.g. firmware reporting its CRC configuration and crcglot version over a diagnostic channel.  Because it is a public symbol it never trips `-Wunused-const-variable` under `-Werror`.  A linker with `--gc-sections` drops it when nothing references it, so it is free unless you use it; on a toolchain without section GC, define `CRCGLOT_NO_PROVENANCE` to omit it. The values are constrained tokens (catalogue name, enum, identifier), so the record never needs escaping.
+```text
+// Reproduce with crcglot <version>:
+//     crcglot go crc32 --slice8 --comment=plain --naming=pascal symbol=crc32
+```
+
+The command spells out every choice, so it does not lean on defaults a later release might change: the variant crcglot actually emitted as its flag (`--small`, `--table` or `--slice8`, never the default `--fast`), the comment style and naming convention, and `name=` / `symbol=` when the request set them.  A custom polynomial appears as `--custom width=... poly=... init=... refin=... refout=... xorout=...`, plus `desc=` when you gave one.  The command prints the file to stdout, and it is one line so it pastes into a shell.  Run it with the same crcglot version and you get the same bytes; the version is there because generators do change between releases (a fixed reflection bug, a new variant).  In a bundle, each algorithm's block currently regenerates that algorithm on its own, not the whole bundle.  The block is always on (no flag), and it costs nothing once the compiler discards comments.
+
+C goes one step further and emits the same version and command as **linkable data**: a public `const crcglot_provenance_t <symbol>_provenance` with `.version` and `.command` strings that a program can read at runtime, e.g. firmware reporting exactly how its CRC code was generated over a diagnostic channel.  Because it is a public symbol it never trips `-Wunused-const-variable` under `-Werror`.  A linker with `--gc-sections` drops it when nothing references it, so it is free unless you use it; on a toolchain without section GC, define `CRCGLOT_NO_PROVENANCE` to omit it.
 
 ## Naming conventions
 

@@ -159,29 +159,32 @@ class TestNameKeepsAlgorithmLabel:
         # Act
         content = generate_files(language, "crc16-xmodem", name=stem)[0].content
 
-        # Assert -- the reproduce-with block + header title keep the algorithm,
-        # and the stem does not masquerade as the algorithm.
-        assert "algorithm: crc16-xmodem" in content, (
-            f"{language}: provenance must label the catalogue algorithm"
+        # Assert -- the reproduce-with command + header title keep the
+        # algorithm, and the stem appears only as name=.
+        assert f"crcglot {language} crc16-xmodem " in content, (
+            f"{language}: provenance must name the catalogue algorithm"
         )
+        assert f" name={stem}" in content, f"{language}: the stem is name="
         assert "crc16-xmodem -- XMODEM" in content, (
             f"{language}: header title must cite the catalogue algorithm"
         )
-        assert f"algorithm: {stem}" not in content, (
-            f"{language}: the file stem must not leak into the algorithm label"
+        assert f"crcglot {language} {stem}" not in content, (
+            f"{language}: the file stem must not stand in for the algorithm"
         )
 
     def test_c_record_separates_algorithm_from_symbol(self):
-        # Act -- C's linkable record carries both the algorithm and the symbol.
+        # Act -- C's linkable record carries the algorithm and the stem.
         _hdr, src = (
             f.content for f in generate_files("c", "crc16-xmodem", name="widget")
         )
 
         # Assert -- algorithm is the catalogue name; the identifier is the stem.
-        assert '.algorithm = "crc16-xmodem"' in src, (
-            "record algorithm is the catalogue name, not the stem"
+        actual = next(ln for ln in src.splitlines() if ".command" in ln)
+        expected = (
+            '    .command = "crcglot c crc16-xmodem --table --comment=plain '
+            '--naming=snake name=widget",'
         )
-        assert '"widget"' in src, "record symbol carries the stem identifier"
+        assert actual == expected, f"record command {actual!r} != {expected!r}"
         assert "widget_update(" in src, "functions follow the stem identifier"
 
 
@@ -437,7 +440,8 @@ class TestExplicitVariantIsHonouredOrRefused:
             text = "".join(
                 f.content for f in info.generate_files(name, variant=variant)
             )
-            assert f"variant:   {variant}" in text, (
+            flag = {"bitwise": "--small", "table": "--table", "slice8": "--slice8"}
+            assert f" {flag[variant]} --comment=" in text, (
                 f"{language} {name} variant={variant!r} must stamp itself"
             )
         else:

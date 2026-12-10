@@ -342,13 +342,14 @@ def generate_lua_from_entry(
 
     style = comment_style_for("lua", comment_style)
     provenance = build_prov(
-        algo_source=algo.source,
+        algo=algo,
         algorithm=name,
         target="lua",
         variant=resolved,
         comment=comment_style,
-        symbol=base,
         naming=naming,
+        name=stem,
+        symbol=symbol,
     )
     meta = AlgoMeta(
         name=name,

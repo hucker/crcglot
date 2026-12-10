@@ -172,7 +172,7 @@ Emit verified source code for a (language, variant) cell.  The default `variant=
 
 `algorithm` accepts **one name, a list of names, or a space-separated string** (`"crc32 crc16-modbus crc8"`); multiple names bundle into one file with the same rules as the CLI bundle ([cli.md](cli.md)).  The chosen `variant` must be legal for every algorithm's width (`slice8` is width 32/64 only, `table` width 8 and up), `symbol` is rejected with more than one algorithm, and the response's `algorithms` field lists what was generated.  Mirrors `crcglot <lang> crc32 crc16-modbus … file=STEM`.
 
-Every generated file header carries a `Reproduce with crcglot` block (the producing crcglot version, then the resolved request values), and C additionally emits it as a linkable provenance record; details in [generated-code.md](generated-code.md#provenance).
+Every generated file header carries a `Reproduce with crcglot` block (the producing crcglot version and the `crcglot` command that regenerates the file), and C additionally emits both as a linkable provenance record; details in [generated-code.md](generated-code.md#provenance).
 
 ### `crc_credits()`
 

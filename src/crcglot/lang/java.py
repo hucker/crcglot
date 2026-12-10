@@ -545,13 +545,14 @@ def generate_java_from_entry(
         )
     style = comment_style_for("java", comment_style)
     provenance = build_prov(
-        algo_source=algo.source,
+        algo=algo,
         algorithm=name,
         target="java",
         variant=resolved,
         comment=comment_style,
-        symbol=base,
         naming=naming,
+        name=stem,
+        symbol=symbol,
     )
     meta = AlgoMeta(
         name=name,

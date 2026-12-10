@@ -188,13 +188,14 @@ def generate_verilog_from_entry(
 
     style = comment_style_for("verilog", comment_style)
     provenance = build_prov(
-        algo_source=algo.source,
+        algo=algo,
         algorithm=name,
         target="verilog",
         variant=resolved,
         comment=comment_style,
-        symbol=base,
         naming=naming,
+        name=stem,
+        symbol=symbol,
     )
     meta = AlgoMeta(
         name=name,

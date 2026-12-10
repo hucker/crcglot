@@ -1016,7 +1016,7 @@ class TestCrcGenerate:
 
         # Assert -- comment block in the header + linkable const record in C.
         content = out["files"][0]["content"]
-        assert "Reproduce with crcglot:" in content, (
+        assert "Reproduce with crcglot " in content, (
             "header should carry the reproduce-with comment block"
         )
         assert "crcglot_provenance_t crc16_xmodem_provenance" in content, (

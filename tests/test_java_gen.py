@@ -224,10 +224,10 @@ class TestCombineJava:
         bundle = LANGUAGES["java"].combiner([a, b], "Bundle")
 
         # Assert -- one provenance block per algorithm, each correctly labelled.
-        actual_blocks = bundle.count("Reproduce with crcglot:")
+        actual_blocks = bundle.count("Reproduce with crcglot ")
         assert actual_blocks == 2, f"expected 2 provenance blocks, got {actual_blocks}"
-        assert "algorithm: crc32" in bundle, "crc32 provenance present"
-        assert "algorithm: crc16-modbus" in bundle, "crc16-modbus provenance present"
+        assert "crcglot java crc32 " in bundle, "crc32 provenance present"
+        assert "crcglot java crc16-modbus " in bundle, "crc16-modbus provenance present"
 
 
 # ─────────────────────────────────────────────────────────────────────

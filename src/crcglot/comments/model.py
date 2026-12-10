@@ -10,36 +10,38 @@ a new style reuses the wording verbatim.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from crcglot.catalogue import AlgorithmInfo
 
 
 @dataclass(frozen=True)
 class ProvInfo:
-    """The resolved generation parameters, for the provenance block.
+    """How to regenerate a file: the producing release and the exact command.
+
+    ``command`` is the ``crcglot`` invocation that reproduces the file, every
+    choice spelled out so a later release's defaults cannot change it: the
+    resolved variant as its flag (``--small`` / ``--table`` / ``--slice8``,
+    never ``--fast``), ``--comment`` and ``--naming`` always, ``name=`` /
+    ``symbol=`` only when the request set them, and a custom polynomial as
+    ``--custom width=... xorout=...``.  It replaced a list of ``key: value``
+    fields whose ``symbol:`` held a base name rather than what the CLI's
+    ``symbol=`` means, so feeding the block back produced a different file.
 
     ``version`` is the crcglot release that produced the file (``crcglot
-    .__version__``); the rest are already-constrained values derived from the
-    request (catalogue name, target / variant / comment enums, an identifier
-    symbol), so the block is reconstruction-complete and carries no
-    comment-injection risk.  ``variant`` is the canonical resolved name
-    (``bitwise`` / ``table`` / ``slice8``), never the raw flag spelling or
-    ``auto``.
-
-    The version is included deliberately: generators change between releases
-    (a fixed reflection bug, a new variant), so without it a reader cannot tell
-    which crcglot emitted a given file or whether regenerating would change it.
-    The cost is that bumping crcglot re-diffs the block in every generated file
-    and EXAMPLES cell, which is the truthful record that the producing version
-    moved.
+    .__version__``).  It is included deliberately: generators change between
+    releases (a fixed reflection bug, a new variant), so without it a reader
+    cannot tell which crcglot emitted a given file or whether regenerating
+    would change it.  The cost is that bumping crcglot re-diffs the block in
+    every generated file and EXAMPLES cell, which is the truthful record that
+    the producing version moved.
     """
 
     version: str
-    algorithm: str
-    target: str
-    variant: str
-    comment: str
-    symbol: str
-    naming: str
+    command: str
 
 
 def _tool_version() -> str:
@@ -54,33 +56,143 @@ def _tool_version() -> str:
     return crcglot.__version__
 
 
-def build_prov(
+#: The CLI flag that selects each resolved variant.
+_VARIANT_FLAG = {"bitwise": "--small", "table": "--table", "slice8": "--slice8"}
+
+#: Characters a command token may carry without quoting in bash, zsh,
+#: PowerShell or cmd.
+_PLAIN_TOKEN = re.compile(r"[A-Za-z0-9_.,:/=+-]+")
+
+
+def _shell_token(token: str) -> str:
+    """``token``, quoted only when a shell would otherwise split or expand it.
+
+    Double quotes when that is safe in every common shell; POSIX single quotes
+    for the rare value that carries a quote, ``$``, backtick, backslash or
+    ``!``.
+    """
+    if _PLAIN_TOKEN.fullmatch(token):
+        return token
+    if not any(c in token for c in '"$`\\!'):
+        return f'"{token}"'
+    return "'" + token.replace("'", "'\"'\"'") + "'"
+
+
+def _custom_tokens(algo: AlgorithmInfo) -> list[str]:
+    """The ``--custom`` parameter tokens that rebuild ``algo``.
+
+    ``desc=`` is added only when the description is not the one
+    :func:`~crcglot.custom_algorithm` derives from the parameters, because the
+    CLI derives the same one when ``desc=`` is absent.
+    """
+    from crcglot._helpers import _hex
+    from crcglot.catalogue import custom_algorithm
+
+    w = algo.width
+    tokens = [
+        "--custom",
+        f"width={w}",
+        f"poly={_hex(algo.poly, w)}",
+        f"init={_hex(algo.init, w)}",
+        f"refin={str(algo.refin).lower()}",
+        f"refout={str(algo.refout).lower()}",
+        f"xorout={_hex(algo.xorout, w)}",
+    ]
+    derived = custom_algorithm(
+        width=w,
+        poly=algo.poly,
+        init=algo.init,
+        refin=algo.refin,
+        refout=algo.refout,
+        xorout=algo.xorout,
+    ).desc
+    if algo.desc != derived:
+        tokens.append(f"desc={algo.desc}")
+    return tokens
+
+
+def reproduce_command(
     *,
-    algo_source: str,
+    algo: AlgorithmInfo,
     algorithm: str,
     target: str,
     variant: str,
     comment: str,
-    symbol: str,
     naming: str,
+    name: str | None = None,
+    symbol: str | None = None,
+) -> str:
+    """The ``crcglot`` command that regenerates one file.
+
+    Args:
+        algo: The algorithm generated: a catalogue entry or a custom record.
+        algorithm: The name the generator was given (the catalogue name, or
+            the display name of a custom).
+        target: The target language code.
+        variant: The canonical resolved variant (``bitwise`` / ``table`` /
+            ``slice8``), never ``"auto"``.
+        comment: The comment style.
+        naming: The resolved naming convention.
+        name: The ``name=`` stem the request set, if any.
+        symbol: The verbatim ``symbol=`` identifier the request set, if any.
+
+    Returns:
+        One shell line, e.g. ``crcglot c crc32 --table --comment=plain
+        --naming=snake``.
+
+    Examples:
+        >>> from crcglot import ALGORITHMS
+        >>> reproduce_command(algo=ALGORITHMS["crc32"], algorithm="crc32",
+        ...                   target="go", variant="slice8", comment="plain",
+        ...                   naming="pascal", symbol="crc32")
+        'crcglot go crc32 --slice8 --comment=plain --naming=pascal symbol=crc32'
+    """
+    from crcglot._helpers import _func_name
+    from crcglot.catalogue import ALGORITHMS
+
+    if ALGORITHMS.get(algorithm) == algo:
+        tokens = ["crcglot", target, algorithm]
+    else:
+        tokens = ["crcglot", target, *_custom_tokens(algo)]
+        # A custom's display name is its identifier base unless name= says
+        # otherwise; "crc_custom" is what the CLI uses when given none.
+        if name is None and algorithm != "crc_custom":
+            name = algorithm
+    tokens += [_VARIANT_FLAG[variant], f"--comment={comment}", f"--naming={naming}"]
+    if name is not None:
+        tokens.append(f"name={_func_name(name)}")
+    if symbol is not None:
+        tokens.append(f"symbol={symbol}")
+    return " ".join(_shell_token(t) for t in tokens)
+
+
+def build_prov(
+    *,
+    algo: AlgorithmInfo,
+    algorithm: str,
+    target: str,
+    variant: str,
+    comment: str,
+    naming: str,
+    name: str | None = None,
+    symbol: str | None = None,
     version: str | None = None,
 ) -> ProvInfo:
     """Build the :class:`ProvInfo` for a generation.
 
-    Centralizes the ``"custom"`` algorithm label for non-catalogue polynomials
-    so every generator shares it.  Provenance is always built (the block is
-    always on).
+    Every generator calls this with its own request, so the command is built
+    in one place.  Provenance is always built (the block is always on).
 
     Args:
-        algo_source: The algorithm's ``source`` field (``"custom"`` for a
-            custom polynomial, else a catalogue provenance string).
-        algorithm: The catalogue name, used unless ``algo_source`` is custom.
+        algo: The algorithm generated: a catalogue entry or a custom record.
+        algorithm: The name the generator was given.
         target: The target language code.
         variant: The canonical resolved variant (``bitwise`` / ``table`` /
             ``slice8``), never the raw flag or ``"auto"``.
         comment: The comment style.
-        symbol: The resolved function symbol base.
         naming: The resolved naming convention.
+        name: The ``name=`` stem the request set (the generator's ``stem``).
+        symbol: The verbatim ``symbol=`` identifier the request set.
         version: The crcglot version to stamp; defaults to the installed
             ``crcglot.__version__``.  Pass an explicit value only to pin the
             stamp (e.g. in a test).
@@ -90,12 +202,16 @@ def build_prov(
     """
     return ProvInfo(
         version=version if version is not None else _tool_version(),
-        algorithm="custom" if algo_source == "custom" else algorithm,
-        target=target,
-        variant=variant,
-        comment=comment,
-        symbol=symbol,
-        naming=naming,
+        command=reproduce_command(
+            algo=algo,
+            algorithm=algorithm,
+            target=target,
+            variant=variant,
+            comment=comment,
+            naming=naming,
+            name=name,
+            symbol=symbol,
+        ),
     )
 
 

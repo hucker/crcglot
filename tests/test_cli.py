@@ -514,9 +514,8 @@ class TestCodegenProvenance:
         import crcglot
 
         assert rc == 0, "codegen should succeed"
-        assert "Reproduce with crcglot:" in out, "comment provenance block present"
-        assert f"version:   {crcglot.__version__}" in out, (
-            "comment block stamps the producing crcglot version"
+        assert f"Reproduce with crcglot {crcglot.__version__}:" in out, (
+            "comment block present, stamped with the producing crcglot version"
         )
 
     def test_c_emits_linkable_record(self, capsys):
@@ -620,7 +619,7 @@ class TestCodegenFile:
     def test_file_stem_does_not_relabel_the_algorithm(self, tmp_path, monkeypatch):
         """file= renames the file + identifier but keeps the algorithm label
         (regression: the stem leaked into the reproduce-with ``algorithm`` and
-        the C ``.algorithm`` record)."""
+        the C record).  The command names both: the algorithm, and name=."""
         # Act -- the user's exact case: catalogue name vs a distinct file stem.
         monkeypatch.chdir(tmp_path)
         rc = main(["c", "crc16-xmodem", "file=mycrc"])
@@ -628,10 +627,11 @@ class TestCodegenFile:
         # Assert
         assert rc == 0, "codegen should succeed"
         src = (tmp_path / "mycrc.c").read_text()
-        assert "algorithm: crc16-xmodem" in src, "block labels the catalogue algorithm"
-        assert '.algorithm = "crc16-xmodem"' in src, (
-            "record labels the catalogue algorithm"
+        command = (
+            "crcglot c crc16-xmodem --table --comment=plain --naming=snake name=mycrc"
         )
+        assert command in src, "block names the catalogue algorithm and the stem"
+        assert f'.command = "{command}"' in src, "record carries the same command"
         assert "mycrc(" in src, "the identifier still follows the file stem"
 
 
@@ -810,7 +810,7 @@ class TestCodegenOptions:
         # Assert -- the fallback is announced and is what gets stamped.
         assert rc == 0, f"fallback should succeed; stderr {err!r}"
         assert "--slice8 needs width 32 or 64, and crc8 is 8-bit" in err, err
-        assert "variant:   table" in out, "the stamped variant must be table"
+        assert " --table --comment=" in out, "the stamped variant must be table"
 
 
 class TestGenerationAdvisories:
@@ -1221,7 +1221,7 @@ class TestCodegenCustom:
         # Assert
         assert rc == 0, f"fallback should succeed; stderr {err!r}"
         assert "and the custom CRC is 16-bit; using --table instead" in err, err
-        assert "variant:   table" in out, "the stamped variant must be table"
+        assert " --table --comment=" in out, "the stamped variant must be table"
 
     def test_custom_symbol_overrides_file_derived_name(self, tmp_path, monkeypatch):
         """symbol= wins for the function while file= sets the filename -- the
@@ -1522,7 +1522,11 @@ class TestVariantFlagFallback:
         # Assert
         assert rc == 0, f"{argv} should fall back, not fail; stderr {err!r}"
         assert note in err, f"note must give the reason; got {err!r}"
-        actual = [ln.split()[-1] for ln in out.splitlines() if "variant:   " in ln][0]
+        flag = re.search(r" (--small|--table|--slice8) --comment=", out)
+        assert flag is not None, f"{argv}: no reproduce command in the output"
+        actual = {"--small": "bitwise", "--table": "table", "--slice8": "slice8"}[
+            flag.group(1)
+        ]
         assert actual == stamped, f"{argv}: stamped {actual!r}, expected {stamped!r}"
         assert f"using {'--small' if stamped == 'bitwise' else '--table'}" in err, err
 
