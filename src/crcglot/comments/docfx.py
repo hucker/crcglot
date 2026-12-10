@@ -7,20 +7,10 @@ consumed by docfx, Visual Studio, and Sandcastle.
 
 from __future__ import annotations
 
-from .base import CommentStyle, _Syntax, _render
+from .base import CommentStyle, _render, _Syntax, _xml_escape
 from .model import DocBlock
 
 _DOCFX_SYNTAX = _Syntax("line", prefix="///")
-
-
-def _xml_escape(text: str) -> str:
-    """Escape the characters that would make XML doc content ill-formed.
-
-    Only ``&`` and ``<`` must be escaped in element content; a bare ``>``
-    (as in our ``init -> update`` prose) is well-formed XML, so it is left
-    readable rather than turned into ``&gt;``.
-    """
-    return text.replace("&", "&amp;").replace("<", "&lt;")
 
 
 def _docfx_block_body(block: DocBlock) -> list[str]:
@@ -57,3 +47,7 @@ class DocfxStyle(CommentStyle):
 
     def doc_block(self, block: DocBlock, indent: int = 0) -> list[str]:
         return _render(_DOCFX_SYNTAX, _docfx_block_body(block), indent)
+
+    def type_doc(self, summary: str) -> list[str]:
+        body = ["<summary>", _xml_escape(summary), "</summary>"]
+        return _render(_DOCFX_SYNTAX, body, indent=0)

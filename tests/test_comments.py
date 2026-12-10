@@ -237,8 +237,13 @@ def test_doxygen_emits_tagged_docs(lang: str) -> None:
     out = LANGUAGES[lang].generator("crc32", variant="table", comment_style="doxygen")
     src = "\n".join(out) if isinstance(out, tuple) else out
 
-    # Assert -- the doc-tool tags appear and the blocks stay balanced.
-    assert "@file" in src, f"{lang}: doxygen header must carry @file"
+    # Assert -- the doc-tool tags appear and the blocks stay balanced.  Java's
+    # header documents its class, so only C and C# carry an @file block.
+    expected_file_block = lang != "java"
+    actual_file_block = "@file" in src
+    assert actual_file_block == expected_file_block, (
+        f"{lang}: doxygen @file block present={actual_file_block}"
+    )
     assert "@brief" in src, f"{lang}: doxygen must tag summaries with @brief"
     assert "@param state" in src, f"{lang}: doxygen must emit @param for update"
     assert "@return" in src, f"{lang}: doxygen must emit @return"
@@ -2025,3 +2030,275 @@ class TestNonRevengEntryNamesItsSource:
         assert actual_reveng == [], (
             f"{language}/{style}: crc8-bacnet output credits reveng: {actual_reveng}"
         )
+
+
+# ── doc tools accept files generated in their own style ──────────────────
+
+#: One CRC and a two-CRC bundle, with no class name in common, so both can
+#: share one C# project or one javadoc run.
+_DOC_TOOL_REQUESTS: dict[str, str | list[str]] = {
+    "single": "crc16-xmodem",
+    "bundle": ["crc32", "crc8"],
+}
+
+
+def _doc_tool_files(lang: str, style: str, request_id: str) -> list:
+    algorithm = _DOC_TOOL_REQUESTS[request_id]
+    return list(
+        LANGUAGES[lang].generate_files(algorithm=algorithm, comment_style=style)
+    )
+
+
+def _comment_before(lines: list[str], i: int) -> list[str]:
+    """The comment block that ends on the line above ``lines[i]``, if any."""
+    end = i - 1
+    if end < 0 or not lines[end].strip().endswith(("*/", "</summary>")):
+        return []
+    start = end
+    while start > 0 and not lines[start].lstrip().startswith(("/*", "///")):
+        start -= 1
+    while start > 0 and lines[start - 1].lstrip().startswith("///"):
+        start -= 1
+    return lines[start : end + 1]
+
+
+class TestDocToolStyleLayout:
+    """Each doc-tool style lays out what its tool needs to document the file.
+
+    Regression for Fable 2026-12-10, generated Finding 9.  Built in their
+    own style, the files drew warnings from the tool the style is named
+    after: C#'s compiler flagged the doxygen ``/** @file */`` block (CS1587)
+    and the undocumented class (CS1591); doxygen flagged the C provenance
+    record and the Java and C# classes; javadoc flagged the implicit
+    constructor.  javadoc and doxygen also ran the header's example and
+    reproduce command into the prose around them.  These check the layout
+    that fixes each one; TestDocToolsBuildCleanly runs javadoc and the C#
+    compiler themselves (doxygen is not a required toolchain).
+    """
+
+    @pytest.mark.parametrize("request_id", list(_DOC_TOOL_REQUESTS))
+    def test_csharp_doxygen_file_block_is_not_an_xml_doc(self, request_id):
+        """``/*!`` is doxygen's other block opener; C# reads only ``/**``
+        and ``///`` as XML docs, and one before ``using`` documents nothing."""
+        # Arrange
+        (cs,) = _doc_tool_files("csharp", "doxygen", request_id)
+
+        # Act
+        actual = cs.content.split("using System;")[0]
+
+        # Assert
+        assert actual.startswith("/*! @file"), (
+            f"csharp/doxygen/{request_id}: file block opens {actual[:12]!r}"
+        )
+        assert "/**" not in actual and "///" not in actual, (
+            f"csharp/doxygen/{request_id}: an XML doc precedes 'using'"
+        )
+
+    @pytest.mark.parametrize("request_id", list(_DOC_TOOL_REQUESTS))
+    @pytest.mark.parametrize("style", ["docfx", "doxygen"])
+    def test_csharp_classes_carry_an_xml_doc(self, style, request_id):
+        # Arrange
+        (cs,) = _doc_tool_files("csharp", style, request_id)
+        lines = cs.content.splitlines()
+
+        # Act
+        classes = [
+            i for i, ln in enumerate(lines) if ln.startswith("public static class ")
+        ]
+        actual = {lines[i]: _comment_before(lines, i) for i in classes}
+
+        # Assert -- the bundle has a class per CRC; each one is documented.
+        assert len(classes) == (2 if request_id == "bundle" else 1), (
+            f"csharp/{style}/{request_id}: classes {list(actual)}"
+        )
+        for decl, doc in actual.items():
+            assert doc and doc[0].lstrip().startswith(("/**", "///")), (
+                f"csharp/{style}/{request_id}: {decl!r} has no XML doc: {doc}"
+            )
+
+    @pytest.mark.parametrize("request_id", list(_DOC_TOOL_REQUESTS))
+    @pytest.mark.parametrize("style", ["plain", "doxygen"])
+    def test_c_provenance_record_is_documented(self, style, request_id):
+        # Arrange
+        header = next(
+            f
+            for f in _doc_tool_files("c", style, request_id)
+            if f.filename.endswith(".h")
+        )
+        lines = header.content.splitlines()
+        opener = "/**" if style == "doxygen" else "/*"
+
+        # Act
+        decls = [
+            i
+            for i, ln in enumerate(lines)
+            if ln.strip()
+            in ("typedef struct {", "const char *version;", "const char *command;")
+            or ln.startswith("extern const crcglot_provenance_t ")
+        ]
+        actual = {lines[i].strip(): _comment_before(lines, i) for i in decls}
+
+        # Assert
+        assert len(decls) >= 4, f"c/{style}/{request_id}: record lines {list(actual)}"
+        for decl, doc in actual.items():
+            assert doc and doc[0].lstrip().startswith(opener), (
+                f"c/{style}/{request_id}: {decl!r} has no {opener} doc: {doc}"
+            )
+
+    @pytest.mark.parametrize("request_id", list(_DOC_TOOL_REQUESTS))
+    @pytest.mark.parametrize("style", [s.name for s in LANGUAGES["java"].styles])
+    def test_java_class_has_one_private_constructor(self, style, request_id):
+        """A bundle combines one class per CRC, so it must keep exactly one."""
+        # Arrange
+        (java,) = _doc_tool_files("java", style, request_id)
+        cls = java.filename.removesuffix(".java")
+
+        # Act
+        actual = java.content.count(f"    private {cls}() {{}}")
+
+        # Assert
+        assert actual == 1, f"java/{style}/{request_id}: {actual} private constructors"
+
+    @pytest.mark.parametrize("request_id", list(_DOC_TOOL_REQUESTS))
+    def test_java_doxygen_header_documents_the_class(self, request_id):
+        # Arrange
+        (java,) = _doc_tool_files("java", "doxygen", request_id)
+        lines = java.content.splitlines()
+        decl = next(
+            i for i, ln in enumerate(lines) if ln.startswith("public final class")
+        )
+
+        # Act -- only blank lines may separate the header from the class.
+        header_end = max(i for i in range(decl) if lines[i].strip() == "*/")
+        actual_between = [ln for ln in lines[header_end + 1 : decl] if ln.strip()]
+
+        # Assert
+        assert "@file" not in java.content, f"java/doxygen/{request_id}: @file block"
+        assert actual_between == [], (
+            f"java/doxygen/{request_id}: between header and class: {actual_between}"
+        )
+
+    @pytest.mark.parametrize("request_id", list(_DOC_TOOL_REQUESTS))
+    @pytest.mark.parametrize("lang", sorted(_DOXYGEN_LANGS))
+    def test_doxygen_reproduce_command_is_a_code_block(self, lang, request_id):
+        # Arrange
+        text = "\n".join(
+            f.content for f in _doc_tool_files(lang, "doxygen", request_id)
+        )
+        lines = [ln.lstrip(" */!").rstrip() for ln in text.splitlines()]
+
+        # Act
+        lead = next(i for i, ln in enumerate(lines) if ln.startswith("Reproduce with"))
+        actual = lines[lead - 1 : lead + 4]
+
+        # Assert -- a paragraph break, the lead, then the command fenced.
+        assert actual[0] == "" and actual[2] == "@code{.unparsed}", (
+            f"{lang}/doxygen/{request_id}: reproduce block {actual}"
+        )
+        assert actual[3].startswith(f"crcglot {lang} ") and actual[4] == "@endcode", (
+            f"{lang}/doxygen/{request_id}: reproduce block {actual}"
+        )
+
+    @pytest.mark.parametrize("request_id", list(_DOC_TOOL_REQUESTS))
+    def test_javadoc_header_marks_every_paragraph(self, request_id):
+        """javadoc joins lines and ignores blank ones, so a paragraph or a
+        code block exists only where an HTML tag opens it."""
+        # Arrange
+        (java,) = _doc_tool_files("java", "javadoc", request_id)
+        header = java.content.split("*/")[0]
+        lines = [ln.lstrip(" /*").rstrip() for ln in header.splitlines()]
+
+        # Act -- the paragraphs after the summary, code blocks set aside.
+        paragraphs, current, in_pre = [], [], False
+        for ln in lines[1:]:
+            if ln.startswith("<pre>"):
+                in_pre = True
+            if in_pre:
+                in_pre = not ln.endswith("</pre>")
+                continue
+            if ln:
+                current.append(ln)
+            elif current:
+                paragraphs.append(current)
+                current = []
+        paragraphs += [current] if current else []
+        actual_unmarked = [
+            p[0] for p in paragraphs if not p[0].startswith(("<p>", "<ul>"))
+        ]
+
+        # Assert
+        assert actual_unmarked == [], (
+            f"java/javadoc/{request_id}: paragraphs without <p>: {actual_unmarked}"
+        )
+        assert "<pre>\ncrcglot java " in "\n".join(lines), (
+            f"java/javadoc/{request_id}: reproduce command not in <pre>"
+        )
+        if request_id == "single":
+            assert "<pre>{@code" in lines, "java/javadoc: example not in <pre>{@code"
+
+
+_CS_DOC_PROJECT = """\
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net{major}.0</TargetFramework>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+</Project>
+"""
+
+
+def _dotnet_major() -> str:
+    out = subprocess.run(
+        ["dotnet", "--version"], capture_output=True, text=True, timeout=60
+    )
+    return out.stdout.strip().split(".")[0]
+
+
+@pytest.mark.slow
+class TestDocToolsBuildCleanly:
+    """javadoc and the C# compiler report nothing on files in their styles.
+
+    Regression for Fable 2026-12-10, generated Finding 9 (see
+    TestDocToolStyleLayout for the layout these depend on).  Each run takes a
+    single CRC and a two-CRC bundle together.
+    """
+
+    @pytest.mark.skipif(not _has_dotnet_sdk(), reason="dotnet SDK not on PATH")
+    @pytest.mark.parametrize("style", ["docfx", "doxygen"])
+    def test_csharp_doc_build_has_no_warnings(self, style, tmp_path):
+        # Arrange
+        for request_id in _DOC_TOOL_REQUESTS:
+            for f in _doc_tool_files("csharp", style, request_id):
+                (tmp_path / f.filename).write_text(f.content, encoding="utf-8")
+        project = _CS_DOC_PROJECT.format(major=_dotnet_major())
+        (tmp_path / "docs.csproj").write_text(project, encoding="utf-8")
+
+        # Act
+        build = _run_tool(["dotnet", "build", "-nologo", "-clp:NoSummary"], tmp_path)
+        actual = sorted(
+            {ln.split(" [")[0] for ln in build.stdout.splitlines() if " CS" in ln}
+        )
+
+        # Assert
+        assert build.returncode == 0, f"csharp/{style}: build failed:\n{build.stdout}"
+        assert actual == [], f"csharp/{style}: compiler diagnostics {actual}"
+
+    @pytest.mark.skipif(_tool("javadoc") is None, reason="javadoc not on PATH")
+    def test_javadoc_reports_nothing(self, tmp_path):
+        # Arrange
+        sources = []
+        for request_id in _DOC_TOOL_REQUESTS:
+            for f in _doc_tool_files("java", "javadoc", request_id):
+                (tmp_path / f.filename).write_text(f.content, encoding="utf-8")
+                sources.append(f.filename)
+
+        # Act
+        run = _run_tool(
+            ["javadoc", "-Xdoclint:all", "-quiet", "-d", "api", *sources], tmp_path
+        )
+        actual = [ln for ln in (run.stdout + run.stderr).splitlines() if ln.strip()]
+
+        # Assert
+        assert run.returncode == 0, f"javadoc failed: {actual}"
+        assert actual == [], f"javadoc output: {actual}"

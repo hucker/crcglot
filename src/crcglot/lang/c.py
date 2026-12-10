@@ -52,6 +52,7 @@ from crcglot.catalogue import (
 )
 from crcglot.comments import (
     AlgoMeta,
+    DocBlock,
     DocParam,
     ProvInfo,
     UsageExample,
@@ -59,6 +60,7 @@ from crcglot.comments import (
     comment_style_for,
     standard_doc_blocks,
 )
+from crcglot.comments.base import CommentStyle
 
 
 def _c_lit(value: int, width: int) -> str:
@@ -402,13 +404,19 @@ _PROV_GUARD = "CRCGLOT_NO_PROVENANCE"
 #: Field order of the emitted ``crcglot_provenance_t`` (mirrors ProvInfo).
 _PROV_FIELDS = ("version", "command")
 
+_PROV_TYPE_DOC = "Where generated CRC code came from, as linkable strings."
+_PROV_FIELD_DOCS = {
+    "version": "The crcglot release that generated the code.",
+    "command": "The crcglot command that regenerates the file.",
+}
+
 
 def _c_string(value: str) -> str:
     """``value`` as a C string literal (a custom's ``desc=`` may carry quotes)."""
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def _provenance_decl_c(base: str) -> list[str]:
+def _provenance_decl_c(base: str, style: CommentStyle) -> list[str]:
     """The ``.h`` side of the linkable provenance record.
 
     Emits the shared ``crcglot_provenance_t`` struct type (behind a one-shot
@@ -417,17 +425,29 @@ def _provenance_decl_c(base: str) -> list[str]:
     ``CRCGLOT_NO_PROVENANCE`` so a toolchain without section GC can compile it
     out.  Because the record is a *public* symbol, it never trips
     ``-Wunused-const-variable`` (the compiler must emit it); a linker with
-    ``--gc-sections`` drops it when nothing references it.
+    ``--gc-sections`` drops it when nothing references it.  Each part is
+    documented in the requested style, like the functions: undocumented, the
+    record was ten doxygen warnings per file (Fable 2026-12-10
+    generated-comments review, Finding 9).
     """
-    members = [f"    const char *{field};" for field in _PROV_FIELDS]
+    members: list[str] = []
+    for field in _PROV_FIELDS:
+        members += style.doc_block(DocBlock(_PROV_FIELD_DOCS[field]), indent=4)
+        members.append(f"    const char *{field};")
+    record_doc = DocBlock(
+        f"Provenance of this file's {base} functions: the crcglot release and "
+        f"command that generated them. Define {_PROV_GUARD} to omit it."
+    )
     return [
         f"#ifndef {_PROV_GUARD}",
         "#ifndef CRCGLOT_PROVENANCE_T_DEFINED",
         "#define CRCGLOT_PROVENANCE_T_DEFINED",
+        *style.doc_block(DocBlock(_PROV_TYPE_DOC)),
         "typedef struct {",
         *members,
         "} crcglot_provenance_t;",
         "#endif",
+        *style.doc_block(record_doc),
         f"extern const crcglot_provenance_t {base}_provenance;",
         "#endif",
     ]
@@ -496,7 +516,7 @@ def _header_c(base, names, ctype, style, meta, usage, docs) -> str:
     lines += style.doc_block(docs["self_test"])
     lines.append(f"int {names['self_test']}(void);")
     lines.append("")
-    lines += _provenance_decl_c(base)
+    lines += _provenance_decl_c(base, style)
     lines += [
         f"",
         f"#ifdef __cplusplus",

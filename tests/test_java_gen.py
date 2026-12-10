@@ -258,9 +258,14 @@ def _class_members(src: str) -> str:
 
     Found from the ``class`` declaration, not the file's first ``{``: the
     header comment's streaming example is a loop with braces of its own.
+    The private constructor is dropped: it carries the generated class's
+    name, and the members move into another class (as ``combine_java``
+    does).
     """
     decl = src.index("public final class ")
-    return src[src.index("{", decl) + 1 :].rsplit("}", 1)[0].strip("\n")
+    cls = src[decl:].split()[3]
+    members = src[src.index("{", decl) + 1 :].rsplit("}", 1)[0]
+    return members.replace(f"    private {cls}() {{}}\n", "", 1).strip("\n")
 
 
 def _java_batch_member_class(name: str, variant: _Variant) -> str:

@@ -436,15 +436,18 @@ def combine_java(
     """
     cls = stem or _DEFAULT_CLASS
     decl = f"public final class {cls} {{"
+    ctor = f"    private {cls}() {{}}\n"
     headers: list[str] = []
     members: list[str] = []
     for o in outputs:
         # Rename the default container everywhere (class declaration, header
         # usage examples, internal references) so the preserved header matches
         # the emitted class, then split the file header from the class body.
+        # Each output's private constructor is dropped: the container gets one.
         head, _sep, rest = o.replace(_DEFAULT_CLASS, cls).partition(decl)
         headers.append(head.rstrip("\n"))
-        members.append(rest.rsplit("}", 1)[0].strip("\n"))
+        members.append(rest.replace(ctor, "", 1).rsplit("}", 1)[0].strip("\n"))
+    decl = f"{decl}\n{ctor}"
     if header is not None:
         sections = [
             "\n".join(f"    {ln}" if ln else "" for ln in h.strip("\n").split("\n"))
@@ -629,6 +632,11 @@ def generate_java_from_entry(
     lines += style.file_header(meta, usage)
     lines.append(f"")
     lines.append(f"public final class {cls} {{")
+    # A static-only class: without a constructor javac supplies a public
+    # one, which javadoc -Xdoclint flags as undocumented (Fable 2026-12-10
+    # generated-comments review, Finding 9).
+    lines.append(f"    private {cls}() {{}}")
+    lines.append("")
 
     if slice8:
         slice_tables = _build_slice8_tables(w, poly, refin)

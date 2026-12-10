@@ -655,6 +655,7 @@ def generate_csharp_from_entry(
     lines.append(f"")
     lines.append(f"using System;")
     lines.append(f"")
+    lines += style.type_doc(f"{meta.name} -- {meta.desc}")
     lines.append(f"public static class {cls}")
     lines.append(f"{{")
 
