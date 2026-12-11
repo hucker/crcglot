@@ -634,6 +634,37 @@ class TestCodegenFile:
         assert f'.command = "{command}"' in src, "record carries the same command"
         assert "mycrc(" in src, "the identifier still follows the file stem"
 
+    @pytest.mark.parametrize(
+        ("token", "stem"),
+        [
+            ("file=sub/dir/mycrc", "mycrc"),
+            ("file=../mycrc", "mycrc"),
+            ("file=C:/out/mycrc", "mycrc"),
+            ("file=out\\mycrc", "mycrc"),
+            ("name=out/mycrc", "mycrc"),
+        ],
+        ids=["subfolder", "parent", "absolute", "backslash", "name"],
+    )
+    def test_a_path_is_refused_not_stripped(
+        self, token, stem, tmp_path, monkeypatch, capsys
+    ):
+        """Regression for Fable 2026-12-10, generated Finding 11: the folder
+        was dropped silently, so ``file=sub/dir/mycrc`` wrote ./mycrc.h."""
+        # Arrange
+        monkeypatch.chdir(tmp_path)
+        key, _, value = token.partition("=")
+
+        # Act
+        rc = main(["c", "crc16-xmodem", token])
+        _out, err = capsys.readouterr()
+        written = sorted(p.name for p in tmp_path.rglob("*"))
+
+        # Assert
+        assert rc == 2, f"{token}: exit {rc}, expected 2"
+        assert written == [], f"{token}: wrote {written}"
+        assert f"got {value!r}" in err, f"{token}: the value is not echoed: {err}"
+        assert f"pass {key}={stem!r}" in err, f"{token}: no fix suggested: {err}"
+
 
 # ─────────────────────────────────────────────────────────────────────
 # Codegen -- multiple algorithms bundled into one output file.

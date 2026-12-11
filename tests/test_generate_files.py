@@ -393,6 +393,12 @@ class TestErrors:
         with pytest.raises(ValueError, match="not used for Java"):
             generate_files("java", "crc32", symbol="x")
 
+    def test_name_with_a_folder_is_refused(self):
+        """Regression for Fable 2026-12-10, generated Finding 11: the folder
+        was dropped silently, so ``name="out/x"`` produced ``x.rs``."""
+        with pytest.raises(ValueError, match=r"not a path; got 'out/x'; pass name='x'"):
+            generate_files("rust", "crc32", name="out/x")
+
     def test_unknown_language(self):
         with pytest.raises(ValueError, match="unknown language"):
             generate_files("cobol", "crc32")

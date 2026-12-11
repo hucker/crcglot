@@ -336,6 +336,32 @@ def _is_legal_class_identifier(s: str) -> bool:
     return s not in _JAVA_KEYWORDS
 
 
+def _stem_path_error(key: str, value: str) -> str | None:
+    """The error for a ``name=`` / ``file=`` value with a folder in it.
+
+    The value is a file name stem; crcglot never writes outside the current
+    folder.  It used to drop the folder silently, so ``file=sub/x`` wrote
+    ``./x.h`` (Fable 2026-12-10, generated Finding 11).  Both separators
+    count on every OS, so a Windows path is caught on Linux too.  Returns
+    ``None`` for a bare name.
+
+    >>> _stem_path_error("name", "mycrc") is None
+    True
+    >>> _stem_path_error("name", "out/mycrc")
+    "name= is a file name, not a path; got 'out/mycrc'; pass name='mycrc' and write the files where you want them"
+    """
+    from pathlib import PureWindowsPath
+
+    base = PureWindowsPath(value).name
+    if base == value:
+        return None
+    problem = f"{key}= is a file name, not a path; got {value!r}"
+    fix = f"pass {key}={base!r}" if base else f"give {key}= a file name"
+    if key == "file":  # the CLI's write-to-disk token
+        return f"{problem}; run crcglot from the folder the files belong in, and {fix}"
+    return f"{problem}; {fix} and write the files where you want them"
+
+
 def _sanitize_base(s: str) -> str:
     """Mangle an arbitrary stem into a snake-style identifier base.
 
@@ -751,8 +777,9 @@ class LanguageInfo:
 
         Raises:
             ValueError: bad ``algorithm`` / ``custom`` combination, ``symbol``
-                with a bundle, ``symbol`` for Java, or a ``name`` that can't be
-                a legal class name for a strict target.
+                with a bundle, ``symbol`` for Java, a ``name`` with a folder
+                in it (it is a file name), or a ``name`` that can't be a legal
+                class name for a strict target.
             TypeError: ``custom`` is not an :class:`AlgorithmInfo`, or
                 ``algorithm`` was given an :class:`Crc` /
                 :class:`AlgorithmInfo` instead of a name (customs go through
@@ -785,6 +812,8 @@ class LanguageInfo:
         naming_resolved = naming_convention_for(
             self.code, naming or self.default_naming
         )
+        if name is not None and (msg := _stem_path_error("name", name)):
+            raise ValueError(msg)
 
         # Work list: [(display_name, AlgorithmInfo), ...].
         if custom is not None:

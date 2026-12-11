@@ -39,6 +39,7 @@ from crcglot import (
     self_test_vectors,
 )
 from crcglot.catalogue import unknown_algorithm_error
+from crcglot.targets import _stem_path_error
 from crcglot.verification import _vectors_provenance
 from crcglot.comments import styles_for_language
 
@@ -779,6 +780,11 @@ def _cmd_codegen(args: argparse.Namespace, lang: str) -> int:
     if file_stem == "":
         print("Error: file= requires a value", file=sys.stderr)
         return 2
+    for key in ("file", "name"):
+        value = kv.get(key)
+        if value and (msg := _stem_path_error(key, value)):
+            print(f"Error: {msg}", file=sys.stderr)
+            return 2
     symbol_override = kv.get("symbol")
     if symbol_override == "":
         print("Error: symbol= requires a value", file=sys.stderr)
