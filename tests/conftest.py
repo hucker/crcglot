@@ -128,27 +128,41 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         help="run the per-algorithm execution tests (marked 'exhaustive'); "
         "deselected by default in favour of the batch-execution tests.",
     )
+    parser.addoption(
+        "--no-mcp",
+        action="store_true",
+        default=False,
+        help="deselect tests marked 'mcp', for an environment without the mcp "
+        "extra (pair with --ignore of tests/test_mcp*.py, which import it).",
+    )
 
 
 def pytest_collection_modifyitems(
     config: pytest.Config, items: list[pytest.Item]
 ) -> None:
-    """Deselect ``exhaustive``-marked tests unless ``--exhaustive`` is given.
+    """Deselect ``exhaustive`` tests unless asked for, and ``mcp`` tests under ``--no-mcp``.
 
     Uses deselection (reported as ``deselected``), NOT skipping, so the
-    default suite summary never shows a non-zero ``skipped`` count for
-    these -- the green/amber distinction in CLAUDE.md.  Explicit ``-m
-    exhaustive`` also forces them in (a deliberate marker selection
+    summary never shows a non-zero ``skipped`` count for these -- the
+    green/amber distinction in CLAUDE.md.  Explicit ``-m exhaustive``
+    also forces the exhaustive tests in (a deliberate marker selection
     shouldn't be silently overridden).
+
+    ``mcp`` tests are left out only when the run says so with
+    ``--no-mcp``, never because ``mcp`` failed to import: a dev box or
+    CI job that lost the extra by accident fails loudly instead.
     """
-    if config.getoption("--exhaustive"):
-        return
+    drop = []
     markexpr = config.getoption("-m", default="")
-    if "exhaustive" in markexpr:
+    if not config.getoption("--exhaustive") and "exhaustive" not in markexpr:
+        drop.append("exhaustive")
+    if config.getoption("--no-mcp"):
+        drop.append("mcp")
+    if not drop:
         return
     selected, deselected = [], []
     for item in items:
-        if item.get_closest_marker("exhaustive") is not None:
+        if any(item.get_closest_marker(m) is not None for m in drop):
             deselected.append(item)
         else:
             selected.append(item)

@@ -506,8 +506,8 @@ class TestErrorPathsSpeakTheCallersLanguage:
         ("tool", "args", "needle"),
         [pytest.param(t, a, n, id=i) for i, t, a, n in _MCP_CASES],
     )
+    @pytest.mark.mcp
     def test_mcp_tool_error_carries_the_message(self, tool, args, needle):
-        pytest.importorskip("mcp")
         import asyncio
 
         from crcglot.mcp.server import build_server

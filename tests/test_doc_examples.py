@@ -30,9 +30,15 @@ import crcglot
 
 _ROOT = Path(__file__).resolve().parents[1]
 
-#: Every module in the package, the package itself included.
-_MODULES = ["crcglot"] + [
-    m.name for m in pkgutil.walk_packages(crcglot.__path__, "crcglot.")
+#: Every module in the package, the package itself included.  The MCP
+#: server's modules import the optional ``mcp`` extra, so they carry the
+#: ``mcp`` marker (see conftest's ``--no-mcp``).
+_MODULES = [
+    pytest.param(name, id=name, marks=pytest.mark.mcp)
+    if name.startswith("crcglot.mcp.")
+    else pytest.param(name, id=name)
+    for name in ["crcglot"]
+    + [m.name for m in pkgutil.walk_packages(crcglot.__path__, "crcglot.")]
 ]
 
 #: README and docs/, minus the verification reports (written as reviewed,
@@ -138,7 +144,15 @@ def _public_docstrings() -> list[tuple[str, str]]:
 class TestDocstringCrossReferences:
     """Docstring cross-references lead somewhere a caller may go."""
 
-    def test_every_role_reference_resolves(self):
+    @pytest.mark.parametrize(
+        "into_mcp",
+        [
+            pytest.param(False, id="core"),
+            # Resolving crcglot.mcp.server imports the mcp extra.
+            pytest.param(True, id="mcp-server", marks=pytest.mark.mcp),
+        ],
+    )
+    def test_every_role_reference_resolves(self, into_mcp):
         # Arrange
         sources = sorted((_ROOT / "src" / "crcglot").rglob("*.py"))
 
@@ -150,7 +164,8 @@ class TestDocstringCrossReferences:
                 path.read_text(encoding="utf-8").splitlines(), 1
             )
             for match in _ROLE_REF.finditer(line)
-            if not _resolves(match.group(1))
+            if match.group(1).startswith("crcglot.mcp.") == into_mcp
+            and not _resolves(match.group(1))
         ]
 
         # Assert
