@@ -33,14 +33,14 @@ from pathlib import Path
 
 # Lazy-load to be runnable as a script from anywhere in the repo.
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
-from crcglot import (  # noqa: E402  (sys.path adjusted above)
+from crcglot import (
     ALGORITHMS,
     LANGUAGES,
     VARIANT_ORDER,
     generate_files,
     variant_info,
 )
-from crcglot.comments import (  # noqa: E402  (sys.path adjusted above)
+from crcglot.comments import (
     style_info,
     styles_for_language,
 )

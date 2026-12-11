@@ -41,13 +41,17 @@ def check_encoding(encoding: object) -> None:
             ...
         ValueError: unknown text encoding 'utf-99'; use a Python codec name such as 'utf-8', 'latin-1' or 'ascii'
     """
-    try:
-        codecs.lookup(encoding)  # ty: ignore[invalid-argument-type]
-    except (LookupError, TypeError):
-        raise ValueError(
-            f"unknown text encoding {encoding!r}; use a Python codec name such "
-            "as 'utf-8', 'latin-1' or 'ascii'"
-        ) from None
+    if isinstance(encoding, str):
+        try:
+            codecs.lookup(encoding)
+        except LookupError:
+            pass
+        else:
+            return
+    raise ValueError(
+        f"unknown text encoding {encoding!r}; use a Python codec name such "
+        "as 'utf-8', 'latin-1' or 'ascii'"
+    )
 
 
 def text_to_bytes(text: str, encoding: str) -> bytes:

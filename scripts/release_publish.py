@@ -35,7 +35,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from release_common import (  # noqa: E402
+from release_common import (
     REPO_ROOT,
     assert_clean_tree,
     assert_gh_authenticated,

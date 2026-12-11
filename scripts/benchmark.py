@@ -59,12 +59,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
-from crcglot import ALGORITHMS, LANGUAGES, generic_crc  # noqa: E402
+from crcglot import ALGORITHMS, LANGUAGES, generic_crc
 
 # catalogue.py already resolves the C accelerator: ``_c_generic_crc``
 # is the C function when the extension is built, else None.  We read
 # it straight from there rather than re-doing the optional import.
-from crcglot.catalogue import (  # noqa: E402
+from crcglot.catalogue import (
     Crc,
     _c_generic_crc,
     _generic_crc_python,
