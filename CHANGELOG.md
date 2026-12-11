@@ -1,5 +1,70 @@
 # Changelog
 
+## v0.34.0 — 2026-12-10
+
+This release comes out of two independent review passes over crcglot's text, run on 2026-12-10: one over the docs, help, docstrings, MCP descriptions and error messages, and one over the comments inside generated code. Both reports and their resolutions are in docs/verification/. One finding reached computed values, `crc8-bacnet`, and several fixes change behavior; those are marked "(breaking)" below.
+
+### Fixed: `crc8-bacnet` computes the BACnet MS/TP header CRC (breaking)
+
+`crc8-bacnet` used polynomial 0x03 (x^8 + x + 1). The BACnet MS/TP header CRC is x^8 + x^7 + 1, polynomial 0x81. Both give 0x89 for "123456789", so the check value could not tell them apart, but the old entry gave the wrong CRC for real headers: 0x0E instead of 0x1C for the frame in RFC 8163 Appendix D. The entry now uses 0x81, and the tests pin the published RFC 8163 frame and the ASHRAE 135 Annex G.1 example. Every catalogue entry that reveng does not list must now carry a published vector or residue. If you generated code for `crc8-bacnet`, regenerate it; its results change for every input except the check string. `crc32-bacnet` was already right.
+
+### Changed: generated comments
+
+- Every streaming example now calls `update` in a loop over the message's chunks, and `update`'s own doc comment repeats the example, so it shows where an editor's hover looks. The examples are compiled and run with each language's toolchain in the test suite. Two of them did not build before: Rust's could not carry state through a loop, and VHDL's `init()` call is rejected by ghdl.
+- The calling contract fits each target. Verilog's `update` takes one byte, VHDL says the leftmost 8 bits are the first message byte, and the C# and Java examples pass only the bytes read.
+- The "Reproduce with crcglot" block is now the command that regenerates the file, for example `crcglot go crc32 --slice8 --comment=plain --naming=pascal`, and a bundle carries one command for the whole file.
+- The origin line names each entry's real source: "parameters from the reveng CRC catalogue", or the specification for the two BACnet entries.
+- Twelve catalogue descriptions were corrected against reveng's notes and the specs. `crc8` is the SMBus PEC, not the ATM HEC; the ATM HEC is `crc8-i-432-1`. CAN's CRC is 15 bits, so it is no longer cited as a 16-bit example in the MCP guidance.
+- The self-test advice fits each target. Python's says the run is optional, and Lua, TypeScript, Verilog and VHDL name their runtime or simulator.
+- Java and Lua note that a CRC-64 result reads as negative, since `long` and Lua's integer are signed, and name the unsigned formatting call.
+- A custom CRC's header states its parameters once: `custom_algorithm()`'s default description is now "Custom CRC-*width*" instead of a second parameter list (breaking if you read `desc`).
+- The file overview opens every file. In Rust, Lua, TypeScript and Zig it came after the lookup tables.
+- godoc docs read as sentences ("Crc32Init returns ..."), and no generated file states a speed ratio.
+
+### Changed: generated code works with its doc tools
+
+- A bundle opens with one header that lists its members. Each member's header is an ordinary comment above its functions, so javadoc, doxygen and Python no longer keep one header or merge them all, and a Go bundle keeps every member's header.
+- Files in the doxygen, docfx and javadoc styles build without warnings from those tools and from the C# compiler's documentation build. Generated Java classes now have a private constructor (breaking only if you called `new` on one).
+- The Python `rest`, `numpy` and `google` module docstrings are valid reStructuredText, and numpy's Returns section names the type.
+- The godoc header is the package doc and the rustdoc header is `//!` module documentation, so `go doc` and `cargo doc` show them. A `rustdoc`-style file therefore has to be its own module (`mod crc32;`); `include!` rejects `//!` lines. The default `plain` style works either way.
+- Generated Go is gofmt-clean.
+- The C provenance record is now `{ .version, .command }` (breaking for code that read its old per-field members).
+
+### Changed: `reverse` reads both byte orders by default (breaking)
+
+`reverse_packets()` and the MCP `crc_reverse` tool default `crc_byte_order` to `"both"`, as the CLI already did; pass `"big"` to keep the old search. `reverse` also no longer reports a CRC field narrower than the CRC: little-endian CRC-16 frames read with `"big"` used to come back as a 1-byte field. When a pinned byte order finds nothing and the other would, the note says so.
+
+### Changed: an explicit variant comes out as asked, or is refused (breaking)
+
+Asking for a variant the CRC's width or the language cannot have (for example `generate_c("crc5-usb", variant="table")`) used to produce bit-by-bit code labelled as the variant asked for. The Python API and MCP now refuse it, with the reason and the valid variants. On the CLI, `--table` and `--slice8` fall back to the fastest variant that applies and print a note saying why.
+
+### Changed: errors name what you passed (breaking)
+
+- `generate_<lang>("crc99")` and `LanguageInfo.generator` raise `UnknownAlgorithmError` instead of returning `None`.
+- Inputs that were accepted without a word are refused: an unknown or non-boolean `custom_params` key (a misspelled `xor_out` used to give a confident wrong CRC), `compute(123)`, a `--custom` parameter on a catalogue request, non-hex `--hex` input to `detect`, and a `file=` or `name=` with a folder in it (it was dropped, and the file written to the current folder).
+- Error messages name the parameter, echo the value and say how to fix it, in place of tracebacks and raw standard-library text. `variant_info`, `naming_info`, `format_info`, `trailer_info` and `style_info` raise `UnknownNameError` with a did-you-mean; it is still a `KeyError`.
+
+### Fixed: the CLI
+
+- `key=value` tokens may follow flags: `crcglot c crc32 --slice8 file=mycrc` works.
+- `--help` names all eleven languages, the subcommands read "Generate C# source code", and the usage line names every variant flag and `name=`.
+- `--hex` repeats on `detect`, `identify` and `verify`, as it does on `reverse`.
+
+### Fixed: the MCP server
+
+- Text arguments arrive as sent. The SDK used to parse JSON-looking text, so `crc_detect(packet_text='{"t":1234,"v":42,"crc":"1352"}')` failed, as did checksumming text that was itself JSON. The `mcp` extra now declares `pydantic>=2.12`, which this fix imports.
+- `crcglot://variants.json` covers every catalogue width. docs/MCP.md describes both prompts and the `auto` variant default, and its smoke test runs.
+
+### Changed: no speed figures
+
+Throughput figures and speed ratios are gone from the README, the docs, the variant descriptions and the generated files, since results move with the processor, compiler, load and threading. The docs state the choice instead: slice-by-8 for speed, at the cost of the most memory; bit-by-bit for the smallest footprint, generally the slowest; table-driven in between. If speed matters, measure on your own hardware. BENCHMARKS.md keeps its table as a dated record of one run on one machine.
+
+### Fixed: the docs
+
+- Counts are derived where they are generated. The credits say reveng is the source of 111 of the 113 entries, and every page says eleven languages.
+- Docstring examples and the `pycon` blocks in the README and docs/ run in the test suite, and each one that printed something other than what the page showed was corrected.
+- The README's links are absolute, so they work in the PyPI description.
+
 ## v0.33.4 — 2026-12-09
 
 This release reformats crcglot's own source; nothing changes in what crcglot does.  The generated code is the same too: EXAMPLES.md, regenerated for this release, differs from 0.33.3's only in the version stamp.
