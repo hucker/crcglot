@@ -69,8 +69,8 @@ CI runs two workflows on every push.  The fast tier (`tests.yml`, across the Pyt
 | ------ | -------- | ------ | ------- |
 | [2026-06-18-independent.md](2026-06-18-independent.md) | Claude (external check) | 0.23.0, re-run against 0.25.0 | 3 findings (C# compile, HDL self-test scope, width guard); all resolved by 0.25.1 |
 | [2026-07-02-fable.md](2026-07-02-fable.md) | Claude Fable 5 | 0.25.1 | 7 boundary / accuracy findings, none touching computed values; all resolved same day |
-| [2026-12-10-fable-text.md](2026-12-10-fable-text.md) | Claude Fable 5.2 | 0.33.4 plus unreleased comment changes; crcglot's own text only (docs, help, docstrings, MCP descriptions, error messages) | 17 findings; one reaches computed values (`crc8-bacnet` uses the wrong polynomial), the rest are text, defaults and error paths; open |
-| [2026-12-10-fable-generated.md](2026-12-10-fable-generated.md) | Claude Fable 5.2 | same tree; the comments and doc text inside generated code, every language × style × variant, examples executed | 11 findings; every example and check line held, `crc8-bacnet` found independently, the rest are wrong facts in headers, the reproduce block, and doc-tool rendering; open |
+| [2026-12-10-fable-text.md](2026-12-10-fable-text.md) | Claude Fable 5.2 | 0.33.4 plus unreleased comment changes; crcglot's own text only (docs, help, docstrings, MCP descriptions, error messages) | 17 findings; one reaches computed values (`crc8-bacnet` uses the wrong polynomial), the rest are text, defaults and error paths; all resolved same day (ships after 0.33.4) |
+| [2026-12-10-fable-generated.md](2026-12-10-fable-generated.md) | Claude Fable 5.2 | same tree; the comments and doc text inside generated code, every language × style × variant, examples executed | 11 findings; every example and check line held, `crc8-bacnet` found independently, the rest are wrong facts in headers, the reproduce block, and doc-tool rendering; all resolved same day (ships after 0.33.4) except one declined sub-point, the Rust example's `ignore` fence, with the reason in the report |
 
 ## Conventions
 
