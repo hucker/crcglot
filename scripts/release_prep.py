@@ -39,7 +39,7 @@ from pathlib import Path
 # Allow running as `python scripts/release_prep.py`.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from release_common import (  # noqa: E402
+from release_common import (
     REPO_ROOT,
     assert_clean_tree,
     assert_main_in_sync_with_origin,
